@@ -7,7 +7,7 @@ const VERSION = window.APP_VERSION || '?';
 const REPO = { owner: 'Raz0rLegend', repo: 'SERVICE2.0', branch: 'data', path: 'planning.json' };
 
 let state = load();
-const ui = { page: null, view: 'ops', week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || 'A11', icsAbs: true };
+const ui = { page: null, view: 'ops', week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || '', icsAbs: true };
 let session = ssGet(SS_KEY);
 let devMode = ssGet(DEV_KEY) === '1';
 
@@ -195,6 +195,8 @@ const GRADE_PAGES = ['reglages', 'demandes', 'histo', 'dev', 'svc'];
 function render() {
   if (!isGrade() && GRADE_PAGES.includes(ui.page)) ui.page = null;
   if (ui.page === 'dev' && !devMode) ui.page = null;
+  if (ui.view === 'agents' && !isGrade()) ui.view = 'ops';
+  document.querySelector('#tabs [data-view=agents]').hidden = !isGrade();
   $('#who').textContent = isGrade() ? `${by()} · gradé${isAdmin() ? ' (admin)' : ''}` : 'Consultation';
   $('#btnUser').classList.toggle('on', isGrade());
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
@@ -247,6 +249,23 @@ function renderDrawer() {
 }
 function openMenu() { renderDrawer(); $('#drawer').classList.remove('hidden'); }
 function closeMenu() { $('#drawer').classList.add('hidden'); }
+
+// Premier lancement : choix de l'indicatif (définitif pour un agent, modifiable par un gradé)
+function showIdPick() {
+  const ids = E.allAgents(state);
+  $('#idSel').innerHTML = '<option value="">— Choisir —</option>' + E.GROUPS.map(g =>
+    `<optgroup label="Groupe ${g}">${state.order[g].slice().sort((a, b) => +a.slice(1) - +b.slice(1)).map(id => `<option>${id}</option>`).join('')}</optgroup>`).join('');
+  $('#idErr').textContent = '';
+  $('#idpick').classList.toggle('hidden', !ids.length);
+}
+$('#idForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = $('#idSel').value;
+  if (!id) { $('#idErr').textContent = 'Choisis ton indicatif.'; return; }
+  if (!confirm(`Confirmer l'indicatif ${id} ? Il ne pourra être changé que par un gradé.`)) return;
+  ui.me = id; lsSet(ME_KEY, id); $('#idpick').classList.add('hidden');
+  ui.view = 'moi'; render(); toast(`Indicatif ${id} enregistré`);
+});
 
 // Écran du code service (données chiffrées)
 function showLock(why) {
@@ -373,10 +392,17 @@ function viewAgents() {
 // ---------- Mon planning (consultation) ----------
 function viewMoi() {
   const ids = E.allAgents(state);
-  if (!ids.includes(ui.me)) ui.me = ids[0] || '';
-  let h = `<div class="card"><h2>Mon planning</h2>
-    <label class="f">Mon identifiant<select data-act="me">${ids.map(id => `<option ${id === ui.me ? 'selected' : ''}>${id}</option>`).join('')}</select></label>
-    <p class="hint">Choix mémorisé sur cet appareil.</p></div>`;
+  let h;
+  if (isGrade()) {
+    if (!ids.includes(ui.me)) ui.me = ids[0] || '';
+    h = `<div class="card"><h2>Mon planning</h2>
+      <label class="f">Indicatif affiché<select data-act="me">${ids.map(id => `<option ${id === ui.me ? 'selected' : ''}>${id}</option>`).join('')}</select></label>
+      <p class="hint">En tant que gradé, tu peux afficher n'importe quel indicatif. Le choix est mémorisé comme indicatif de ce téléphone.</p></div>`;
+  } else {
+    if (!ids.includes(ui.me)) return `<div class="card empty">Aucun indicatif choisi sur ce téléphone.<br><button class="btn primary" data-act="idpick">Choisir mon indicatif</button></div>`;
+    h = `<div class="card"><h2>Mon planning</h2><div class="meid">${esc(ui.me)}</div>
+      <p class="hint">Indicatif de ce téléphone. Pour le modifier, demande à un gradé.</p></div>`;
+  }
   const start = E.mondayOf(E.todayISO());
   for (let w = 0; w < 4; w++) {
     const W = E.addDays(start, 7 * w), wk = state.weeks[W];
@@ -472,11 +498,14 @@ function viewReglages() {
     <label class="f">Jeton GitHub<input type="password" id="tkIn" value="${esc(Sync.token)}" autocomplete="off" placeholder="github_pat_…"></label>
     <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div></div>`;
 
-  h += `<div class="card"><h2>Priorité des vacations</h2>
-    <p class="hint">1 = la plus recherchée. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste.</p>
-    <ul class="list prio">${s.priority.map((v, i) => `<li><span><span class="num">${i + 1}.</span><b class="${catClass(v)}" style="padding:1px 5px;border-radius:4px">${v}</b> <small>${esc(vacLabel(v))}</small></span>
-      <span><button class="btn small" data-act="prio" data-v="${v}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
-      <button class="btn small" data-act="prio" data-v="${v}" data-dir="1" ${i === s.priority.length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ul></div>`;
+  for (const [sh, titre] of [['M', 'matin'], ['A', 'après-midi']]) {
+    const list = s.priority.filter(v => E.vacOf(state, v) && E.vacOf(state, v).shift === sh);
+    h += `<div class="card"><h2>Priorité des vacations — ${titre}</h2>
+      <p class="hint">1 = la plus recherchée du ${titre === 'matin' ? 'matin' : "l'après-midi"}. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste.</p>
+      <ul class="list prio">${list.map((v, i) => `<li><span><span class="num">${i + 1}.</span><b class="${catClass(v)}" style="padding:1px 5px;border-radius:4px">${v}</b> <small>${esc(vacLabel(v))}</small></span>
+        <span><button class="btn small" data-act="prio" data-v="${v}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button class="btn small" data-act="prio" data-v="${v}" data-dir="1" ${i === list.length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ul></div>`;
+  }
 
   h += `<div class="card"><h2>Vacations provisoires</h2>
     <p class="hint">Pour un renfort ou un événement : la vacation est ajoutée aux jours indiqués et pourvue à la prochaine génération (pense à régénérer la semaine).</p>
@@ -730,6 +759,7 @@ const ACTIONS = {
     E.generateWeek(state, W, by()); commit(`${state.weeks[W] ? 'Génération' : 'Génération'} semaine du ${W}`); render(); toast('Planning généré');
   },
   group(el) { ui.group = el.dataset.g; render(); },
+  idpick() { showIdPick(); },
   menu() { openMenu(); },
   menuClose() { closeMenu(); },
   go(el) { closeMenu(); ui.page = el.dataset.p; render(); },
@@ -812,10 +842,14 @@ const ACTIONS = {
   },
   unlock(el) { const [id, date] = el.dataset.k.split('|'); E.removeLock(state, id, date, by()); commit(`Demande retirée ${id} ${date}`); render(); },
   prio(el) {
-    const p = state.settings.priority, i = p.indexOf(el.dataset.v), j = i + +el.dataset.dir;
-    if (i < 0 || j < 0 || j >= p.length) return;
+    // échange avec la vacation voisine du même créneau (matin / après-midi)
+    const p = state.settings.priority, v = el.dataset.v, sh = E.vacOf(state, v).shift;
+    const same = p.filter(x => E.vacOf(state, x) && E.vacOf(state, x).shift === sh);
+    const k = same.indexOf(v), other = same[k + +el.dataset.dir];
+    if (!other) return;
+    const i = p.indexOf(v), j = p.indexOf(other);
     [p[i], p[j]] = [p[j], p[i]];
-    E.log(state, by(), 'Priorité vacations', `${el.dataset.v} → rang ${j + 1}`);
+    E.log(state, by(), 'Priorité vacations', `${v} → rang ${k + +el.dataset.dir + 1} (${sh === 'M' ? 'matin' : 'après-midi'})`);
     commit('Priorité des vacations'); const y = window.scrollY; render(); window.scrollTo(0, y);
   },
   aprio(el) { moveAgent(el.dataset.g, el.dataset.id, state.order[el.dataset.g].indexOf(el.dataset.id) + +el.dataset.dir); },
@@ -991,6 +1025,7 @@ ACTIONS.update = async () => {
 // ---------- Démarrage ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
+if (!ui.me && !isGrade()) showIdPick();
 checkUpdate();
 setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 300000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });

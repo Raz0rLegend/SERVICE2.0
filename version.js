@@ -6,6 +6,7 @@ window.CHANGELOG = [
     items: [
       'Premier lancement : chaque agent choisit son indicatif ; « Mon planning » n\'affiche plus que le sien (modifiable uniquement par un gradé)',
       'L\'onglet « Par agent » (détail par agent) est réservé aux gradés ; les agents gardent le planning hebdomadaire',
+      'Priorité des vacations en deux classements séparés, matin et après-midi (PS1 et PS11 sont chacun n°1 de leur créneau)',
     ],
   },
   {
