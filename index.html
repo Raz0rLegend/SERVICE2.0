@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Planning">
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="styles.css">
+<title>Planning opérationnel</title>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="assets/logo.svg" alt="" class="logo">
+    <div>
+      <h1>Planning opérationnel</h1>
+      <span id="who" class="who">Consultation</span>
+    </div>
+  </div>
+  <button id="btnLogin" class="btn">Connexion</button>
+</header>
+
+<div class="banner">Version d'essai — les données restent sur cet appareil (aucun partage entre utilisateurs pour l'instant).</div>
+
+<div class="weeknav" id="weeknav">
+  <button class="btn" data-nav="-1" aria-label="Semaine précédente">‹</button>
+  <div class="weeklabel"><b id="weekLabel"></b><span id="weekSub"></span></div>
+  <button class="btn" data-nav="1" aria-label="Semaine suivante">›</button>
+  <button class="btn small" data-nav="0">Auj.</button>
+</div>
+
+<main id="view"></main>
+
+<nav class="tabs" id="tabs">
+  <button data-view="ops">Opérationnel</button>
+  <button data-view="agents">Par agent</button>
+  <button data-view="moi">Mon planning</button>
+  <button data-view="demandes" data-need="grade">Demandes</button>
+  <button data-view="histo" data-need="grade">Historique</button>
+  <button data-view="reglages" data-need="grade">Réglages</button>
+</nav>
+
+<div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
