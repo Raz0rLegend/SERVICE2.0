@@ -8,6 +8,7 @@ const fail = m => { errors++; console.log('ERREUR', m); };
 E.setLock(s, 'A-35', '2026-12-05', 'R', 'Week-end demandé', 'test');
 E.setLock(s, 'A-35', '2026-12-06', 'R', 'Week-end demandé', 'test');
 E.setLock(s, 'B-10', '2026-12-02', 'CA', '', 'test');
+E.addExtraVac(s, { id: 'RENF1', start: '09:00', end: '17:00', shift: 'M', from: '2026-12-03', to: '2026-12-04', cp: false }, 'test');
 
 for (const W of ['2026-11-30', '2026-12-07', '2026-12-14']) {
   E.generateWeek(s, W, 'test');
@@ -31,6 +32,9 @@ const wk = s.weeks['2026-11-30'];
 console.log('A-35', wk.cells['A-35'].join(' '));
 console.log('B-10', wk.cells['B-10'].join(' '));
 console.log('A-1 ', wk.cells['A-1'].join(' '));
+console.log('A01 ', wk.cells['A01'].join(' '));
+console.log('RENF1 jeudi :', E.whoHas(wk, 'RENF1', 3), '/ lundi :', E.whoHas(wk, 'RENF1', 0));
+console.log('ordre A :', s.order.A.slice(0, 12).join(' '));
 console.log('A-60', wk.cells['A-60'].join(' '));
 
 // échange

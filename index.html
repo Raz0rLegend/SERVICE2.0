@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Planning">
 <link rel="icon" href="assets/logo.svg">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=1.0.1">
 <title>Planning opérationnel</title>
 </head>
 <body>
@@ -17,13 +17,13 @@
     <img src="assets/logo.svg" alt="" class="logo">
     <div>
       <h1>Planning opérationnel</h1>
-      <span id="who" class="who">Consultation</span>
+      <span id="who" class="who">Consultation</span> <button id="verBtn" class="ver" data-act="about">v</button>
     </div>
   </div>
   <button id="btnLogin" class="btn">Connexion</button>
 </header>
 
-<div class="banner">Version d'essai — les données restent sur cet appareil (aucun partage entre utilisateurs pour l'instant).</div>
+<div class="banner" id="banner">Chargement…</div>
 
 <div class="weeknav" id="weeknav">
   <button class="btn" data-nav="-1" aria-label="Semaine précédente">‹</button>
@@ -46,7 +46,8 @@
 <div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
 <div id="toast" class="toast hidden"></div>
 
-<script src="engine.js"></script>
-<script src="app.js"></script>
+<script src="version.js?v=1.0.1"></script>
+<script src="engine.js?v=1.0.1"></script>
+<script src="app.js?v=1.0.1"></script>
 </body>
 </html>

@@ -11,12 +11,17 @@
 - **Traçabilité** : chaque modification indique qui et quand (point bleu sur la case + historique).
 - **Consultation** : accès libre en lecture, « Mon planning » et export .ics pour Google Agenda.
 
-## Limites de cette version
-Les données sont enregistrées dans le navigateur de chaque appareil (pas de partage entre utilisateurs) et la connexion des gradés n'est pas une vraie sécurité. Prochaine étape : base de données sécurisée avec authentification.
+## Données partagées
+Le planning est enregistré dans `planning.json` sur la branche `data` (pas de redéploiement du site à chaque modification). Lecture libre ; écriture avec un jeton GitHub saisi dans Réglages sur l'appareil du gradé. Chaque modification est un commit qui indique le gradé.
 
-Aucune donnée de planning n'est stockée dans ce dépôt.
+## Limites (phase de test)
+Dépôt public : les données (identifiants anonymisés A-x / B-x) sont lisibles par tous. La connexion par code n'est pas une vraie sécurité. Prochaine étape : hébergement sécurisé avec authentification.
+
+## Versions
+Numéro et changelog dans `version.js` (affichés dans l'appli en touchant le numéro de version).
 
 ## Fichiers
 - `index.html`, `styles.css`, `app.js` : interface
 - `engine.js` : règles et génération
+- `version.js` : version et changelog
 - `tests/test-engine.js` : `node tests/test-engine.js`
