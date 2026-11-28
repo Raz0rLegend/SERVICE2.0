@@ -13,13 +13,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png" type="image/png">
-<link rel="stylesheet" href="styles.css?v=1.0.3">
+<link rel="stylesheet" href="styles.css?v=1.0.4">
 <title>SERVICE 2.0</title>
 </head>
 <body>
 
 <!-- Code service (données chiffrées) -->
-<div id="lock" class="hidden">
+<div id="lock" class="gate hidden">
   <form class="box" id="lockForm" autocomplete="off">
     <img class="biglogo" src="logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="">
     <div class="app">SERVICE 2.0</div>
@@ -27,6 +27,19 @@
     <p>Le planning est chiffré. Saisis le code service communiqué par ta hiérarchie (une seule fois sur ce téléphone).</p>
     <input id="svcIn" type="password" autocomplete="off" placeholder="Code service" aria-label="Code service">
     <div id="lockErr"></div>
+    <button class="btn" type="submit">Valider</button>
+  </form>
+</div>
+
+<!-- Premier lancement : choix de l'indicatif -->
+<div id="idpick" class="gate hidden">
+  <form class="box" id="idForm" autocomplete="off">
+    <img class="biglogo" src="logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="">
+    <div class="app">SERVICE 2.0</div>
+    <h2>Ton indicatif</h2>
+    <p>Choisis ton indicatif : « Mon planning » affichera uniquement le tien. Pour le changer ensuite, il faudra passer par un gradé.</p>
+    <select id="idSel" aria-label="Indicatif"></select>
+    <div id="idErr"></div>
     <button class="btn" type="submit">Valider</button>
   </form>
 </div>
@@ -72,8 +85,8 @@
 <button id="updBanner" class="hidden" data-act="update"></button>
 <div id="toast"></div>
 
-<script src="version.js?v=1.0.3"></script>
-<script src="engine.js?v=1.0.3"></script>
-<script src="app.js?v=1.0.3"></script>
+<script src="version.js?v=1.0.4"></script>
+<script src="engine.js?v=1.0.4"></script>
+<script src="app.js?v=1.0.4"></script>
 </body>
 </html>

@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.3';
+window.APP_VERSION = '1.0.4';
 window.CHANGELOG = [
+  {
+    v: '1.0.4', date: '2026-11-28',
+    items: [
+      'Premier lancement : chaque agent choisit son indicatif ; « Mon planning » n\'affiche plus que le sien (modifiable uniquement par un gradé)',
+      'L\'onglet « Par agent » (détail par agent) est réservé aux gradés ; les agents gardent le planning hebdomadaire',
+    ],
+  },
   {
     v: '1.0.3', date: '2026-11-28',
     items: [
