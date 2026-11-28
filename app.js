@@ -7,7 +7,7 @@ const VERSION = window.APP_VERSION || '?';
 const REPO = { owner: 'Raz0rLegend', repo: 'SERVICE2.0', branch: 'data', path: 'planning.json' };
 
 let state = load();
-const ui = { view: 'ops', week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || 'A-1', icsAbs: true };
+const ui = { view: 'ops', week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || 'A11', icsAbs: true };
 let session = ssGet(SS_KEY);
 let devMode = ssGet(DEV_KEY) === '1';
 
@@ -130,14 +130,10 @@ const currentUser = () => (session ? state.users.find(u => u.login === session) 
 const isGrade = () => !!currentUser();
 const isAdmin = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
 const by = () => { const u = currentUser(); return u ? (u.name || u.login) : '?'; };
-const codeLabel = c => (c === 'DISPO' ? 'DISP' : c || '');
+const codeLabel = c => (c === 'DISPO' ? 'DISP' : c === 'DISPO2' ? 'DIS2' : c || '');
 const catClass = c => { if (!c) return ''; const v = E.vacOf(state, c); return v ? 'c-' + v.block : 'c-' + c; };
 const vacLabel = c => { const v = E.vacOf(state, c); return v ? v.label : (E.SPECIALS[c] ? E.SPECIALS[c].label : c); };
-const normId = t => {
-  t = t.trim().toUpperCase();
-  if (/^[AB]\d{2}$/.test(t)) return t;
-  return t.replace(/^([AB])\s*-?\s*(\d+)$/, '$1-$2');
-};
+const normId = E.normId;
 
 let toastTimer;
 function toast(msg) {
@@ -188,7 +184,7 @@ function notGenerated() {
 function legend() {
   return `<div class="legend">
     <span class="c-M5">05h–13h</span><span class="c-M7a">07h15 / 07h45</span><span class="c-A13">13h–20h</span>
-    <span class="c-A14">14h15–21h45</span><span class="c-X">Provisoire</span><span class="c-DISPO">Dispo</span>
+    <span class="c-A14">14h15–21h45</span><span class="c-X">Provisoire</span><span class="c-DISPO">Dispo</span><span class="c-DISPO2">Dispo 2</span>
     <span class="c-R">R repos</span><span class="c-RC">RC</span><span class="c-CA">CA</span><span class="c-M">M maladie</span>
     <span class="locked">Demande verrouillée</span><span>● modifié</span></div>`;
 }
@@ -199,6 +195,11 @@ function cellTd(id, W, d, content, extra) {
   const title = [L ? `Verrouillé par ${L.by}${L.motif ? ' — ' + L.motif : ''}` : '', ed ? `Modifié par ${ed.by} le ${fmtDT(ed.at)}` : '']
     .filter(Boolean).join(' · ');
   return `<td class="cell ${extra || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}" title="${esc(title)}">${esc(content)}${ed ? '<i class="dot"></i>' : ''}</td>`;
+}
+
+function crewSpan(id, W, d) {
+  const k = E.key(id, E.addDays(W, d)), L = state.locks[k], ed = state.edits[k], inf = state.info[id] || {};
+  return `<span class="mate ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}">${id}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
 }
 
 // ---------- Vue opérationnelle (par vacation) ----------
@@ -219,8 +220,10 @@ function viewOps() {
     let r = `<tr><th class="sticky ${cls}">${v}${E.isRestricted(state, v) ? ' <span class="tag">CP</span>' : ''}</th>`;
     for (let d = 0; d < 7; d++) {
       if (activeOn && !activeOn(E.addDays(W, d))) { r += '<td class="cell off">·</td>'; continue; }
-      const who = E.whoHas(wk, v, d);
-      r += who ? cellTd(who, W, d, who) : `<td class="cell unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`;
+      const crew = E.whoAll(wk, v, d), cap = E.capOf(state, v);
+      if (!crew.length) { r += `<td class="cell unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`; continue; }
+      if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, crew[0]); continue; }
+      r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}">${crew.map(id => crewSpan(id, W, d)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</span>` : ''}</td>`;
     }
     return r + '</tr>';
   };
@@ -239,7 +242,7 @@ function viewOps() {
     h += `<tr><th class="sticky c-DISPO">${label}</th>`;
     for (let d = 0; d < 7; d++) {
       const n = cov[d].dispo[sh];
-      h += `<td class="cell ${n ? '' : 'warn'}" data-act="day" data-d="${d}">${n}</td>`;
+      h += `<td class="cell ${n >= E.DISPO_CODES.length ? '' : 'warn'}" data-act="day" data-d="${d}">${n}</td>`;
     }
     h += '</tr>';
   }
@@ -259,7 +262,7 @@ function viewOps() {
 function viewAgents() {
   const W = ui.week, wk = state.weeks[W];
   let h = `<div class="row">${E.GROUPS.map(g => `<button class="btn ${ui.group === g ? 'on' : ''}" data-act="group" data-g="${g}">Groupe ${g}</button>`).join('')}
-    <span class="hint">Classés par ancienneté · ★ gradé · CP habilité</span></div>`;
+    <span class="hint">Classés par ancienneté · ★ gradé · CP habilité · F fille · CG chef de groupe</span></div>`;
   if (!wk) return h + notGenerated();
   h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Agent</th>';
   for (let d = 0; d < 7; d++) h += `<th>${dayLabel(W, d)}</th>`;
@@ -267,7 +270,7 @@ function viewAgents() {
   for (const id of state.order[ui.group]) {
     const inf = state.info[id] || {}, row = wk.cells[id];
     if (!row) continue;
-    h += `<tr><th class="sticky">${id}${inf.grade ? '<span class="mk">★</span>' : ''}${inf.cp ? '<span class="mk">CP</span>' : ''}</th>`;
+    h += `<tr><th class="sticky">${id}${inf.grade ? '<span class="mk">★</span>' : ''}${inf.cp ? '<span class="mk">CP</span>' : ''}${inf.f ? '<span class="mk">F</span>' : ''}${inf.chef ? '<span class="mk">CG</span>' : ''}</th>`;
     for (let d = 0; d < 7; d++) h += cellTd(id, W, d, codeLabel(row[d]), catClass(row[d]));
     h += '</tr>';
   }
@@ -277,6 +280,7 @@ function viewAgents() {
 // ---------- Mon planning (consultation) ----------
 function viewMoi() {
   const ids = E.allAgents(state);
+  if (!ids.includes(ui.me)) ui.me = ids[0] || '';
   let h = `<div class="card"><h2>Mon planning</h2>
     <label class="f">Mon identifiant<select data-act="me">${ids.map(id => `<option ${id === ui.me ? 'selected' : ''}>${id}</option>`).join('')}</select></label>
     <p class="hint">Choix mémorisé sur cet appareil.</p></div>`;
@@ -317,7 +321,7 @@ function buildICS(id, withAbs) {
       const ev = ['BEGIN:VEVENT', `UID:${id}-${date}@planning-op`, `DTSTAMP:${stamp}`];
       if (hr) {
         ev.push(`DTSTART;TZID=Europe/Monaco:${ymd}T${hr.start.replace(':', '')}00`,
-          `DTEND;TZID=Europe/Monaco:${ymd}T${hr.end.replace(':', '')}00`, `SUMMARY:${c === 'DISPO' ? 'Dispo' : c}`);
+          `DTEND;TZID=Europe/Monaco:${ymd}T${hr.end.replace(':', '')}00`, `SUMMARY:${c === 'DISPO' ? 'Dispo' : c === 'DISPO2' ? 'Dispo 2' : c}`);
       } else if (withAbs && c) {
         const nx = E.addDays(date, 1).replace(/-/g, '');
         ev.push(`DTSTART;VALUE=DATE:${ymd}`, `DTEND;VALUE=DATE:${nx}`, `SUMMARY:${E.SPECIALS[c] ? E.SPECIALS[c].label : c}`, 'TRANSP:TRANSPARENT');
@@ -333,7 +337,7 @@ function buildICS(id, withAbs) {
 function viewDemandes() {
   const ids = E.allAgents(state);
   const sat = E.addDays(ui.week, 5), sun = E.addDays(ui.week, 6);
-  const codes = ['R', 'RC', 'CA', 'M', 'DISPO', ...E.ALL_VACS, ...state.extraVacs.map(x => x.id)];
+  const codes = ['R', 'RC', 'CA', 'M', 'DISPO', 'DISPO2', ...E.ALL_VACS, ...state.extraVacs.map(x => x.id)];
   let h = `<div class="card"><h2>Nouvelle demande verrouillée</h2>
     <div class="row">
       <label class="f">Agent<select id="dqId">${ids.map(id => `<option>${id}</option>`).join('')}</select></label>
@@ -377,7 +381,7 @@ function viewReglages() {
     <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div></div>`;
 
   h += `<div class="card"><h2>Priorité des vacations</h2>
-    <p class="hint">1 = la plus recherchée. Les plus anciens et les gradés sont servis en premier. CPM / CPAM vont toujours à un habilité.</p>
+    <p class="hint">1 = la plus recherchée. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste.</p>
     <ul class="list prio">${s.priority.map((v, i) => `<li><span><span class="num">${i + 1}.</span><b class="${catClass(v)}" style="padding:1px 5px;border-radius:4px">${v}</b> <small>${esc(vacLabel(v))}</small></span>
       <span><button class="btn small" data-act="prio" data-v="${v}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
       <button class="btn small" data-act="prio" data-v="${v}" data-dir="1" ${i === s.priority.length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ul></div>`;
@@ -407,10 +411,7 @@ function viewReglages() {
       <label class="f">Lundi où le groupe A est du matin<input type="date" id="stCycle" value="${s.cycleStart}"></label>
       <label class="f">Repos minimum / semaine<input type="number" min="0" max="5" id="stRest" value="${s.restDays}"></label>
     </div>
-    <div class="row">
-      <label class="f">Repos maximum si l'effectif le permet<input type="number" min="0" max="5" id="stMaxRest" value="${s.maxRest}"></label>
-      <label class="f">Dispo à garder (matin et aprèm)<input type="number" min="0" max="10" id="stDispo" value="${s.dispoTarget}"></label>
-    </div>
+    <p class="hint">Chaque jour et pour chaque créneau : 1 DISPO et 1 DISPO2. Tous les autres sont en repos (au moins le minimum ci-dessus, davantage si l'effectif le permet).</p>
     <div class="row">
       <label class="f">Agents groupe A<input type="number" min="0" max="200" id="stSizeA" value="${s.sizes.A}"></label>
       <label class="f">Gradés groupe A<input type="number" min="0" max="99" id="stGrA" value="${s.grades.A}"></label>
@@ -430,10 +431,12 @@ function viewReglages() {
   for (const g of E.GROUPS) {
     const ord = state.order[g];
     h += `<div class="card"><h2>Priorité des agents — groupe ${g}</h2>
-      <p class="hint">1 = le plus prioritaire (ancienneté / grade). ★ gradé · CP = habilité CPM / CPAM. Les gradés reçoivent en plus le bonus réglé plus bas.</p>
+      <p class="hint">1 = le plus prioritaire (ancienneté / grade). ★ gradé (ne tient que les PS, et CPM / CPAM s'il est habilité CP) · F fille (jamais deux filles dans un même PS) · Chef = chef de groupe, tient CPM / CPAM dès qu'il travaille. Les gradés reçoivent en plus le bonus réglé plus bas.</p>
       <ul class="list prio">${ord.map((id, i) => `<li><span><span class="num">${i + 1}.</span><b>${id}</b>
         <label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="grade" ${state.info[id].grade ? 'checked' : ''}>★</label>
-        <label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="cp" ${state.info[id].cp ? 'checked' : ''}>CP</label></span>
+        <label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="cp" ${state.info[id].cp ? 'checked' : ''}>CP</label>
+        <label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="f" ${state.info[id].f ? 'checked' : ''}>F</label>
+        ${state.info[id].grade ? `<label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="chef" ${state.info[id].chef ? 'checked' : ''}>Chef</label>` : ''}</span>
         <span><input type="number" class="rank" min="1" max="${ord.length}" value="${i + 1}" data-act="rank" data-id="${id}" data-g="${g}" aria-label="Rang">
         <button class="btn small" data-act="aprio" data-id="${id}" data-g="${g}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
         <button class="btn small" data-act="aprio" data-id="${id}" data-g="${g}" data-dir="1" ${i === ord.length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ul>
@@ -495,12 +498,14 @@ function selfTest(W) {
   E.coverage(state, W).forEach((c, d) => { if (c.unfilled.length) out.push(`${E.DAYS[d]} : non pourvu ${c.unfilled.join(', ')}`); });
   for (const id in wk.cells) {
     const row = wk.cells[id], r = row.filter(c => E.REST_CODES.has(c)).length;
-    if (r < state.settings.restDays) out.push(`${id} : ${r} repos`);
-    row.forEach((c, d) => { if (E.isRestricted(state, c) && !state.info[id].cp) out.push(`${id} ${E.DAYS[d]} : ${c} sans habilitation`); });
+    if (r < state.settings.restDays && !row.some(c => c === 'CA' || c === 'M')) out.push(`${id} : ${r} repos`);
   }
   for (let d = 0; d < 7; d++) {
-    const seen = {};
-    for (const id in wk.cells) { const c = wk.cells[id][d]; if (E.vacOf(state, c)) { if (seen[c]) out.push(`${E.DAYS[d]} : ${c} en double`); seen[c] = 1; } }
+    E.checkDay(state, W, d).forEach(m => out.push(`${E.DAYS[d]} : ${m}`));
+    for (const g of E.GROUPS) for (const code of E.DISPO_CODES) {
+      const n = state.order[g].filter(id => wk.cells[id] && wk.cells[id][d] === code).length;
+      if (n !== 1) out.push(`${E.DAYS[d]} : groupe ${g}, ${n} ${code}`);
+    }
   }
   return out;
 }
@@ -528,9 +533,9 @@ function openEdit(id, d) {
       <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
     return;
   }
-  const shift = E.shiftOf(state, E.groupOf(id), W), cp = state.info[id] && state.info[id].cp;
-  const opt = v => { const no = E.isRestricted(state, v) && !cp;
-    return `<option value="${v}" ${v === cur ? 'selected' : ''} ${no ? 'disabled' : ''}>${v} · ${esc(vacLabel(v))}${no ? ' (non habilité)' : ''}</option>`; };
+  const shift = E.shiftOf(state, E.groupOf(id), W);
+  const opt = v => { const no = !E.canHold(state, id, v);
+    return `<option value="${v}" ${v === cur ? 'selected' : ''} ${no ? 'disabled' : ''}>${v} · ${esc(vacLabel(v))}${no ? (state.info[id].grade ? ' (gradé : PS / CP)' : ' (gradé habilité)') : ''}</option>`; };
   const own = E.slotsOn(state, shift, date), other = E.slotsOn(state, shift === 'M' ? 'A' : 'M', date);
   const hist = state.log.filter(l => l.detail.startsWith(`${id} ${date}`)).slice(-5).reverse();
   openModal(`<h3>${id} — ${dayLabel(W, d)}</h3>
@@ -538,7 +543,7 @@ function openEdit(id, d) {
       <optgroup label="Vacations ${shift === 'M' ? 'du matin' : "de l'après-midi"}">${own.map(opt).join('')}</optgroup>
       <optgroup label="Autres">${Object.keys(E.SPECIALS).map(opt).join('')}</optgroup>
       <optgroup label="Autre créneau">${other.map(opt).join('')}</optgroup></select></label>
-    <p class="hint">Si la vacation est déjà tenue par un collègue, les deux sont échangés.</p>
+    <p class="hint">Si la vacation est déjà complète, tu échanges avec un collègue (gradé avec gradé quand c'est possible). Les règles des PS sont vérifiées après l'enregistrement.</p>
     <label class="chk"><input type="checkbox" id="edLock" ${L ? 'checked' : ''}> Verrouiller (demande exceptionnelle)</label>
     <label class="f">Motif<input id="edMotif" value="${esc(L ? L.motif : '')}"></label>
     ${ed ? `<p class="hint">Dernière modif : ${esc(ed.by)} le ${fmtDT(ed.at)} (${esc(ed.from || '—')} → ${esc(ed.to)})</p>` : ''}
@@ -557,17 +562,22 @@ function saveEdit(id, d) {
   if (lock && (!L || L.motif !== motif || L.code !== code)) E.setLock(state, id, date, code, motif, by());
   if (!lock && L) E.removeLock(state, id, date, by());
   commit(`${id} ${date} : ${code}`); closeModal(); render();
-  if (res.changes.length > 1) toast(`Échange avec ${res.changes[1][0]}`);
+  if (res.warnings && res.warnings.length) toast('⚠ ' + res.warnings.join(' · '));
+  else if (res.changes.length > 1) toast(`Échange avec ${res.changes[1][0]}`);
 }
 
 function openFill(v, d) {
   if (!isGrade()) return;
   const W = ui.week, wk = state.weeks[W], m = E.morningGroup(state, W);
   const g = E.vacOf(state, v).shift === 'M' ? m : (m === 'A' ? 'B' : 'A');
-  const cands = state.order[g].filter(id => wk.cells[id] && wk.cells[id][d] === 'DISPO' && (!E.isRestricted(state, v) || state.info[id].cp));
+  const ok = id => wk.cells[id] && E.canHold(state, id, v);
+  const btn = id => `<button class="btn" data-act="assign" data-id="${id}" data-v="${v}" data-d="${d}">${id}${state.info[id].f ? ' F' : ''}</button>`;
+  const dispo = state.order[g].filter(id => ok(id) && E.DISPO_CODES.includes(wk.cells[id][d]));
+  const repos = state.order[g].filter(id => ok(id) && wk.cells[id][d] === 'R');
   openModal(`<h3>${v} — ${dayLabel(W, d)} non pourvu</h3>
-    <p class="hint">Agents du groupe ${g} en dispo ce jour (ordre d'ancienneté) :</p>
-    <div class="row">${cands.map(id => `<button class="btn" data-act="assign" data-id="${id}" data-v="${v}" data-d="${d}">${id}</button>`).join('') || '<span class="hint">Aucun agent disponible.</span>'}</div>
+    <p class="hint">Groupe ${g}, en dispo ce jour (ordre d'ancienneté) :</p>
+    <div class="row">${dispo.map(btn).join('') || '<span class="hint">Personne.</span>'}</div>
+    <details><summary>Rappeler quelqu'un en repos (${repos.length})</summary><div class="row">${repos.map(btn).join('')}</div></details>
     <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
 }
 
@@ -575,19 +585,19 @@ function openDay(d) {
   const W = ui.week, wk = state.weeks[W];
   const with_ = code => Object.keys(wk.cells).filter(id => wk.cells[id][d] === code);
   const line = (lbl, ids) => `<p><b>${lbl} (${ids.length})</b><br><small>${ids.join(', ') || '—'}</small></p>`;
-  openModal(`<h3>${dayLabel(W, d)}</h3>${line('Dispo', with_('DISPO'))}${line('Repos', with_('R'))}${line('Repos compensateur', with_('RC'))}
+  openModal(`<h3>${dayLabel(W, d)}</h3>${line('Dispo', with_('DISPO'))}${line('Dispo 2', with_('DISPO2'))}${line('Repos', with_('R'))}${line('Repos compensateur', with_('RC'))}
     ${line('Congé annuel', with_('CA'))}${line('Maladie', with_('M'))}<div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
 }
 
 function openLogin(step, login) {
   if (!step) {
     openModal(`<h3>Connexion gradés</h3>
-      <label class="f">Nom d'accès<input id="lgLogin" autocapitalize="characters" autocomplete="username" placeholder="ex. A01"></label>
+      <label class="f">Nom d'accès<input id="lgLogin" autocapitalize="characters" autocomplete="username" placeholder="ex. A1"></label>
       <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="lgnext">Continuer</button></div>`);
     setTimeout(() => $('#lgLogin') && $('#lgLogin').focus(), 50);
     return;
   }
-  const u = state.users.find(x => x.login.toLowerCase() === login.toLowerCase());
+  const u = state.users.find(x => normId(x.login) === normId(login));
   if (!u) { toast('Nom d\'accès inconnu'); return; }
   if (!u.hash) {
     openModal(`<h3>Bienvenue ${esc(u.name)}</h3><p class="hint">Crée ton code personnel (4 caractères minimum).</p>
@@ -627,7 +637,7 @@ const ACTIONS = {
   devoff() { devMode = false; ssSet(DEV_KEY, null); render(); },
   devtest() {
     const r = selfTest(ui.week);
-    openModal(`<h3>Auto-test — semaine du ${dmy(ui.week)}</h3>${r.length ? `<ul class="list">${r.slice(0, 80).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>` : '<p>✅ Tout est conforme : vacations pourvues, repos, habilitations, pas de doublon.</p>'}
+    openModal(`<h3>Auto-test — semaine du ${dmy(ui.week)}</h3>${r.length ? `<ul class="list">${r.slice(0, 80).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>` : '<p>✅ Tout est conforme : vacations et équipages complets, règles des PS, 1 DISPO + 1 DISPO2 par créneau, repos.</p>'}
       <div class="actions"><button class="btn primary" data-act="close">Fermer</button></div>`);
   },
   async devgen4() {
@@ -654,6 +664,7 @@ const ACTIONS = {
     const r = E.setCell(state, ui.week, el.dataset.id, +el.dataset.d, el.dataset.v, by());
     if (!r.ok) return toast(r.msg);
     commit(`${el.dataset.v} → ${el.dataset.id}`); closeModal(); render();
+    if (r.warnings && r.warnings.length) toast('⚠ ' + r.warnings.join(' · '));
   },
   ics() {
     const { text, n } = buildICS(ui.me, ui.icsAbs);
@@ -706,8 +717,6 @@ const ACTIONS = {
     const cyc = $('#stCycle').value;
     if (cyc) s.cycleStart = E.mondayOf(cyc);
     s.restDays = Math.max(0, Math.min(5, +$('#stRest').value || 0));
-    s.maxRest = Math.max(s.restDays, Math.min(5, +$('#stMaxRest').value || 0));
-    s.dispoTarget = Math.max(0, Math.min(10, +$('#stDispo').value || 0));
     s.sizes.A = Math.max(0, +$('#stSizeA').value || 0);
     s.sizes.B = Math.max(0, +$('#stSizeB').value || 0);
     s.grades.A = Math.max(0, +$('#stGrA').value || 0);
@@ -715,7 +724,7 @@ const ACTIONS = {
     s.jitter = +$('#stJitter').value;
     s.gradeBoost = Math.max(0, +$('#stBoost').value || 0);
     E.ensureAgents(state);
-    E.log(state, by(), 'Réglages', `Cycle ${s.cycleStart}, repos ${s.restDays}–${s.maxRest}, A=${s.grades.A}+${s.sizes.A} B=${s.grades.B}+${s.sizes.B}`);
+    E.log(state, by(), 'Réglages', `Cycle ${s.cycleStart}, repos min ${s.restDays}, A=${s.grades.A}+${s.sizes.A} B=${s.grades.B}+${s.sizes.B}`);
     commit('Réglages'); render(); toast('Réglages enregistrés');
   },
   saveorder(el) {
@@ -760,9 +769,9 @@ const ACTIONS = {
     state.users.splice(+el.dataset.i, 1); E.log(state, by(), 'Accès', `Supprimé : ${u.login}`); commit(`Accès ${u.login} supprimé`); render();
   },
   adduser() {
-    const login = $('#nuLogin').value.trim().toUpperCase(), name = $('#nuName').value.trim() || login, role = $('#nuRole').value;
+    const login = normId($('#nuLogin').value), name = $('#nuName').value.trim() || login, role = $('#nuRole').value;
     if (!login) return toast('Nom d\'accès manquant');
-    if (state.users.some(u => u.login.toLowerCase() === login.toLowerCase())) return toast('Ce nom existe déjà');
+    if (state.users.some(u => normId(u.login) === login)) return toast('Ce nom existe déjà');
     state.users.push({ login, name, role, hash: null });
     E.log(state, by(), 'Accès', `Ajouté : ${login} (${role})`); commit(`Accès ${login} ajouté`); render();
   },
@@ -816,7 +825,7 @@ document.addEventListener('change', e => {
   else if (el.dataset.act === 'rank') { moveAgent(el.dataset.g, el.dataset.id, (+el.value || 1) - 1); }
   else if (el.dataset.act === 'info') {
     state.info[el.dataset.id][el.dataset.f] = el.checked;
-    E.log(state, by(), 'Agent', `${el.dataset.id} : ${el.dataset.f === 'cp' ? 'habilité CP' : 'gradé'} = ${el.checked ? 'oui' : 'non'}`);
+    E.log(state, by(), 'Agent', `${el.dataset.id} : ${{ cp: 'habilité CP', grade: 'gradé', f: 'fille', chef: 'chef de groupe' }[el.dataset.f]} = ${el.checked ? 'oui' : 'non'}`);
     commit(`Agent ${el.dataset.id}`);
   } else if (el.id === 'importFile' && el.files[0]) {
     const r = new FileReader();
@@ -840,8 +849,26 @@ document.addEventListener('keydown', e => {
   else if (e.target.id === 'devCode') ACTIONS.devok();
 });
 
+// ---------- Mise à jour disponible ----------
+async function checkUpdate() {
+  try {
+    const r = await fetch(`version.js?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const m = /APP_VERSION\s*=\s*'([^']+)'/.exec(await r.text());
+    if (!m || m[1] === VERSION || $('#updbar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'updbar'; bar.className = 'updbar';
+    bar.innerHTML = `<span>Mise à jour disponible : <b>v${esc(m[1])}</b> (tu as la v${esc(VERSION)})</span><button class="btn small" data-act="update">Mettre à jour</button>`;
+    $('#banner').after(bar);
+  } catch (e) {}
+}
+ACTIONS.update = () => { location.replace(location.pathname + '?maj=' + Date.now()); };
+
 // ---------- Démarrage ----------
 render();
+checkUpdate();
+setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 300000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 Sync.setStatus('local');
 Sync.refresh(true);
 setInterval(() => { if (document.visibilityState === 'visible') Sync.refresh(); }, 60000);

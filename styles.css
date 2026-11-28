@@ -112,3 +112,5 @@ input.rank { width: 52px; padding: 4px; border: 1px solid var(--line); border-ra
 .mate { display: inline-block; position: relative; padding: 2px 4px; margin: 1px; border-radius: 5px; background: #f3f4f6; cursor: pointer; }
 .mate.unfilled { background: #fecaca; color: #991b1b; }
 .mate sup { font-size: 8px; color: #db2777; margin-left: 1px; }
+.updbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #1d4ed8; color: #fff; font-size: 13px; padding: 8px 12px; }
+.updbar .btn { background: #fff; color: #1d4ed8; border-color: #fff; font-weight: 700; }
