@@ -1,15 +1,19 @@
 /* Planning opérationnel — interface */
 'use strict';
 const E = window.Engine;
-const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me';
+const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev';
+const DEV_HASH = '315399aff3f26ac0bb6579885196ea65d69980950d40ed03f6f086e5e03a5c35';
+const VERSION = window.APP_VERSION || '?';
+const REPO = { owner: 'Raz0rLegend', repo: 'SERVICE2.0', branch: 'data', path: 'planning.json' };
 
 let state = load();
 const ui = { view: 'ops', week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || 'A-1', icsAbs: true };
 let session = ssGet(SS_KEY);
+let devMode = ssGet(DEV_KEY) === '1';
 
-// ---------- Stockage ----------
+// ---------- Stockage local ----------
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+function lsSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
 function ssSet(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }
 function load() {
@@ -17,6 +21,103 @@ function load() {
   return E.defaultState();
 }
 function save() { if (!lsSet(LS_KEY, JSON.stringify(state))) toast('Enregistrement impossible sur cet appareil'); }
+
+// ---------- Partage via GitHub (branche "data" du dépôt) ----------
+const b64enc = str => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+const b64dec = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
+
+const Sync = {
+  token: lsGet(TK_KEY) || '',
+  sha: null, busy: false, queued: null, branchOk: false, status: 'local', at: null, pending: [], timer: null,
+  api(path, opt) {
+    opt = opt || {};
+    const headers = Object.assign({ Accept: 'application/vnd.github+json' }, this.token ? { Authorization: 'Bearer ' + this.token } : {}, opt.headers || {});
+    return fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}/${path}`, Object.assign({}, opt, { headers, cache: 'no-store' }));
+  },
+  async pull() {
+    if (this.token) {
+      const r = await this.api(`contents/${REPO.path}?ref=${REPO.branch}`);
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      return { state: JSON.parse(b64dec(j.content)), sha: j.sha };
+    }
+    const r = await fetch(`https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/${REPO.path}?t=${Date.now()}`, { cache: 'no-store' });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return { state: JSON.parse(await r.text()), sha: null };
+  },
+  async ensureBranch() {
+    if (this.branchOk) return;
+    let r = await this.api(`git/ref/heads/${REPO.branch}`);
+    if (r.status === 404) {
+      const m = await this.api('git/ref/heads/main');
+      if (!m.ok) throw new Error('Branche main introuvable');
+      const sha = (await m.json()).object.sha;
+      r = await this.api('git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${REPO.branch}`, sha }) });
+      if (!r.ok) throw new Error('Création de la branche impossible (HTTP ' + r.status + ')');
+    } else if (!r.ok) throw new Error('HTTP ' + r.status);
+    this.branchOk = true;
+  },
+  // regroupe les modifications rapprochées en un seul commit
+  queue(desc) {
+    if (!this.token) return;
+    this.pending.push(desc);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      const list = this.pending.splice(0);
+      const msg = (list.length === 1 ? list[0] : `${list[0]} (+${list.length - 1})`) + ` — ${by()}`;
+      this.push(msg);
+    }, 1500);
+  },
+  async push(msg) {
+    if (this.busy) { this.queued = msg; return; }
+    this.busy = true; this.setStatus('envoi');
+    try {
+      await this.ensureBranch();
+      const body = { message: msg, content: b64enc(JSON.stringify(state)), branch: REPO.branch };
+      if (this.sha) body.sha = this.sha;
+      const r = await this.api(`contents/${REPO.path}`, { method: 'PUT', body: JSON.stringify(body) });
+      if (r.ok) { this.sha = (await r.json()).content.sha; this.setStatus('ok'); }
+      else if (r.status === 409 || r.status === 422) {
+        const rem = await this.pull();
+        if (rem) { state = E.migrate(rem.state); this.sha = rem.sha; save(); render(); }
+        this.setStatus('ok');
+        toast('Un autre gradé a modifié le planning entre-temps : données rechargées. Refais ta dernière modification.');
+      } else if (r.status === 401 || r.status === 403) this.setStatus('err', 'jeton refusé');
+      else this.setStatus('err', 'HTTP ' + r.status);
+    } catch (e) { this.setStatus('err', e.message); }
+    this.busy = false;
+    if (this.queued) { const m = this.queued; this.queued = null; this.push(m); }
+  },
+  async refresh(silent) {
+    if (this.busy || this.pending.length || !$('#modal').classList.contains('hidden')) return;
+    try {
+      const rem = await this.pull();
+      if (rem) {
+        const changed = this.token ? rem.sha !== this.sha : JSON.stringify(rem.state) !== JSON.stringify(state);
+        if (changed) { state = E.migrate(rem.state); this.sha = rem.sha; save(); render(); if (!silent) toast('Planning mis à jour'); }
+      }
+      this.setStatus(this.token ? 'ok' : rem ? 'read' : 'local');
+    } catch (e) { this.setStatus('err', e.message); }
+  },
+  setStatus(st, detail) {
+    this.status = st; this.at = new Date();
+    const b = $('#banner'); if (!b) return;
+    const t = this.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    b.className = 'banner' + (st === 'ok' || st === 'read' ? ' ok' : st === 'err' ? ' err' : '');
+    b.textContent = {
+      ok: `Données partagées · à jour à ${t}`,
+      read: `Données partagées (lecture) · à jour à ${t}${isGrade() ? ' — ajoute le jeton dans Réglages pour enregistrer tes modifications' : ''}`,
+      envoi: 'Enregistrement en cours…',
+      err: `Synchronisation impossible (${detail || 'erreur'}) — modifications gardées sur cet appareil`,
+      local: 'Mode local — données sur cet appareil uniquement',
+    }[st];
+  },
+};
+
+// Enregistre localement puis envoie au dépôt partagé
+function commit(desc) { save(); Sync.queue(desc); }
 
 // ---------- Utilitaires ----------
 const $ = s => document.querySelector(s);
@@ -30,13 +131,18 @@ const isGrade = () => !!currentUser();
 const isAdmin = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
 const by = () => { const u = currentUser(); return u ? (u.name || u.login) : '?'; };
 const codeLabel = c => (c === 'DISPO' ? 'DISP' : c || '');
-const catClass = c => (!c ? '' : E.VACS[c] ? 'c-' + E.VACS[c].block : 'c-' + c);
-const normId = t => t.trim().toUpperCase().replace(/^([AB])\s*-?\s*(\d+)$/, '$1-$2');
+const catClass = c => { if (!c) return ''; const v = E.vacOf(state, c); return v ? 'c-' + v.block : 'c-' + c; };
+const vacLabel = c => { const v = E.vacOf(state, c); return v ? v.label : (E.SPECIALS[c] ? E.SPECIALS[c].label : c); };
+const normId = t => {
+  t = t.trim().toUpperCase();
+  if (/^[AB]\d{2}$/.test(t)) return t;
+  return t.replace(/^([AB])\s*-?\s*(\d+)$/, '$1-$2');
+};
 
 let toastTimer;
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 3200);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 3500);
 }
 function openModal(html) { $('#sheet').innerHTML = html; $('#modal').classList.remove('hidden'); }
 function closeModal() { $('#modal').classList.add('hidden'); $('#sheet').innerHTML = ''; }
@@ -63,6 +169,8 @@ function render() {
   if (!isGrade() && ['demandes', 'histo', 'reglages'].includes(ui.view)) ui.view = 'ops';
   $('#who').textContent = isGrade() ? `${by()} — gradé${isAdmin() ? ' (admin)' : ''}` : 'Consultation';
   $('#btnLogin').textContent = isGrade() ? 'Déconnexion' : 'Connexion gradés';
+  $('#verBtn').textContent = 'v' + VERSION + (devMode ? ' · DEV' : '');
+  $('#verBtn').classList.toggle('dev', devMode);
   document.querySelectorAll('[data-need=grade]').forEach(b => { b.hidden = !isGrade(); });
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
   const W = ui.week, m = E.morningGroup(state, W);
@@ -80,8 +188,8 @@ function notGenerated() {
 function legend() {
   return `<div class="legend">
     <span class="c-M5">05h–13h</span><span class="c-M7a">07h15 / 07h45</span><span class="c-A13">13h–20h</span>
-    <span class="c-A14">14h15–21h45</span><span class="c-DISPO">Dispo</span><span class="c-R">R repos</span>
-    <span class="c-RC">RC</span><span class="c-CA">CA</span><span class="c-M">M maladie</span>
+    <span class="c-A14">14h15–21h45</span><span class="c-X">Provisoire</span><span class="c-DISPO">Dispo</span>
+    <span class="c-R">R repos</span><span class="c-RC">RC</span><span class="c-CA">CA</span><span class="c-M">M maladie</span>
     <span class="locked">Demande verrouillée</span><span>● modifié</span></div>`;
 }
 
@@ -107,17 +215,24 @@ function viewOps() {
     h += `<th>${dayLabel(W, d)}<div class="cov ${c.unfilled.length ? 'bad' : 'ok'}">${c.filled}/${c.total}</div></th>`;
   }
   h += '</tr></thead><tbody>';
+  const vacRow = (v, cls, activeOn) => {
+    let r = `<tr><th class="sticky ${cls}">${v}${E.isRestricted(state, v) ? ' <span class="tag">CP</span>' : ''}</th>`;
+    for (let d = 0; d < 7; d++) {
+      if (activeOn && !activeOn(E.addDays(W, d))) { r += '<td class="cell off">·</td>'; continue; }
+      const who = E.whoHas(wk, v, d);
+      r += who ? cellTd(who, W, d, who) : `<td class="cell unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`;
+    }
+    return r + '</tr>';
+  };
   for (const b of E.BLOCKS) {
     const g = b.shift === 'M' ? morning : aft;
     h += `<tr class="blockrow"><td colspan="8" class="c-${b.id}">${b.label} — groupe ${g}</td></tr>`;
-    for (const v of b.vacs) {
-      h += `<tr><th class="sticky c-${b.id}">${v}${E.RESTRICTED.has(v) ? ' <span class="tag">CP</span>' : ''}</th>`;
-      for (let d = 0; d < 7; d++) {
-        const who = E.whoHas(wk, v, d);
-        h += who ? cellTd(who, W, d, who) : `<td class="cell unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`;
-      }
-      h += '</tr>';
-    }
+    b.vacs.forEach(v => { h += vacRow(v, 'c-' + b.id); });
+  }
+  const extras = state.extraVacs.filter(x => x.from <= E.addDays(W, 6) && x.to >= W);
+  if (extras.length) {
+    h += '<tr class="blockrow"><td colspan="8" class="c-X">Vacations provisoires</td></tr>';
+    extras.forEach(x => { h += vacRow(x.id, 'c-X', date => x.from <= date && date <= x.to); });
   }
   h += '<tr class="blockrow"><td colspan="8">Effectifs du jour</td></tr>';
   for (const [label, sh] of [['Dispo matin', 'M'], ['Dispo aprèm', 'A']]) {
@@ -174,8 +289,7 @@ function viewMoi() {
     for (let d = 0; d < 7; d++) {
       const date = E.addDays(W, d), c = wk.cells[ui.me][d], hr = E.hoursFor(state, ui.me, W, c);
       const L = state.locks[E.key(ui.me, date)];
-      const lbl = E.SPECIALS[c] ? E.SPECIALS[c].label : c;
-      h += `<li><span>${dayLabel(W, d)}<br><small>${esc(lbl)}${hr ? ` · ${hr.start}–${hr.end}` : ''}</small></span>
+      h += `<li><span>${dayLabel(W, d)}<br><small>${esc(vacLabel(c))}${hr && !E.vacOf(state, c) ? ` · ${hr.start}–${hr.end}` : ''}</small></span>
         <span class="code ${catClass(c)} ${L ? 'locked' : ''}">${codeLabel(c)}</span></li>`;
     }
     h += '</ul></div>';
@@ -219,7 +333,7 @@ function buildICS(id, withAbs) {
 function viewDemandes() {
   const ids = E.allAgents(state);
   const sat = E.addDays(ui.week, 5), sun = E.addDays(ui.week, 6);
-  const codes = ['R', 'RC', 'CA', 'M', 'DISPO', ...E.ALL_VACS];
+  const codes = ['R', 'RC', 'CA', 'M', 'DISPO', ...E.ALL_VACS, ...state.extraVacs.map(x => x.id)];
   let h = `<div class="card"><h2>Nouvelle demande verrouillée</h2>
     <div class="row">
       <label class="f">Agent<select id="dqId">${ids.map(id => `<option>${id}</option>`).join('')}</select></label>
@@ -233,7 +347,7 @@ function viewDemandes() {
     <div class="actions"><button class="btn primary" data-act="addlock">Verrouiller</button></div>
     <p class="hint">Le verrou est respecté à chaque génération. Si la semaine est déjà générée, la case est mise à jour tout de suite.</p></div>`;
   const today = E.todayISO();
-  const locks = Object.entries(state.locks).map(([k, L]) => { const [id, date] = k.split('|'); return { k, id, date, ...L }; })
+  const locks = Object.entries(state.locks).map(([k, L]) => { const [id, date] = k.split('|'); return Object.assign({ k, id, date }, L); })
     .filter(x => x.date >= E.addDays(today, -31)).sort((a, b) => (a.date + a.id).localeCompare(b.date + b.id));
   h += `<div class="card"><h2>Demandes en cours (${locks.length})</h2><ul class="list">`;
   h += locks.map(x => `<li><span><b>${x.id}</b> · ${E.DAYS[(E.parse(x.date).getUTCDay() + 6) % 7]} ${dmy(x.date)} · <span class="locked" style="padding:1px 5px;border-radius:4px">${x.code}</span>
@@ -253,7 +367,42 @@ function viewHisto() {
 // ---------- Réglages ----------
 function viewReglages() {
   const s = state.settings;
-  let h = `<div class="card"><h2>Cycle et règles</h2>
+  let h = devMode ? viewDev() : '';
+  h += `<div class="card"><h2>Mon accès</h2><p class="hint">Connecté en tant que <b>${esc(session)}</b>.</p>
+    <button class="btn" data-act="chgcode">Changer mon code</button></div>`;
+
+  h += `<div class="card"><h2>Partage des données</h2>
+    <p class="hint">Les modifications sont enregistrées dans le dépôt GitHub (branche « data ») et visibles par tous. Pour écrire, chaque appareil de gradé a besoin d'un jeton GitHub (accès au seul dépôt SERVICE2.0, droit « Contents : Read and write »). Le jeton reste sur cet appareil.</p>
+    <label class="f">Jeton GitHub<input type="password" id="tkIn" value="${esc(Sync.token)}" autocomplete="off" placeholder="github_pat_…"></label>
+    <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div></div>`;
+
+  h += `<div class="card"><h2>Priorité des vacations</h2>
+    <p class="hint">1 = la plus recherchée. Les plus anciens et les gradés sont servis en premier. CPM / CPAM vont toujours à un habilité.</p>
+    <ul class="list prio">${s.priority.map((v, i) => `<li><span><span class="num">${i + 1}.</span><b class="${catClass(v)}" style="padding:1px 5px;border-radius:4px">${v}</b> <small>${esc(vacLabel(v))}</small></span>
+      <span><button class="btn small" data-act="prio" data-v="${v}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <button class="btn small" data-act="prio" data-v="${v}" data-dir="1" ${i === s.priority.length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ul></div>`;
+
+  h += `<div class="card"><h2>Vacations provisoires</h2>
+    <p class="hint">Pour un renfort ou un événement : la vacation est ajoutée aux jours indiqués et pourvue à la prochaine génération (pense à régénérer la semaine).</p>
+    <ul class="list">${state.extraVacs.map(x => `<li><span><b>${esc(x.id)}</b> · ${x.start}–${x.end} · ${x.shift === 'M' ? 'groupe du matin' : "groupe de l'après-midi"}${x.cp ? ' · CP' : ''}
+      <br><small>du ${dmy(x.from)} au ${dmy(x.to)} — créée par ${esc(x.by)}</small></span>
+      <button class="btn small danger" data-act="delextra" data-v="${esc(x.id)}">Suppr.</button></li>`).join('') || '<li><small>Aucune.</small></li>'}</ul>
+    <div class="row" style="margin-top:8px">
+      <label class="f">Code<input id="xvId" placeholder="ex. RENF1" autocapitalize="characters"></label>
+      <label class="f">Groupe<select id="xvShift"><option value="M">Groupe du matin</option><option value="A">Groupe de l'après-midi</option></select></label>
+    </div>
+    <div class="row">
+      <label class="f">Début<input type="time" id="xvStart" value="09:00"></label>
+      <label class="f">Fin<input type="time" id="xvEnd" value="17:00"></label>
+    </div>
+    <div class="row">
+      <label class="f">Du<input type="date" id="xvFrom" value="${ui.week}"></label>
+      <label class="f">Au<input type="date" id="xvTo" value="${E.addDays(ui.week, 6)}"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="xvCp"> Réservée aux habilités CP</label>
+    <div class="actions"><button class="btn primary" data-act="addextra">Créer</button></div></div>`;
+
+  h += `<div class="card"><h2>Cycle et règles</h2>
     <div class="row">
       <label class="f">Lundi où le groupe A est du matin<input type="date" id="stCycle" value="${s.cycleStart}"></label>
       <label class="f">Repos minimum / semaine<input type="number" min="0" max="5" id="stRest" value="${s.restDays}"></label>
@@ -263,8 +412,12 @@ function viewReglages() {
       <label class="f">Dispo à garder (matin et aprèm)<input type="number" min="0" max="10" id="stDispo" value="${s.dispoTarget}"></label>
     </div>
     <div class="row">
-      <label class="f">Effectif groupe A<input type="number" min="1" max="200" id="stSizeA" value="${s.sizes.A}"></label>
-      <label class="f">Effectif groupe B<input type="number" min="1" max="200" id="stSizeB" value="${s.sizes.B}"></label>
+      <label class="f">Agents groupe A<input type="number" min="0" max="200" id="stSizeA" value="${s.sizes.A}"></label>
+      <label class="f">Gradés groupe A<input type="number" min="0" max="99" id="stGrA" value="${s.grades.A}"></label>
+    </div>
+    <div class="row">
+      <label class="f">Agents groupe B<input type="number" min="0" max="200" id="stSizeB" value="${s.sizes.B}"></label>
+      <label class="f">Gradés groupe B<input type="number" min="0" max="99" id="stGrB" value="${s.grades.B}"></label>
     </div>
     <div class="row">
       <label class="f">Poids de l'ancienneté<select id="stJitter">
@@ -275,22 +428,20 @@ function viewReglages() {
     <div class="actions"><button class="btn primary" data-act="savesettings">Enregistrer</button></div></div>`;
 
   for (const g of E.GROUPS) {
-    h += `<div class="card"><h2>Ordre d'ancienneté — groupe ${g}</h2>
-      <p class="hint">Du plus ancien au plus jeune, séparés par des espaces, virgules ou retours à la ligne. Les absents de la liste sont ajoutés à la fin.</p>
-      <textarea id="ord${g}">${state.order[g].join(', ')}</textarea>
-      <div class="actions"><button class="btn primary" data-act="saveorder" data-g="${g}">Enregistrer l'ordre</button></div>
-      <details><summary>Gradés et habilitation CPM / CPAM</summary>
-      <table class="grid"><thead><tr><th>Agent</th><th>Gradé</th><th>Habilité CP</th></tr></thead><tbody>
-      ${state.order[g].map(id => `<tr><td>${id}</td>
-        <td><input type="checkbox" data-act="info" data-id="${id}" data-f="grade" ${state.info[id].grade ? 'checked' : ''}></td>
-        <td><input type="checkbox" data-act="info" data-id="${id}" data-f="cp" ${state.info[id].cp ? 'checked' : ''}></td></tr>`).join('')}
-      </tbody></table></details></div>`;
+    const ord = state.order[g];
+    h += `<div class="card"><h2>Priorité des agents — groupe ${g}</h2>
+      <p class="hint">1 = le plus prioritaire (ancienneté / grade). ★ gradé · CP = habilité CPM / CPAM. Les gradés reçoivent en plus le bonus réglé plus bas.</p>
+      <ul class="list prio">${ord.map((id, i) => `<li><span><span class="num">${i + 1}.</span><b>${id}</b>
+        <label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="grade" ${state.info[id].grade ? 'checked' : ''}>★</label>
+        <label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="cp" ${state.info[id].cp ? 'checked' : ''}>CP</label></span>
+        <span><input type="number" class="rank" min="1" max="${ord.length}" value="${i + 1}" data-act="rank" data-id="${id}" data-g="${g}" aria-label="Rang">
+        <button class="btn small" data-act="aprio" data-id="${id}" data-g="${g}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button class="btn small" data-act="aprio" data-id="${id}" data-g="${g}" data-dir="1" ${i === ord.length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ul>
+      <details><summary>Coller une liste complète</summary>
+      <p class="hint">Du plus prioritaire au moins prioritaire, séparés par des espaces, virgules ou retours à la ligne. Les absents de la liste sont ajoutés à la fin.</p>
+      <textarea id="ord${g}">${ord.join(', ')}</textarea>
+      <div class="actions"><button class="btn primary" data-act="saveorder" data-g="${g}">Enregistrer la liste</button></div></details></div>`;
   }
-
-  h += `<div class="card"><h2>Priorité des vacations</h2>
-    <p class="hint">De la plus recherchée à la moins recherchée : les plus anciens / gradés sont servis en premier.</p>
-    <textarea id="prio">${s.priority.join(', ')}</textarea>
-    <div class="actions"><button class="btn primary" data-act="saveprio">Enregistrer</button></div></div>`;
 
   if (isAdmin()) {
     h += `<div class="card"><h2>Accès gradés</h2><ul class="list">${state.users.map((u, i) => `<li><span><b>${esc(u.login)}</b> — ${esc(u.name)}
@@ -298,21 +449,73 @@ function viewReglages() {
         <span><button class="btn small" data-act="resetcode" data-i="${i}">Réinit. code</button>
         ${u.login !== session ? `<button class="btn small danger" data-act="deluser" data-i="${i}">Suppr.</button>` : ''}</span></li>`).join('')}</ul>
       <div class="row" style="margin-top:8px">
-        <label class="f">Nom d'accès<input id="nuLogin" autocapitalize="none"></label>
+        <label class="f">Nom d'accès<input id="nuLogin" autocapitalize="characters"></label>
         <label class="f">Nom affiché<input id="nuName"></label>
         <label class="f">Rôle<select id="nuRole"><option value="grade">Gradé</option><option value="admin">Administrateur</option></select></label>
       </div><div class="actions"><button class="btn primary" data-act="adduser">Ajouter</button></div></div>`;
   }
 
-  h += `<div class="card"><h2>Données</h2>
-    <p class="hint">Pour l'instant tout est enregistré dans ce navigateur. Exporte régulièrement une sauvegarde.</p>
+  h += `<div class="card"><h2>Sauvegarde</h2>
     <div class="row"><button class="btn" data-act="export">Exporter (.json)</button>
     <label class="btn">Importer…<input type="file" accept=".json,application/json" id="importFile" hidden></label>
     ${isAdmin() ? '<button class="btn danger" data-act="reset">Tout réinitialiser</button>' : ''}</div></div>`;
   return h;
 }
 
+function changelogHtml() {
+  return (window.CHANGELOG || []).map(c => `<h4>v${esc(c.v)} <small style="color:#888;font-weight:400">— ${dmy(c.date)}</small></h4>
+    <ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
+}
+
+function viewDev() {
+  const json = JSON.stringify(state);
+  const n = k => Object.keys(state[k]).length;
+  return `<div class="card devbox"><h2>Mode dev</h2>
+    <ul class="list">
+      <li><small>Version</small><b>${esc(VERSION)}</b></li>
+      <li><small>Données</small><b>${(json.length / 1024).toFixed(1)} Ko · ${n('weeks')} sem. · ${n('locks')} verrous · ${state.log.length} logs</b></li>
+      <li><small>Dépôt</small><b>${REPO.owner}/${REPO.repo} @ ${REPO.branch}</b></li>
+      <li><small>Synchro</small><b>${esc(Sync.status)} · jeton ${Sync.token ? 'oui' : 'non'} · sha ${esc((Sync.sha || '—').slice(0, 7))}</b></li>
+      <li><small>Semaine / index</small><b>${ui.week} · ${E.weekIndex(state, ui.week)} · matin ${E.morningGroup(state, ui.week)}</b></li>
+    </ul>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" data-act="devtest">Auto-test semaine</button>
+      <button class="btn" data-act="devgen4">Générer 4 semaines</button>
+      <button class="btn" data-act="devsync">Forcer la synchro</button>
+      <button class="btn" data-act="devjson">Voir les données</button>
+      <button class="btn danger" data-act="devclear">Vider le cache local</button>
+      <button class="btn" data-act="devoff">Quitter le mode dev</button>
+    </div></div>`;
+}
+
+function selfTest(W) {
+  const wk = state.weeks[W];
+  if (!wk) return ['Semaine non générée'];
+  const out = [];
+  E.coverage(state, W).forEach((c, d) => { if (c.unfilled.length) out.push(`${E.DAYS[d]} : non pourvu ${c.unfilled.join(', ')}`); });
+  for (const id in wk.cells) {
+    const row = wk.cells[id], r = row.filter(c => E.REST_CODES.has(c)).length;
+    if (r < state.settings.restDays) out.push(`${id} : ${r} repos`);
+    row.forEach((c, d) => { if (E.isRestricted(state, c) && !state.info[id].cp) out.push(`${id} ${E.DAYS[d]} : ${c} sans habilitation`); });
+  }
+  for (let d = 0; d < 7; d++) {
+    const seen = {};
+    for (const id in wk.cells) { const c = wk.cells[id][d]; if (E.vacOf(state, c)) { if (seen[c]) out.push(`${E.DAYS[d]} : ${c} en double`); seen[c] = 1; } }
+  }
+  return out;
+}
+
 const VIEWS = { ops: viewOps, agents: viewAgents, moi: viewMoi, demandes: viewDemandes, histo: viewHisto, reglages: viewReglages };
+
+function moveAgent(g, id, to) {
+  const o = state.order[g], i = o.indexOf(id);
+  to = Math.max(0, Math.min(o.length - 1, to));
+  if (i < 0 || i === to) return render();
+  o.splice(i, 1); o.splice(to, 0, id);
+  E.log(state, by(), 'Priorité agents', `${id} → rang ${to + 1} (groupe ${g})`);
+  commit(`Priorité agents groupe ${g}`);
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+}
 
 // ---------- Modales ----------
 function openEdit(id, d) {
@@ -326,8 +529,9 @@ function openEdit(id, d) {
     return;
   }
   const shift = E.shiftOf(state, E.groupOf(id), W), cp = state.info[id] && state.info[id].cp;
-  const opt = v => `<option value="${v}" ${v === cur ? 'selected' : ''} ${E.RESTRICTED.has(v) && !cp ? 'disabled' : ''}>${v}${E.VACS[v] ? ' · ' + E.VACS[v].label : ' — ' + E.SPECIALS[v].label}${E.RESTRICTED.has(v) && !cp ? ' (non habilité)' : ''}</option>`;
-  const own = E.slotsFor(shift), other = E.ALL_VACS.filter(v => !own.includes(v));
+  const opt = v => { const no = E.isRestricted(state, v) && !cp;
+    return `<option value="${v}" ${v === cur ? 'selected' : ''} ${no ? 'disabled' : ''}>${v} · ${esc(vacLabel(v))}${no ? ' (non habilité)' : ''}</option>`; };
+  const own = E.slotsOn(state, shift, date), other = E.slotsOn(state, shift === 'M' ? 'A' : 'M', date);
   const hist = state.log.filter(l => l.detail.startsWith(`${id} ${date}`)).slice(-5).reverse();
   openModal(`<h3>${id} — ${dayLabel(W, d)}</h3>
     <label class="f">Position<select id="edCode">
@@ -352,14 +556,15 @@ function saveEdit(id, d) {
   const L = state.locks[E.key(id, date)];
   if (lock && (!L || L.motif !== motif || L.code !== code)) E.setLock(state, id, date, code, motif, by());
   if (!lock && L) E.removeLock(state, id, date, by());
-  save(); closeModal(); render();
+  commit(`${id} ${date} : ${code}`); closeModal(); render();
   if (res.changes.length > 1) toast(`Échange avec ${res.changes[1][0]}`);
 }
 
 function openFill(v, d) {
   if (!isGrade()) return;
-  const W = ui.week, wk = state.weeks[W], g = E.VACS[v].shift === 'M' ? E.morningGroup(state, W) : (E.morningGroup(state, W) === 'A' ? 'B' : 'A');
-  const cands = state.order[g].filter(id => wk.cells[id] && wk.cells[id][d] === 'DISPO' && (!E.RESTRICTED.has(v) || state.info[id].cp));
+  const W = ui.week, wk = state.weeks[W], m = E.morningGroup(state, W);
+  const g = E.vacOf(state, v).shift === 'M' ? m : (m === 'A' ? 'B' : 'A');
+  const cands = state.order[g].filter(id => wk.cells[id] && wk.cells[id][d] === 'DISPO' && (!E.isRestricted(state, v) || state.info[id].cp));
   openModal(`<h3>${v} — ${dayLabel(W, d)} non pourvu</h3>
     <p class="hint">Agents du groupe ${g} en dispo ce jour (ordre d'ancienneté) :</p>
     <div class="row">${cands.map(id => `<button class="btn" data-act="assign" data-id="${id}" data-v="${v}" data-d="${d}">${id}</button>`).join('') || '<span class="hint">Aucun agent disponible.</span>'}</div>
@@ -368,16 +573,16 @@ function openFill(v, d) {
 
 function openDay(d) {
   const W = ui.week, wk = state.weeks[W];
-  const by = code => Object.keys(wk.cells).filter(id => wk.cells[id][d] === code);
+  const with_ = code => Object.keys(wk.cells).filter(id => wk.cells[id][d] === code);
   const line = (lbl, ids) => `<p><b>${lbl} (${ids.length})</b><br><small>${ids.join(', ') || '—'}</small></p>`;
-  openModal(`<h3>${dayLabel(W, d)}</h3>${line('Dispo', by('DISPO'))}${line('Repos', by('R'))}${line('Repos compensateur', by('RC'))}
-    ${line('Congé annuel', by('CA'))}${line('Maladie', by('M'))}<div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
+  openModal(`<h3>${dayLabel(W, d)}</h3>${line('Dispo', with_('DISPO'))}${line('Repos', with_('R'))}${line('Repos compensateur', with_('RC'))}
+    ${line('Congé annuel', with_('CA'))}${line('Maladie', with_('M'))}<div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
 }
 
 function openLogin(step, login) {
   if (!step) {
     openModal(`<h3>Connexion gradés</h3>
-      <label class="f">Nom d'accès<input id="lgLogin" autocapitalize="none" autocomplete="username"></label>
+      <label class="f">Nom d'accès<input id="lgLogin" autocapitalize="characters" autocomplete="username" placeholder="ex. A01"></label>
       <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="lgnext">Continuer</button></div>`);
     setTimeout(() => $('#lgLogin') && $('#lgLogin').focus(), 50);
     return;
@@ -399,12 +604,47 @@ function openLogin(step, login) {
 
 // ---------- Actions ----------
 const ACTIONS = {
-  gen() {
+  async gen() {
     const W = ui.week;
     if (state.weeks[W] && !confirm('Régénérer la semaine ? Les modifications manuelles non verrouillées seront perdues.')) return;
-    E.generateWeek(state, W, by()); save(); render(); toast('Planning généré');
+    await Sync.refresh(true);
+    E.generateWeek(state, W, by()); commit(`${state.weeks[W] ? 'Génération' : 'Génération'} semaine du ${W}`); render(); toast('Planning généré');
   },
   group(el) { ui.group = el.dataset.g; render(); },
+  about() {
+    openModal(`<h3>Planning opérationnel · v${esc(VERSION)}</h3><div class="cl">${changelogHtml()}</div>
+      <div class="actions">${devMode ? '' : '<button class="btn" data-act="devon">Mode dev</button>'}<button class="btn primary" data-act="close">Fermer</button></div>`);
+  },
+  devon() {
+    openModal(`<h3>Mode dev</h3><label class="f">Code<input type="password" id="devCode" inputmode="numeric"></label>
+      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="devok">Valider</button></div>`);
+    setTimeout(() => $('#devCode') && $('#devCode').focus(), 50);
+  },
+  async devok() {
+    if (await hashCode('dev', $('#devCode').value) !== DEV_HASH) return toast('Code incorrect');
+    devMode = true; ssSet(DEV_KEY, '1'); closeModal(); render(); toast('Mode dev activé' + (isGrade() ? ' (onglet Réglages)' : ' — connecte-toi pour voir le panneau'));
+  },
+  devoff() { devMode = false; ssSet(DEV_KEY, null); render(); },
+  devtest() {
+    const r = selfTest(ui.week);
+    openModal(`<h3>Auto-test — semaine du ${dmy(ui.week)}</h3>${r.length ? `<ul class="list">${r.slice(0, 80).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>` : '<p>✅ Tout est conforme : vacations pourvues, repos, habilitations, pas de doublon.</p>'}
+      <div class="actions"><button class="btn primary" data-act="close">Fermer</button></div>`);
+  },
+  async devgen4() {
+    if (!confirm('Générer (ou régénérer) les 4 semaines à partir de la semaine affichée ?')) return;
+    await Sync.refresh(true);
+    for (let w = 0; w < 4; w++) E.generateWeek(state, E.addDays(ui.week, 7 * w), by());
+    commit(`Génération de 4 semaines à partir du ${ui.week}`); render(); toast('4 semaines générées');
+  },
+  async devsync() { await Sync.refresh(); toast('Synchro : ' + Sync.status); render(); },
+  devjson() {
+    openModal(`<h3>Données brutes</h3><pre class="json">${esc(JSON.stringify(state, null, 1).slice(0, 200000))}</pre>
+      <div class="actions"><button class="btn primary" data-act="close">Fermer</button></div>`);
+  },
+  devclear() {
+    if (!confirm('Vider les données locales de cet appareil ? (les données partagées sont conservées)')) return;
+    lsSet(LS_KEY, null); location.reload();
+  },
   cell(el) { openEdit(el.dataset.id, +el.dataset.d); },
   fill(el) { openFill(el.dataset.v, +el.dataset.d); },
   day(el) { openDay(+el.dataset.d); },
@@ -413,7 +653,7 @@ const ACTIONS = {
   assign(el) {
     const r = E.setCell(state, ui.week, el.dataset.id, +el.dataset.d, el.dataset.v, by());
     if (!r.ok) return toast(r.msg);
-    save(); closeModal(); render();
+    commit(`${el.dataset.v} → ${el.dataset.id}`); closeModal(); render();
   },
   ics() {
     const { text, n } = buildICS(ui.me, ui.icsAbs);
@@ -425,7 +665,7 @@ const ACTIONS = {
     let from = $('#dqFrom').value, to = $('#dqTo').value;
     if (!from || !to) return toast('Dates manquantes');
     if (to < from) [from, to] = [to, from];
-    let n = 0, errs = [];
+    let n = 0; const errs = [];
     for (let date = from; date <= to && n < 62; date = E.addDays(date, 1)) {
       E.setLock(state, id, date, code, motif, by()); n++;
       const W = E.mondayOf(date);
@@ -434,9 +674,33 @@ const ACTIONS = {
         if (!r.ok) errs.push(r.msg);
       }
     }
-    save(); render(); toast(errs.length ? `${n} jour(s) verrouillé(s) — attention : ${errs[0]}` : `${n} jour(s) verrouillé(s) pour ${id}`);
+    commit(`Demande ${id} ${code} du ${from} au ${to}`); render();
+    toast(errs.length ? `${n} jour(s) verrouillé(s) — attention : ${errs[0]}` : `${n} jour(s) verrouillé(s) pour ${id}`);
   },
-  unlock(el) { const [id, date] = el.dataset.k.split('|'); E.removeLock(state, id, date, by()); save(); render(); },
+  unlock(el) { const [id, date] = el.dataset.k.split('|'); E.removeLock(state, id, date, by()); commit(`Demande retirée ${id} ${date}`); render(); },
+  prio(el) {
+    const p = state.settings.priority, i = p.indexOf(el.dataset.v), j = i + +el.dataset.dir;
+    if (i < 0 || j < 0 || j >= p.length) return;
+    [p[i], p[j]] = [p[j], p[i]];
+    E.log(state, by(), 'Priorité vacations', `${el.dataset.v} → rang ${j + 1}`);
+    commit('Priorité des vacations'); const y = window.scrollY; render(); window.scrollTo(0, y);
+  },
+  aprio(el) { moveAgent(el.dataset.g, el.dataset.id, state.order[el.dataset.g].indexOf(el.dataset.id) + +el.dataset.dir); },
+  addextra() {
+    const id = $('#xvId').value.trim().toUpperCase(), shift = $('#xvShift').value;
+    const start = $('#xvStart').value, end = $('#xvEnd').value;
+    let from = $('#xvFrom').value, to = $('#xvTo').value;
+    if (!/^[A-Z0-9]{2,10}$/.test(id)) return toast('Code : 2 à 10 lettres ou chiffres');
+    if (E.VACS[id] || E.SPECIALS[id] || state.extraVacs.some(x => x.id === id)) return toast('Ce code existe déjà');
+    if (!start || !end || !from || !to) return toast('Horaires ou dates manquants');
+    if (to < from) [from, to] = [to, from];
+    E.addExtraVac(state, { id, shift, start, end, from, to, cp: $('#xvCp').checked, by: by(), at: new Date().toISOString() }, by());
+    commit(`Vacation provisoire ${id}`); render(); toast(`${id} créée — régénère les semaines concernées`);
+  },
+  delextra(el) {
+    if (!confirm(`Supprimer la vacation ${el.dataset.v} ?`)) return;
+    E.removeExtraVac(state, el.dataset.v, by()); commit(`Vacation provisoire ${el.dataset.v} supprimée`); render();
+  },
   savesettings() {
     const s = state.settings;
     const cyc = $('#stCycle').value;
@@ -444,13 +708,15 @@ const ACTIONS = {
     s.restDays = Math.max(0, Math.min(5, +$('#stRest').value || 0));
     s.maxRest = Math.max(s.restDays, Math.min(5, +$('#stMaxRest').value || 0));
     s.dispoTarget = Math.max(0, Math.min(10, +$('#stDispo').value || 0));
-    s.sizes.A = Math.max(1, +$('#stSizeA').value || 1);
-    s.sizes.B = Math.max(1, +$('#stSizeB').value || 1);
+    s.sizes.A = Math.max(0, +$('#stSizeA').value || 0);
+    s.sizes.B = Math.max(0, +$('#stSizeB').value || 0);
+    s.grades.A = Math.max(0, +$('#stGrA').value || 0);
+    s.grades.B = Math.max(0, +$('#stGrB').value || 0);
     s.jitter = +$('#stJitter').value;
     s.gradeBoost = Math.max(0, +$('#stBoost').value || 0);
     E.ensureAgents(state);
-    E.log(state, by(), 'Réglages', `Cycle ${s.cycleStart}, repos ${s.restDays}, effectifs A=${s.sizes.A} B=${s.sizes.B}`);
-    save(); render(); toast('Réglages enregistrés');
+    E.log(state, by(), 'Réglages', `Cycle ${s.cycleStart}, repos ${s.restDays}–${s.maxRest}, A=${s.grades.A}+${s.sizes.A} B=${s.grades.B}+${s.sizes.B}`);
+    commit('Réglages'); render(); toast('Réglages enregistrés');
   },
   saveorder(el) {
     const g = el.dataset.g, valid = new Set(state.order[g]);
@@ -459,37 +725,53 @@ const ACTIONS = {
     const added = state.order[g].filter(id => !list.includes(id));
     state.order[g] = list.concat(added);
     E.log(state, by(), 'Ancienneté', `Groupe ${g} : ${state.order[g].slice(0, 5).join(', ')}…`);
-    save(); render(); toast(added.length ? `Ordre enregistré (${added.length} ajouté(s) en fin de liste)` : 'Ordre enregistré');
+    commit(`Ancienneté groupe ${g}`); render();
+    toast(added.length ? `Ordre enregistré (${added.length} ajouté(s) en fin de liste)` : 'Ordre enregistré');
   },
-  saveprio() {
-    const list = [];
-    $('#prio').value.split(/[\s,;]+/).map(t => t.trim().toUpperCase()).forEach(v => { if (E.VACS[v] && !list.includes(v)) list.push(v); });
-    E.ALL_VACS.forEach(v => { if (!list.includes(v)) list.push(v); });
-    state.settings.priority = list;
-    E.log(state, by(), 'Priorité vacations', list.slice(0, 6).join(', ') + '…');
-    save(); render(); toast('Priorités enregistrées');
+  chgcode() {
+    openModal(`<h3>Changer mon code</h3>
+      <label class="f">Nouveau code<input type="password" id="lgC1" inputmode="numeric" autocomplete="new-password"></label>
+      <label class="f">Confirmer<input type="password" id="lgC2" inputmode="numeric" autocomplete="new-password"></label>
+      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="lgcreate" data-l="${esc(session)}">Enregistrer</button></div>`);
   },
+  async tksave() {
+    Sync.token = $('#tkIn').value.trim(); lsSet(TK_KEY, Sync.token || null); Sync.branchOk = false;
+    if (!Sync.token) return render();
+    try {
+      const r = await Sync.api('');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const perm = (await r.json()).permissions || {};
+      if (!perm.push) { toast('Jeton valide mais sans droit d\'écriture'); return; }
+      const rem = await Sync.pull();
+      if (rem) { state = E.migrate(rem.state); Sync.sha = rem.sha; save(); }
+      else { Sync.queue('Initialisation des données partagées'); }
+      Sync.setStatus('ok'); render(); toast('Jeton enregistré : partage actif');
+    } catch (e) { Sync.setStatus('err', e.message); toast('Jeton refusé (' + e.message + ')'); }
+  },
+  tkdel() { Sync.token = ''; Sync.sha = null; lsSet(TK_KEY, null); Sync.refresh(true); render(); },
   resetcode(el) {
     const u = state.users[+el.dataset.i];
     if (!confirm(`Réinitialiser le code de ${u.login} ?`)) return;
-    u.hash = null; E.log(state, by(), 'Accès', `Code réinitialisé : ${u.login}`); save(); render();
+    u.hash = null; E.log(state, by(), 'Accès', `Code réinitialisé : ${u.login}`); commit(`Accès ${u.login}`); render();
   },
   deluser(el) {
     const u = state.users[+el.dataset.i];
     if (!confirm(`Supprimer l'accès ${u.login} ?`)) return;
-    state.users.splice(+el.dataset.i, 1); E.log(state, by(), 'Accès', `Supprimé : ${u.login}`); save(); render();
+    state.users.splice(+el.dataset.i, 1); E.log(state, by(), 'Accès', `Supprimé : ${u.login}`); commit(`Accès ${u.login} supprimé`); render();
   },
   adduser() {
-    const login = $('#nuLogin').value.trim(), name = $('#nuName').value.trim() || login, role = $('#nuRole').value;
+    const login = $('#nuLogin').value.trim().toUpperCase(), name = $('#nuName').value.trim() || login, role = $('#nuRole').value;
     if (!login) return toast('Nom d\'accès manquant');
     if (state.users.some(u => u.login.toLowerCase() === login.toLowerCase())) return toast('Ce nom existe déjà');
     state.users.push({ login, name, role, hash: null });
-    E.log(state, by(), 'Accès', `Ajouté : ${login} (${role})`); save(); render();
+    E.log(state, by(), 'Accès', `Ajouté : ${login} (${role})`); commit(`Accès ${login} ajouté`); render();
   },
   export() { download(`planning-op-${E.todayISO()}.json`, JSON.stringify(state, null, 1), 'application/json'); },
   reset() {
-    if (!confirm('Effacer TOUTES les données de cet appareil ?')) return;
-    state = E.defaultState(); session = null; ssSet(SS_KEY, null); save(); render();
+    if (!confirm('Effacer TOUTES les données (pour tout le monde si le partage est actif) ?')) return;
+    const me = session;
+    state = E.defaultState(); E.log(state, me || '?', 'Réinitialisation', 'Toutes les données');
+    commit('Réinitialisation complète'); render();
   },
   lgnext() { const l = $('#lgLogin').value.trim(); if (l) openLogin(2, l); },
   async lgcreate(el) {
@@ -499,12 +781,12 @@ const ACTIONS = {
     const u = state.users.find(x => x.login === el.dataset.l);
     u.hash = await hashCode(u.login, a);
     session = u.login; ssSet(SS_KEY, session);
-    E.log(state, u.name, 'Accès', 'Code personnel créé'); save(); closeModal(); render();
+    E.log(state, u.name, 'Accès', 'Code personnel modifié'); commit(`Code de ${u.login}`); closeModal(); render(); toast('Code enregistré');
   },
   async lgok(el) {
     const u = state.users.find(x => x.login === el.dataset.l);
     if (await hashCode(u.login, $('#lgCode').value) !== u.hash) return toast('Code incorrect');
-    session = u.login; ssSet(SS_KEY, session); closeModal(); render();
+    session = u.login; ssSet(SS_KEY, session); closeModal(); render(); Sync.setStatus(Sync.status);
   },
 };
 
@@ -524,24 +806,25 @@ document.addEventListener('click', e => {
   }
   if (e.target.id === 'modal') return closeModal();
   const el = e.target.closest('[data-act]');
-  if (el && el.tagName !== 'SELECT' && el.type !== 'checkbox' && ACTIONS[el.dataset.act]) ACTIONS[el.dataset.act](el);
+  if (el && !el.disabled && el.tagName !== 'SELECT' && el.tagName !== 'INPUT' && ACTIONS[el.dataset.act]) ACTIONS[el.dataset.act](el);
 });
 
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.act === 'me') { ui.me = el.value; lsSet(ME_KEY, ui.me); render(); }
   else if (el.dataset.act === 'icsabs') { ui.icsAbs = el.checked; }
+  else if (el.dataset.act === 'rank') { moveAgent(el.dataset.g, el.dataset.id, (+el.value || 1) - 1); }
   else if (el.dataset.act === 'info') {
     state.info[el.dataset.id][el.dataset.f] = el.checked;
     E.log(state, by(), 'Agent', `${el.dataset.id} : ${el.dataset.f === 'cp' ? 'habilité CP' : 'gradé'} = ${el.checked ? 'oui' : 'non'}`);
-    save();
+    commit(`Agent ${el.dataset.id}`);
   } else if (el.id === 'importFile' && el.files[0]) {
     const r = new FileReader();
     r.onload = () => {
       try {
         const s = E.migrate(JSON.parse(r.result));
-        if (!confirm('Remplacer les données de cet appareil par ce fichier ?')) return;
-        state = s; save(); render(); toast('Données importées');
+        if (!confirm('Remplacer les données par ce fichier ?')) return;
+        state = s; commit('Import d\'une sauvegarde'); render(); toast('Données importées');
       } catch (err) { toast('Fichier invalide'); }
     };
     r.readAsText(el.files[0]);
@@ -554,6 +837,12 @@ document.addEventListener('keydown', e => {
   if (e.target.id === 'lgLogin') ACTIONS.lgnext();
   else if (e.target.id === 'lgCode') ACTIONS.lgok($('[data-act=lgok]'));
   else if (e.target.id === 'lgC2') ACTIONS.lgcreate($('[data-act=lgcreate]'));
+  else if (e.target.id === 'devCode') ACTIONS.devok();
 });
 
+// ---------- Démarrage ----------
 render();
+Sync.setStatus('local');
+Sync.refresh(true);
+setInterval(() => { if (document.visibilityState === 'visible') Sync.refresh(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.refresh(); });
