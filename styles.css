@@ -69,7 +69,7 @@ table.grid { border-collapse: separate; border-spacing: 0; width: 100%; font-siz
 .banner.err { background: #fde8ea; color: #7f1d1d; border-color: #f5c2c7; }
 .prio li { padding: 6px 0; }
 .prio .num { display: inline-block; min-width: 26px; color: var(--muted); }
-.c-DISPO { background: var(--dispo); } .c-CA { background: var(--ca); } .c-M { background: var(--mal); color: #991b1b; }
+.c-DISPO { background: var(--dispo); } .c-DISPO2 { background: #bbf7d0; } .c-CA { background: var(--ca); } .c-M { background: var(--mal); color: #991b1b; }
 .locked, .grid td.locked { background: var(--lock) !important; color: #fff !important; }
 .locked::before { content: "🔒"; font-size: 9px; margin-right: 2px; }
 
@@ -107,3 +107,8 @@ details > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 pre.json { max-height: 50vh; overflow: auto; font-size: 11px; background: #f6f6f6; padding: 8px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; }
 .mini { font-size: 11px; color: var(--muted); margin-left: 8px; display: inline-flex; align-items: center; gap: 2px; }
 input.rank { width: 52px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; text-align: center; }
+.cell.crew { padding: 2px; white-space: nowrap; }
+.cell.crew.partial { background: #fff1f2; }
+.mate { display: inline-block; position: relative; padding: 2px 4px; margin: 1px; border-radius: 5px; background: #f3f4f6; cursor: pointer; }
+.mate.unfilled { background: #fecaca; color: #991b1b; }
+.mate sup { font-size: 8px; color: #db2777; margin-left: 1px; }

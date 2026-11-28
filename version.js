@@ -1,6 +1,19 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.1';
+window.APP_VERSION = '1.0.2';
 window.CHANGELOG = [
+  {
+    v: '1.0.2', date: '2026-11-28',
+    items: [
+      'Les PS (PS1 à PS4, PS11 à PS14) sont des équipages de 2 : jamais deux gradés ni deux filles dans un même PS',
+      'Les gradés ne tiennent que les PS, et CPM / CPAM s\'ils sont habilités ; ACPM / ACPAM et les autres vacations vont aux agents',
+      'Priorité par défaut : CPM, PS1, PS4, PS2, PS3 (et CPAM, PS11, PS14, PS12, PS13 l\'après-midi)',
+      'Case « F » (fille) pour chaque agent dans Réglages',
+      'Chaque jour et pour chaque créneau : 1 DISPO et 1 DISPO2 ; tous les autres sont en repos (2 minimum, davantage si l\'effectif le permet)',
+      'Identifiants sans tiret : gradés A1 à A10 / B1 à B10 (par ancienneté), agents A11 à A70 / B11 à B70 ; accès gradés A1 à A10 et B1 à B10 (A01 accepté), code 0000 ; administrateurs A1, A2 et B1',
+      'Chefs de groupe (A2 et B1 par défaut, case « Chef ») : CPM / CPAM en priorité dès qu\'ils travaillent',
+      'Contrôle des règles après chaque modification et dans l\'auto-test du mode dev ; rappel possible d\'un agent en repos sur une place vide',
+    ],
+  },
   {
     v: '1.0.1', date: '2026-11-28',
     items: [
