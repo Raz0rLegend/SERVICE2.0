@@ -1,6 +1,16 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.2';
+window.APP_VERSION = '1.0.3';
 window.CHANGELOG = [
+  {
+    v: '1.0.3', date: '2026-11-28',
+    items: [
+      'Nouvelle interface inspirée de CIF 2.0 : thème sombre, logo en filigrane, onglets en bas',
+      'Menu ☰ en haut à gauche : connexion, demandes, historique, réglages, code service, recherche de mise à jour, changelog, mode dev',
+      'Pages plein écran pour les réglages, les demandes et l\'historique',
+      'Données partagées chiffrées (AES-256) avec un code service commun, saisi une fois par téléphone',
+      'Installation en appli sur l\'écran d\'accueil (icônes, fonctionnement hors ligne)',
+    ],
+  },
   {
     v: '1.0.2', date: '2026-11-28',
     items: [
