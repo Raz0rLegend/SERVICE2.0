@@ -1,13 +1,13 @@
 /* Planning opérationnel — interface */
 'use strict';
 const E = window.Engine;
-const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev';
+const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev', SVC_KEY = 'planningOp.svc';
 const DEV_HASH = '315399aff3f26ac0bb6579885196ea65d69980950d40ed03f6f086e5e03a5c35';
 const VERSION = window.APP_VERSION || '?';
 const REPO = { owner: 'Raz0rLegend', repo: 'SERVICE2.0', branch: 'data', path: 'planning.json' };
 
 let state = load();
-const ui = { view: 'ops', week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || 'A11', icsAbs: true };
+const ui = { page: null, view: 'ops', week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || 'A11', icsAbs: true };
 let session = ssGet(SS_KEY);
 let devMode = ssGet(DEV_KEY) === '1';
 
@@ -26,6 +26,35 @@ function save() { if (!lsSet(LS_KEY, JSON.stringify(state))) toast('Enregistreme
 const b64enc = str => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
 const b64dec = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
 
+// Chiffrement des données partagées : AES-GCM 256, clé dérivée du code service (PBKDF2, 150 000 itérations)
+const bytesToB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+const Crypt = {
+  code: lsGet(SVC_KEY) || '', key: null,
+  async derive(code) {
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('SERVICE2.0|planning|v1'), iterations: 150000, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  },
+  async getKey() { if (!this.key && this.code) this.key = await this.derive(this.code); return this.key; },
+  async set(code) { this.code = code; this.key = code ? await this.derive(code) : null; lsSet(SVC_KEY, code || null); },
+  async encrypt(obj) {
+    const key = await this.getKey(); if (!key) throw new Error('code service manquant');
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+    return { enc: 'AES-GCM', v: 1, iv: bytesToB64(iv), ct: bytesToB64(new Uint8Array(ct)) };
+  },
+  async decrypt(doc) {
+    if (!doc || !doc.enc) return doc;                       // ancien format non chiffré
+    const key = await this.getKey(); if (!key) { const e = new Error('code service requis'); e.code = 'NEEDKEY'; throw e; }
+    try {
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv) }, key, b64ToBytes(doc.ct));
+      return JSON.parse(new TextDecoder().decode(pt));
+    } catch (err) { const e = new Error('code service incorrect'); e.code = 'BADKEY'; throw e; }
+  },
+};
+
 const Sync = {
   token: lsGet(TK_KEY) || '',
   sha: null, busy: false, queued: null, branchOk: false, status: 'local', at: null, pending: [], timer: null,
@@ -40,12 +69,12 @@ const Sync = {
       if (r.status === 404) return null;
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
-      return { state: JSON.parse(b64dec(j.content)), sha: j.sha };
+      return { state: await Crypt.decrypt(JSON.parse(b64dec(j.content))), sha: j.sha };
     }
     const r = await fetch(`https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/${REPO.path}?t=${Date.now()}`, { cache: 'no-store' });
     if (r.status === 404) return null;
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    return { state: JSON.parse(await r.text()), sha: null };
+    return { state: await Crypt.decrypt(JSON.parse(await r.text())), sha: null };
   },
   async ensureBranch() {
     if (this.branchOk) return;
@@ -75,7 +104,7 @@ const Sync = {
     this.busy = true; this.setStatus('envoi');
     try {
       await this.ensureBranch();
-      const body = { message: msg, content: b64enc(JSON.stringify(state)), branch: REPO.branch };
+      const body = { message: msg, content: b64enc(JSON.stringify(await Crypt.encrypt(state))), branch: REPO.branch };
       if (this.sha) body.sha = this.sha;
       const r = await this.api(`contents/${REPO.path}`, { method: 'PUT', body: JSON.stringify(body) });
       if (r.ok) { this.sha = (await r.json()).content.sha; this.setStatus('ok'); }
@@ -86,7 +115,7 @@ const Sync = {
         toast('Un autre gradé a modifié le planning entre-temps : données rechargées. Refais ta dernière modification.');
       } else if (r.status === 401 || r.status === 403) this.setStatus('err', 'jeton refusé');
       else this.setStatus('err', 'HTTP ' + r.status);
-    } catch (e) { this.setStatus('err', e.message); }
+    } catch (e) { this.setStatus('err', e.message); if (e.code) showLock(e.code); }
     this.busy = false;
     if (this.queued) { const m = this.queued; this.queued = null; this.push(m); }
   },
@@ -99,7 +128,7 @@ const Sync = {
         if (changed) { state = E.migrate(rem.state); this.sha = rem.sha; save(); render(); if (!silent) toast('Planning mis à jour'); }
       }
       this.setStatus(this.token ? 'ok' : rem ? 'read' : 'local');
-    } catch (e) { this.setStatus('err', e.message); }
+    } catch (e) { this.setStatus('err', e.message); if (e.code) showLock(e.code); }
   },
   setStatus(st, detail) {
     this.status = st; this.at = new Date();
@@ -107,8 +136,8 @@ const Sync = {
     const t = this.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     b.className = 'banner' + (st === 'ok' || st === 'read' ? ' ok' : st === 'err' ? ' err' : '');
     b.textContent = {
-      ok: `Données partagées · à jour à ${t}`,
-      read: `Données partagées (lecture) · à jour à ${t}${isGrade() ? ' — ajoute le jeton dans Réglages pour enregistrer tes modifications' : ''}`,
+      ok: `🔒 Données partagées chiffrées · à jour à ${t}`,
+      read: `🔒 Données partagées chiffrées · à jour à ${t}${isGrade() ? ' — jeton GitHub à ajouter (menu ☰ → Réglages) pour enregistrer' : ''}`,
       envoi: 'Enregistrement en cours…',
       err: `Synchronisation impossible (${detail || 'erreur'}) — modifications gardées sur cet appareil`,
       local: 'Mode local — données sur cet appareil uniquement',
@@ -137,8 +166,8 @@ const normId = E.normId;
 
 let toastTimer;
 function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 3500);
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3500);
 }
 function openModal(html) { $('#sheet').innerHTML = html; $('#modal').classList.remove('hidden'); }
 function closeModal() { $('#modal').classList.add('hidden'); $('#sheet').innerHTML = ''; }
@@ -161,20 +190,84 @@ async function hashCode(login, code) {
 }
 
 // ---------- Rendu principal ----------
+const PAGE_TITLES = { reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
+const GRADE_PAGES = ['reglages', 'demandes', 'histo', 'dev', 'svc'];
 function render() {
-  if (!isGrade() && ['demandes', 'histo', 'reglages'].includes(ui.view)) ui.view = 'ops';
-  $('#who').textContent = isGrade() ? `${by()} — gradé${isAdmin() ? ' (admin)' : ''}` : 'Consultation';
-  $('#btnLogin').textContent = isGrade() ? 'Déconnexion' : 'Connexion gradés';
-  $('#verBtn').textContent = 'v' + VERSION + (devMode ? ' · DEV' : '');
-  $('#verBtn').classList.toggle('dev', devMode);
-  document.querySelectorAll('[data-need=grade]').forEach(b => { b.hidden = !isGrade(); });
+  if (!isGrade() && GRADE_PAGES.includes(ui.page)) ui.page = null;
+  if (ui.page === 'dev' && !devMode) ui.page = null;
+  $('#who').textContent = isGrade() ? `${by()} · gradé${isAdmin() ? ' (admin)' : ''}` : 'Consultation';
+  $('#btnUser').classList.toggle('on', isGrade());
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
   const W = ui.week, m = E.morningGroup(state, W);
   $('#weekLabel').textContent = `Semaine du ${dmy(W)}`;
   $('#weekSub').textContent = `Matin : groupe ${m} · Après-midi : groupe ${m === 'A' ? 'B' : 'A'}`;
   $('#weeknav').hidden = !['ops', 'agents'].includes(ui.view);
   $('#view').innerHTML = VIEWS[ui.view]();
+  const pg = $('#page');
+  if (ui.page) {
+    $('#pageTitle').textContent = PAGE_TITLES[ui.page];
+    const y = $('#pageBody').scrollTop, same = pg.dataset.p === ui.page;
+    $('#pageBody').innerHTML = PAGES[ui.page]();
+    if (same) $('#pageBody').scrollTop = y;
+    pg.dataset.p = ui.page; pg.classList.remove('hidden');
+  } else { pg.classList.add('hidden'); pg.dataset.p = ''; }
+  if (!$('#drawer').classList.contains('hidden')) renderDrawer();
 }
+
+const ICON = {
+  login: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
+  logout: '<path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 17l5-5-5-5M21 12H9"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  code: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+};
+const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+function renderDrawer() {
+  const it = (act, icon, label, extra, cls) => `<button class="ditem ${cls || ''}" data-act="${act}"${extra || ''}>${ico(icon)}<span>${label}</span></button>`;
+  const go = (p, icon, label, tag) => `<button class="ditem" data-act="go" data-p="${p}">${ico(icon)}<span>${label}</span>${tag ? `<span class="tagv">${tag}</span>` : ''}</button>`;
+  let h = `<div class="dhead"><img src="logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt=""><div><b>SERVICE 2.0</b><small>${isGrade() ? esc(by()) + ' · gradé' + (isAdmin() ? ' (admin)' : '') : 'Consultation'}</small></div></div>`;
+  h += isGrade() ? it('logout', 'logout', 'Déconnexion') : it('user', 'login', 'Connexion gradés');
+  if (isGrade()) {
+    h += '<div class="dsect">Gestion</div>';
+    h += go('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
+    h += go('histo', 'clock', 'Historique des modifications');
+    h += go('reglages', 'gear', 'Réglages');
+    if (isAdmin()) h += go('svc', 'key', 'Code service', Crypt.code ? 'défini' : 'à définir');
+  }
+  h += '<div class="dsect">Application</div>';
+  h += it('checkupd', 'refresh', 'Rechercher une mise à jour');
+  h += go('about', 'info', 'Changelog', 'v' + esc(VERSION));
+  h += devMode ? go('dev', 'code', 'Mode dev', 'actif') : it('devon', 'code', 'Mode dev', '', 'dev');
+  $('#drawerBody').innerHTML = h;
+}
+function openMenu() { renderDrawer(); $('#drawer').classList.remove('hidden'); }
+function closeMenu() { $('#drawer').classList.add('hidden'); }
+
+// Écran du code service (données chiffrées)
+function showLock(why) {
+  $('#lockErr').textContent = why === 'BADKEY' ? 'Code service incorrect ou modifié : saisis le code en vigueur.' : '';
+  $('#lock').classList.remove('hidden');
+  setTimeout(() => $('#svcIn').focus(), 80);
+}
+$('#lockForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = $('#svcIn').value.trim();
+  if (!code) return;
+  await Crypt.set(code);
+  try {
+    const rem = await Sync.pull();
+    if (rem) { state = E.migrate(rem.state); Sync.sha = rem.sha; save(); }
+    $('#lock').classList.add('hidden'); $('#svcIn').value = '';
+    Sync.setStatus(Sync.token ? 'ok' : 'read'); render(); toast('Code service enregistré sur ce téléphone');
+  } catch (err) {
+    $('#lockErr').textContent = err.code === 'BADKEY' ? 'Code service incorrect.' : 'Connexion impossible : ' + err.message;
+  }
+});
 
 function notGenerated() {
   return `<div class="card empty">Cette semaine n'est pas encore générée.${isGrade()
@@ -371,12 +464,11 @@ function viewHisto() {
 // ---------- Réglages ----------
 function viewReglages() {
   const s = state.settings;
-  let h = devMode ? viewDev() : '';
-  h += `<div class="card"><h2>Mon accès</h2><p class="hint">Connecté en tant que <b>${esc(session)}</b>.</p>
+  let h = `<div class="card"><h2>Mon accès</h2><p class="hint">Connecté en tant que <b>${esc(session)}</b>.</p>
     <button class="btn" data-act="chgcode">Changer mon code</button></div>`;
 
   h += `<div class="card"><h2>Partage des données</h2>
-    <p class="hint">Les modifications sont enregistrées dans le dépôt GitHub (branche « data ») et visibles par tous. Pour écrire, chaque appareil de gradé a besoin d'un jeton GitHub (accès au seul dépôt SERVICE2.0, droit « Contents : Read and write »). Le jeton reste sur cet appareil.</p>
+    <p class="hint">Les modifications sont enregistrées dans le dépôt GitHub (branche « data »), chiffrées avec le code service. Pour écrire, chaque appareil de gradé a besoin d'un jeton GitHub (accès au seul dépôt SERVICE2.0, droit « Contents : Read and write »). Le jeton reste sur cet appareil.</p>
     <label class="f">Jeton GitHub<input type="password" id="tkIn" value="${esc(Sync.token)}" autocomplete="off" placeholder="github_pat_…"></label>
     <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div></div>`;
 
@@ -510,7 +602,24 @@ function selfTest(W) {
   return out;
 }
 
-const VIEWS = { ops: viewOps, agents: viewAgents, moi: viewMoi, demandes: viewDemandes, histo: viewHisto, reglages: viewReglages };
+function viewAbout() {
+  return `<div class="card"><h2>Application</h2><p style="margin:0">SERVICE 2.0 · <b>v${esc(VERSION)}</b></p>
+    <button class="btn primary wide" data-act="checkupd">Rechercher une mise à jour</button></div>
+    <div class="card cl"><h2>Changelog</h2>${changelogHtml()}</div>`;
+}
+
+function viewSvc() {
+  return `<div class="card"><h2>Code service</h2>
+    <p class="hint">Le planning partagé est chiffré (AES-256) avec ce code. Tout le monde le saisit une fois sur son téléphone, consultation comprise. Sans lui, le fichier sur GitHub est illisible.</p>
+    <p>État sur ce téléphone : <b>${Crypt.code ? 'code enregistré' : 'aucun code'}</b></p>
+    <label class="f">${Crypt.code ? 'Nouveau code service' : 'Code service'}<input type="password" id="svcNew" autocomplete="off"></label>
+    <label class="f">Confirmer<input type="password" id="svcNew2" autocomplete="off"></label>
+    <button class="btn primary wide" data-act="svcsave">${Crypt.code ? 'Changer le code et rechiffrer' : 'Définir le code'}</button>
+    <p class="hint">Changer le code rechiffre les données : tous les autres téléphones devront saisir le nouveau code. 8 caractères minimum conseillés.</p></div>`;
+}
+
+const VIEWS = { ops: viewOps, agents: viewAgents, moi: viewMoi };
+const PAGES = { reglages: viewReglages, demandes: viewDemandes, histo: viewHisto, about: viewAbout, dev: viewDev, svc: viewSvc };
 
 function moveAgent(g, id, to) {
   const o = state.order[g], i = o.indexOf(id);
@@ -621,20 +730,33 @@ const ACTIONS = {
     E.generateWeek(state, W, by()); commit(`${state.weeks[W] ? 'Génération' : 'Génération'} semaine du ${W}`); render(); toast('Planning généré');
   },
   group(el) { ui.group = el.dataset.g; render(); },
-  about() {
-    openModal(`<h3>Planning opérationnel · v${esc(VERSION)}</h3><div class="cl">${changelogHtml()}</div>
-      <div class="actions">${devMode ? '' : '<button class="btn" data-act="devon">Mode dev</button>'}<button class="btn primary" data-act="close">Fermer</button></div>`);
+  menu() { openMenu(); },
+  menuClose() { closeMenu(); },
+  go(el) { closeMenu(); ui.page = el.dataset.p; render(); },
+  pageBack() { ui.page = null; render(); },
+  user() { closeMenu(); if (isGrade()) { ui.page = 'reglages'; render(); } else openLogin(); },
+  logout() { closeMenu(); session = null; ssSet(SS_KEY, null); ui.page = null; render(); Sync.setStatus(Sync.status); toast('Déconnecté'); },
+  async checkupd() { closeMenu(); const v = await checkUpdate(); toast(v === null ? 'Vérification impossible (hors ligne ?)' : v === VERSION ? `Tu as la dernière version (v${VERSION})` : `Nouvelle version v${v} disponible`); },
+  async svcsave() {
+    const a = $('#svcNew').value, b = $('#svcNew2').value;
+    if (a.length < 4) return toast('4 caractères minimum');
+    if (a !== b) return toast('Les deux codes diffèrent');
+    if (Crypt.code && !confirm('Changer le code service ? Tous les téléphones devront saisir le nouveau code.')) return;
+    await Crypt.set(a);
+    E.log(state, by(), 'Code service', 'Code service défini / modifié');
+    commit('Code service modifié — données rechiffrées'); render(); toast('Code service enregistré');
   },
   devon() {
+    closeMenu();
     openModal(`<h3>Mode dev</h3><label class="f">Code<input type="password" id="devCode" inputmode="numeric"></label>
       <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="devok">Valider</button></div>`);
     setTimeout(() => $('#devCode') && $('#devCode').focus(), 50);
   },
   async devok() {
     if (await hashCode('dev', $('#devCode').value) !== DEV_HASH) return toast('Code incorrect');
-    devMode = true; ssSet(DEV_KEY, '1'); closeModal(); render(); toast('Mode dev activé' + (isGrade() ? ' (onglet Réglages)' : ' — connecte-toi pour voir le panneau'));
+    devMode = true; ssSet(DEV_KEY, '1'); closeModal(); if (isGrade()) ui.page = 'dev'; render(); toast('Mode dev activé' + (isGrade() ? '' : ' — connecte-toi pour ouvrir le panneau'));
   },
-  devoff() { devMode = false; ssSet(DEV_KEY, null); render(); },
+  devoff() { devMode = false; ssSet(DEV_KEY, null); ui.page = null; render(); },
   devtest() {
     const r = selfTest(ui.week);
     openModal(`<h3>Auto-test — semaine du ${dmy(ui.week)}</h3>${r.length ? `<ul class="list">${r.slice(0, 80).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>` : '<p>✅ Tout est conforme : vacations et équipages complets, règles des PS, 1 DISPO + 1 DISPO2 par créneau, repos.</p>'}
@@ -753,6 +875,7 @@ const ACTIONS = {
       if (!perm.push) { toast('Jeton valide mais sans droit d\'écriture'); return; }
       const rem = await Sync.pull();
       if (rem) { state = E.migrate(rem.state); Sync.sha = rem.sha; save(); }
+      else if (!Crypt.code) { Sync.setStatus('err', 'code service à définir'); render(); return toast('Jeton OK. Définis maintenant le code service (menu ☰ → Code service).'); }
       else { Sync.queue('Initialisation des données partagées'); }
       Sync.setStatus('ok'); render(); toast('Jeton enregistré : partage actif');
     } catch (e) { Sync.setStatus('err', e.message); toast('Jeton refusé (' + e.message + ')'); }
@@ -795,7 +918,7 @@ const ACTIONS = {
   async lgok(el) {
     const u = state.users.find(x => x.login === el.dataset.l);
     if (await hashCode(u.login, $('#lgCode').value) !== u.hash) return toast('Code incorrect');
-    session = u.login; ssSet(SS_KEY, session); closeModal(); render(); Sync.setStatus(Sync.status);
+    session = u.login; ssSet(SS_KEY, session); closeModal(); render(); Sync.setStatus(Sync.status); toast(`Connecté : ${u.login}`);
   },
 };
 
@@ -809,10 +932,6 @@ document.addEventListener('click', e => {
   }
   const tab = e.target.closest('[data-view]');
   if (tab) { ui.view = tab.dataset.view; window.scrollTo(0, 0); return render(); }
-  if (e.target.id === 'btnLogin') {
-    if (isGrade()) { session = null; ssSet(SS_KEY, null); render(); toast('Déconnecté'); } else openLogin();
-    return;
-  }
   if (e.target.id === 'modal') return closeModal();
   const el = e.target.closest('[data-act]');
   if (el && !el.disabled && el.tagName !== 'SELECT' && el.tagName !== 'INPUT' && ACTIONS[el.dataset.act]) ACTIONS[el.dataset.act](el);
@@ -841,7 +960,7 @@ document.addEventListener('change', e => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') return closeModal();
+  if (e.key === 'Escape') { closeModal(); closeMenu(); return; }
   if (e.key !== 'Enter') return;
   if (e.target.id === 'lgLogin') ACTIONS.lgnext();
   else if (e.target.id === 'lgCode') ACTIONS.lgok($('[data-act=lgok]'));
@@ -853,18 +972,24 @@ document.addEventListener('keydown', e => {
 async function checkUpdate() {
   try {
     const r = await fetch(`version.js?t=${Date.now()}`, { cache: 'no-store' });
-    if (!r.ok) return;
+    if (!r.ok) return null;
     const m = /APP_VERSION\s*=\s*'([^']+)'/.exec(await r.text());
-    if (!m || m[1] === VERSION || $('#updbar')) return;
-    const bar = document.createElement('div');
-    bar.id = 'updbar'; bar.className = 'updbar';
-    bar.innerHTML = `<span>Mise à jour disponible : <b>v${esc(m[1])}</b> (tu as la v${esc(VERSION)})</span><button class="btn small" data-act="update">Mettre à jour</button>`;
-    $('#banner').after(bar);
-  } catch (e) {}
+    if (!m) return null;
+    if (m[1] !== VERSION) {
+      const b = $('#updBanner');
+      b.textContent = `Nouvelle version v${m[1]} disponible — toucher pour mettre à jour`;
+      b.classList.remove('hidden');
+    }
+    return m[1];
+  } catch (e) { return null; }
 }
-ACTIONS.update = () => { location.replace(location.pathname + '?maj=' + Date.now()); };
+ACTIONS.update = async () => {
+  try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.update())); } catch (e) {}
+  location.replace(location.pathname + '?maj=' + Date.now());
+};
 
 // ---------- Démarrage ----------
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
 checkUpdate();
 setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 300000);
