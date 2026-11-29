@@ -5,6 +5,7 @@ window.CHANGELOG = [
     v: '1.0.9', date: '2026-11-29',
     items: [
       'Outils gradés : tableau des maladies (fonctionnaire, début, fin ou « indéterminé ») ; les jours passent en M dans toutes les semaines concernées',
+      'SBM et MV : un agent ne les enchaîne plus deux jours d\'affilée (sauf si l\'effectif ne laisse pas le choix)',
       'Effectif : 45 agents par groupe (A11 à A55, B11 à B55) en plus des 10 gradés',
       'Nouveau logo POLICE MONACO SERVICE (en-tête, accueil, filigrane) et nouvelles icônes d\'application',
       'Code service : seul le clavier numérique s\'affiche',

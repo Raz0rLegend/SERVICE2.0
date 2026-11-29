@@ -25,6 +25,7 @@
   const RESTRICTED = new Set(['CPM', 'CPAM']);   // réservées aux gradés habilités CP
   const PS = new Set(['PS1', 'PS2', 'PS3', 'PS4', 'PS11', 'PS12', 'PS13', 'PS14']);   // équipages de 2
   const CHEFS = ['A2', 'B1'];   // chefs de groupe : CPM / CPAM en priorité
+  const HEAVY = /^(SBM|MV)\d/;   // SBM et MV : éviter deux jours d'affilée
   const DEFAULT_PRIORITY = ['CPM', 'PS1', 'PS4', 'PS2', 'PS3', 'CPAM', 'PS11', 'PS14', 'PS12', 'PS13']
     .concat(['ACPM', 'ACPAM']).concat(BLOCKS.flatMap(b => b.vacs).filter(v => !['CPM', 'PS1', 'PS4', 'PS2', 'PS3', 'CPAM', 'PS11', 'PS14', 'PS12', 'PS13', 'ACPM', 'ACPAM'].includes(v)));
 
@@ -86,10 +87,10 @@
   // ---------- État ----------
   function defaultState() {
     const s = {
-      v: 4,
+      v: 5,
       settings: {
         cycleStart: mondayOf(todayISO()),   // lundi d'une semaine où le groupe A est du matin
-        sizes: { A: 60, B: 60 },            // agents A11…A70
+        sizes: { A: 45, B: 45 },            // agents A11…A55
         grades: { A: 10, B: 10 },           // gradés A1…A10 (numérotés par ancienneté)
         restDays: 2,                        // minimum obligatoire (tous les agents non employés sont en repos)
         jitter: 0.15,                       // "légère" priorité à l'ancienneté
@@ -104,6 +105,7 @@
       extraVacs: [],
       weeks: {}, locks: {}, edits: {}, log: [],
       requests: [],   // demandes des agents (RC spécial, échange)
+      sick: [],       // maladies : { id, from, to (null = indéterminé) }
     };
     ensureAgents(s);
     CHEFS.forEach(id => { if (s.info[id]) s.info[id].chef = true; });
@@ -136,13 +138,17 @@
     if (!Array.isArray(s.log)) s.log = [];
     if (!Array.isArray(s.extraVacs)) s.extraVacs = [];
     if (!Array.isArray(s.requests)) s.requests = [];
+    if (!Array.isArray(s.sick)) s.sick = [];
+    const v5 = (s.v || 1) < 5;
+    if (v5) GROUPS.forEach(g => { if (+s.settings.sizes[g] === 60) s.settings.sizes[g] = 45; });
     if (!Array.isArray(s.users) || !s.users.length) s.users = d.users;
     if ((s.v || 1) < 3) s.settings.priority = DEFAULT_PRIORITY.slice();
     const p = (s.settings.priority || []).filter(v => VACS[v] || s.extraVacs.some(x => x.id === v));
     ALL_VACS.forEach(v => { if (!p.includes(v)) p.push(v); });
     s.settings.priority = p;
-    s.v = 4;
+    s.v = 5;
     ensureAgents(s);
+    if (v5) { const ok = new Set(allAgents(s)); Object.values(s.weeks).forEach(wk => Object.keys(wk.cells).forEach(id => { if (!ok.has(id)) delete wk.cells[id]; })); }
     if (fresh) CHEFS.forEach(id => { if (s.info[id]) { s.info[id].chef = true; s.info[id].cp = true; } });
     return s;
   }
@@ -246,7 +252,7 @@
         grid[id] = [];
         for (let d = 0; d < 7; d++) {
           const L = s.locks[key(id, addDays(W, d))];
-          grid[id][d] = L ? L.code : null;
+          grid[id][d] = L ? L.code : sickOn(s, id, addDays(W, d)) ? 'M' : null;
         }
       });
       // 1b. Hors rotation (ex. chef de section) : horaire fixe, jamais dans le tirage général
@@ -299,6 +305,7 @@
 
       // 3. Attribution journalière : ancienneté (+ bonus gradé) avec une part d'aléatoire
       const rankOf = {};
+      const prevWk = s.weeks[addDays(W, -7)];
       order.forEach((id, i) => { rankOf[id] = i; });
       for (let d = 0; d < 7; d++) {
         const holders = {};
@@ -325,10 +332,13 @@
         }
         gW.forEach(id => { if (grid[id][d] === 'W') grid[id][d] = 'DISPO'; });
         // c) agents : places restantes par priorité (2e équipier des PS : jamais 2 filles, jamais 2 gradés)
+        //    SBM / MV : si possible, pas deux jours d'affilée pour le même agent
+        const prevCode = id => d > 0 ? grid[id][d - 1] : (prevWk && prevWk.cells[id] ? prevWk.cells[id][6] : null);
         for (const v of slotsByPrio.filter(v => !isRestricted(s, v))) {
           while (free(v) > 0) {
             const crew = holders[v] || [];
-            const c = aW.find(id => grid[id][d] === 'W' && (!PS.has(v) || !isF(s, id) || !crew.some(x => isF(s, x))));
+            const okId = id => grid[id][d] === 'W' && (!PS.has(v) || !isF(s, id) || !crew.some(x => isF(s, x)));
+            const c = (HEAVY.test(v) && aW.find(id => okId(id) && !HEAVY.test(prevCode(id) || ''))) || aW.find(okId);
             if (!c) break;
             put(c, v);
           }
@@ -461,6 +471,47 @@
     log(s, by, 'Déverrouillage', `${id} ${date}`);
   }
 
+  // ---------- Maladies ----------
+  const sickOn = (s, id, date) => (s.sick || []).some(x => x.id === id && x.from <= date && (!x.to || date <= x.to));
+  // passe en M les jours concernés des semaines déjà générées (les verrous sont respectés)
+  function applySick(s, x, by) {
+    const freed = [];
+    Object.keys(s.weeks).forEach(W => {
+      const row = s.weeks[W].cells[x.id]; if (!row) return;
+      for (let d = 0; d < 7; d++) {
+        const date = addDays(W, d);
+        if (date < x.from || (x.to && date > x.to) || s.locks[key(x.id, date)] || row[d] === 'M') continue;
+        const old = row[d]; setCell(s, W, x.id, d, 'M', by);
+        if (vacOf(s, old)) freed.push(`${old} du ${date}`);
+      }
+    });
+    return freed;
+  }
+  function addSick(s, x, by) {
+    s.sick.push(x);
+    log(s, by, 'Maladie', `${x.id} du ${x.from} ${x.to ? 'au ' + x.to : '(fin indéterminée)'}`);
+    return applySick(s, x, by);
+  }
+  // fin de maladie : les jours en M après la fin repassent en repos (à réaffecter si besoin)
+  function endSick(s, i, end, by) {
+    const x = s.sick[i]; if (!x) return;
+    x.to = end < x.from ? x.from : end;
+    Object.keys(s.weeks).forEach(W => {
+      const row = s.weeks[W].cells[x.id]; if (!row) return;
+      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (date > x.to && row[d] === 'M' && !sickOn(s, x.id, date) && !s.locks[key(x.id, date)]) setCell(s, W, x.id, d, 'R', by); }
+    });
+    log(s, by, 'Maladie', `${x.id} : fin le ${x.to}`);
+  }
+  function delSick(s, i, by) {
+    const x = s.sick[i]; if (!x) return;
+    s.sick.splice(i, 1);
+    Object.keys(s.weeks).forEach(W => {
+      const row = s.weeks[W].cells[x.id]; if (!row) return;
+      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (row[d] === 'M' && date >= x.from && (!x.to || date <= x.to) && !sickOn(s, x.id, date) && !s.locks[key(x.id, date)]) setCell(s, W, x.id, d, 'R', by); }
+    });
+    log(s, by, 'Maladie', `${x.id} : arrêt du ${x.from} supprimé`);
+  }
+
   // ---------- Demandes des agents ----------
   const dayIdx = (W, date) => Math.round((parse(date) - parse(W)) / 864e5);
   function reqDates(r) { const out = []; for (let d = r.from; d <= r.to && out.length < 62; d = addDays(d, 1)) out.push(d); return out; }
@@ -517,6 +568,7 @@
     weekIndex, morningGroup, shiftOf,
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
+    sickOn, addSick, endSick, delSick,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else window.Engine = Engine;
