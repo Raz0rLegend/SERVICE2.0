@@ -41,6 +41,10 @@ header { position: sticky; top: 0; z-index: 20; display: flex; align-items: cent
 .ib:active { background: #2c2c2c; }
 .ib.on { background: #fff; color: #111; }
 .ib svg { width: 24px; height: 24px; }
+.bell { position: relative; }
+.badge { position: absolute; top: 5px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.rq { align-items: flex-start !important; }
+.rqb { display: flex; flex-direction: column; gap: 6px; }
 .banner { font-size: 12px; padding: 5px 12px; background: #2a2414; color: #e8cf87; border-bottom: 1px solid var(--line); }
 .banner.ok { background: #13261a; color: #8fd9a0; }
 .banner.err { background: #2c1514; color: #ff9b95; }
@@ -136,7 +140,7 @@ table.grid { border-collapse: separate; border-spacing: 0; width: 100%; font-siz
 .c-A13 { background: var(--a13); } .c-A14 { background: var(--a14); }
 .c-R { background: var(--r); color: #8a8a8a; } .c-RC { background: var(--rc); color: #8a8a8a; }
 .c-DISPO { background: var(--dispo); } .c-DISPO2 { background: var(--dispo2); }
-.c-CA { background: var(--ca); } .c-M { background: var(--mal); color: #fecaca; }
+.c-CS { background: #4a3a10; color: #f5d77a; } .c-CA { background: var(--ca); } .c-M { background: var(--mal); color: #fecaca; }
 .c-X { background: #4a1d3b; outline: 1px dashed #f472b6; outline-offset: -2px; }
 .locked, .grid td.locked { background: var(--lock) !important; color: #fff !important; }
 .locked::before { content: "🔒"; font-size: 9px; margin-right: 2px; }

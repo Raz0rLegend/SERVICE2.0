@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="../CIF2.0/icon-180.png">
 <link rel="icon" href="../CIF2.0/icon-192.png" type="image/png">
-<link rel="stylesheet" href="styles.css?v=1.0.6">
+<link rel="stylesheet" href="styles.css?v=1.0.8">
 <title>SERVICE 2.0</title>
 </head>
 <body>
@@ -25,7 +25,7 @@
     <div class="app">SERVICE 2.0</div>
     <h2>Code service</h2>
     <p>Le planning est chiffré. Saisis le code service communiqué par ta hiérarchie (une seule fois sur ce téléphone).</p>
-    <input id="svcIn" type="password" autocomplete="off" placeholder="Code service" aria-label="Code service">
+    <input id="svcIn" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Code service" aria-label="Code service">
     <div id="lockErr"></div>
     <button class="btn" type="submit">Valider</button>
   </form>
@@ -48,6 +48,7 @@
   <button class="ib" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h11M4 18h7"/></svg></button>
   <img class="hlogo" src="logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="">
   <div class="htitle"><h1>SERVICE 2.0</h1><span id="who">Consultation</span></div>
+  <button class="ib bell" id="btnBell" data-act="bell" aria-label="Notifications" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span id="bellN" class="badge" hidden></span></button>
   <button class="ib" id="btnUser" data-act="user" aria-label="Connexion gradés"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
 </header>
 <div id="banner" class="banner">Chargement…</div>
@@ -85,8 +86,8 @@
 <button id="updBanner" class="hidden" data-act="update"></button>
 <div id="toast"></div>
 
-<script src="version.js?v=1.0.6"></script>
-<script src="engine.js?v=1.0.6"></script>
-<script src="app.js?v=1.0.6"></script>
+<script src="version.js?v=1.0.8"></script>
+<script src="engine.js?v=1.0.8"></script>
+<script src="app.js?v=1.0.8"></script>
 </body>
 </html>

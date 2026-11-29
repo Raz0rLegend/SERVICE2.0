@@ -1,6 +1,15 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.7';
+window.APP_VERSION = '1.0.8';
 window.CHANGELOG = [
+  {
+    v: '1.0.8', date: '2026-11-29',
+    items: [
+      'Demandes des agents : RC spécial, ou échange de vacation avec un collègue (ex. A12 ⇄ B12, chacun prend la place de l\'autre les jours choisis)',
+      'Cloche 🔔 en haut : les gradés du groupe concerné reçoivent les demandes, avec un aperçu de ce qui change, et les valident ou les refusent',
+      'L\'agent est prévenu par la cloche dès que sa demande est validée ou refusée ; le RC est verrouillé et l\'échange est conservé même après une régénération',
+      'Réglages (admin) : partage du jeton GitHub, chiffré avec le code service, pour que tous les téléphones puissent enregistrer sans saisir de jeton',
+    ],
+  },
   {
     v: '1.0.7', date: '2026-11-29',
     items: [
