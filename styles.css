@@ -260,3 +260,4 @@ nav.tabs button { position: relative; }
 .guard[data-step="1"] .shackle { transform: translateY(-3px); }
 .guard[data-step="2"] { background: #e5453b; border-color: #e5453b; color: #fff; }
 .guard[data-step="2"] svg { display: none; }
+.card h3.sub { font-size: 13px; margin: 14px 0 6px; color: var(--text); font-weight: 700; }

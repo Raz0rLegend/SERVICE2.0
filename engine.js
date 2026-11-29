@@ -141,8 +141,9 @@
   function migrate(s) {
     const fresh = (s.v || 1) < 4;
     if (fresh) renameIds(s);
-    const d = defaultState();
+    const d = defaultState(), hadRoster = !!(s.settings && s.settings.roster);
     s.settings = Object.assign({}, d.settings, s.settings || {});
+    s.settings.roster = hadRoster;
     s.settings.sizes = Object.assign({}, d.settings.sizes, s.settings.sizes || {});
     s.settings.grades = Object.assign({}, d.settings.grades, s.settings.grades || {});
     ['order', 'info', 'weeks', 'locks', 'edits'].forEach(k => { if (!s[k]) s[k] = d[k]; });
@@ -168,7 +169,18 @@
     return s;
   }
 
+  // Effectif : au tout début, il est créé à partir des nombres (gradés A1…A10, agents A11…A55) ;
+  // ensuite la liste est libre (roster) : les gradés créent et suppriment les fonctionnaires un par un.
   function ensureAgents(s) {
+    if (s.settings.roster) {
+      GROUPS.forEach(g => {
+        s.order[g] = (s.order[g] || []).filter((id, i, a) => a.indexOf(id) === i);
+        s.order[g].forEach(id => { if (!s.info[id]) s.info[id] = { grade: false, cp: false, f: false }; });
+        s.settings.grades[g] = s.order[g].filter(id => s.info[id].grade).length;
+        s.settings.sizes[g] = s.order[g].length - s.settings.grades[g];
+      });
+      return;
+    }
     GROUPS.forEach(g => {
       const nA = Math.max(0, Math.min(200, parseInt(s.settings.sizes[g], 10) || 0));
       const nG = Math.max(0, Math.min(99, parseInt(s.settings.grades[g], 10) || 0));
@@ -190,6 +202,57 @@
         if (!s.info[id]) s.info[id] = isG.has(id) ? { grade: true, cp: true, f: false } : { grade: false, cp: false, f: false };
       });
     });
+    s.settings.roster = true;
+  }
+
+  // ---------- Création / suppression d'un fonctionnaire ----------
+  const ID_RE = /^[AB][1-9]\d{0,2}$/;
+  function addAgent(s, id, opt, by) {
+    id = normId(id);
+    if (!ID_RE.test(id)) return { ok: false, msg: 'Indicatif invalide (ex. A56 ou B12)' };
+    if (allAgents(s).includes(id)) return { ok: false, msg: `${id} existe déjà` };
+    const g = groupOf(id), grade = !!opt.grade;
+    const order = s.order[g];
+    if (grade) { let pos = 0; order.forEach((x, i) => { if ((s.info[x] || {}).grade) pos = i + 1; }); order.splice(pos, 0, id); }
+    else order.push(id);
+    s.info[id] = { grade, cp: !!opt.cp, f: !!opt.f };
+    if (grade && !(s.users || []).some(u => normId(u.login) === id)) s.users.push({ login: id, name: id, role: 'grade', hash: null });
+    // semaines déjà publiées (à partir de cette semaine) : le nouveau est en repos en attendant une génération
+    const from = mondayOf(todayISO());
+    Object.keys(s.weeks).forEach(W => { if (W >= from && !s.weeks[W].cells[id]) s.weeks[W].cells[id] = Array(7).fill('R'); });
+    ensureAgents(s);
+    log(s, by, 'Effectif', `${id} créé (${grade ? 'gradé' : 'agent'}${opt.cp ? ', CP' : ''}${opt.f ? ', F' : ''})`);
+    return { ok: true, id };
+  }
+  function delAgent(s, id, by) {
+    const g = groupOf(id);
+    if (!s.order[g] || !s.order[g].includes(id)) return { ok: false, msg: 'Indicatif inconnu' };
+    const today = todayISO(), from = mondayOf(today), freed = [];
+    s.order[g] = s.order[g].filter(x => x !== id);
+    delete s.info[id];
+    // semaines à venir : sa ligne disparaît, ses vacations deviennent des postes à pourvoir ; le passé est gardé pour l'historique
+    Object.keys(s.weeks).forEach(W => {
+      const wk = s.weeks[W]; if (W < from || !wk.cells[id]) return;
+      wk.cells[id].forEach((c, d) => { if (vacOf(s, c) && addDays(W, d) >= today) freed.push(`${c} du ${addDays(W, d)}`); });
+      delete wk.cells[id]; if (wk.moved) delete wk.moved[id];
+    });
+    Object.keys(s.locks).forEach(k => { const [x, d] = k.split('|'); if (x === id && d >= today) delete s.locks[k]; });
+    s.sick = (s.sick || []).filter(x => x.id !== id);
+    s.forces = (s.forces || []).filter(x => x.id !== id);
+    s.requests = (s.requests || []).filter(r => !(r.status === 'wait' && (r.by === id || r.with === id)));
+    if (s.settings.shiftLock) delete s.settings.shiftLock[id];
+    if (s.settings.fixed) delete s.settings.fixed[id];
+    delete s.balances[id];
+    s.users = (s.users || []).filter(u => normId(u.login) !== id);
+    ensureAgents(s);
+    log(s, by, 'Effectif', `${id} supprimé${freed.length ? ' — à pourvoir : ' + freed.slice(0, 6).join(', ') : ''}`);
+    return { ok: true, freed };
+  }
+  // premier indicatif libre d'un groupe (pour pré-remplir le formulaire)
+  function nextFreeId(s, g, grade) {
+    const used = new Set(allAgents(s));
+    for (let n = grade ? 1 : 11; n < 999; n++) if (!used.has(g + n)) return g + n;
+    return '';
   }
 
   function allAgents(s) { return GROUPS.flatMap(g => s.order[g]); }
@@ -689,9 +752,10 @@
     if (!a || !b || a === b) return { ok: false, msg: 'Indicatifs identiques' };
     if (groupOf(a) !== groupOf(b)) return { ok: false, msg: 'Les deux indicatifs doivent être du même groupe' };
     const valid = new Set(allAgents(s));
-    if (!valid.has(a) || !valid.has(b)) return { ok: false, msg: 'Indicatif inconnu' };
-    const nG = +s.settings.grades[groupOf(a)] || 0, isGid = id => +id.slice(1) <= nG;
-    if (isGid(a) !== isGid(b)) return { ok: false, msg: 'Un gradé ne peut prendre qu\'un indicatif de gradé (et un agent un indicatif d\'agent)' };
+    if (!valid.has(a)) return { ok: false, msg: 'Indicatif inconnu' };
+    if (!ID_RE.test(b)) return { ok: false, msg: 'Nouvel indicatif invalide (ex. A56)' };
+    const isGid = id => !!(s.info[id] || {}).grade;
+    if (valid.has(b) && isGid(a) !== isGid(b)) return { ok: false, msg: 'Un gradé ne peut prendre qu\'un indicatif de gradé (et un agent un indicatif d\'agent)' };
     const m = x => (x === a ? b : x === b ? a : x);
     const rk = obj => { const o = {}; Object.keys(obj || {}).forEach(k => { const i = k.indexOf('|'); o[i < 0 ? m(k) : m(k.slice(0, i)) + k.slice(i)] = obj[k]; }); return o; };
     GROUPS.forEach(g => { s.order[g] = (s.order[g] || []).map(m); });
@@ -772,7 +836,7 @@
   const Engine = {
     BLOCKS, VACS, ALL_VACS, RESTRICTED, PS, DISPO_CODES, SPECIALS, REST_CODES, ABSENT, DAYS, GROUPS,
     parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId,
-    defaultState, migrate, ensureAgents, allAgents, log,
+    defaultState, migrate, ensureAgents, allAgents, log, addAgent, delAgent, nextFreeId,
     vacOf, isRestricted, capOf, canHold, checkDay, whoAll, extrasOn, slotsFor, slotsOn, addExtraVac, removeExtraVac,
     weekIndex, morningGroup, shiftOf, shiftFor, forcedOn,
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
