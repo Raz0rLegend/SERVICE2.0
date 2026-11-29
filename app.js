@@ -192,8 +192,8 @@ async function hashCode(login, code) {
 }
 
 // ---------- Rendu principal ----------
-const PAGE_TITLES = { notifs: 'Notifications et demandes', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
-const GRADE_PAGES = ['reglages', 'demandes', 'histo', 'dev', 'svc'];
+const PAGE_TITLES = { maladie: 'Maladies', notifs: 'Notifications et demandes', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
+const GRADE_PAGES = ['maladie', 'reglages', 'demandes', 'histo', 'dev', 'svc'];
 function render() {
   if (!isGrade() && GRADE_PAGES.includes(ui.page)) ui.page = null;
   if (ui.page === 'dev' && !devMode) ui.page = null;
@@ -235,6 +235,7 @@ const ICON = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   code: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  sick: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -246,6 +247,7 @@ function renderDrawer() {
   if (isGrade()) {
     h += '<div class="dsect">Gestion</div>';
     h += go('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
+    h += go('maladie', 'sick', 'Maladies', (state.sick || []).filter(x => !x.to || x.to >= E.todayISO()).length || '');
     h += go('histo', 'clock', 'Historique des modifications');
     h += go('reglages', 'gear', 'Réglages');
     if (isAdmin()) h += go('svc', 'key', 'Code service', Crypt.code ? 'défini' : 'à définir');
@@ -762,8 +764,31 @@ function viewNotifs() {
   return h;
 }
 
+// ---------- Maladies (outil gradés) ----------
+function viewMaladie() {
+  const today = E.todayISO(), ids = E.allAgents(state);
+  const list = (state.sick || []).map((x, i) => Object.assign({ i }, x));
+  const cur = list.filter(x => !x.to || x.to >= today).sort((a, b) => a.from.localeCompare(b.from));
+  const past = list.filter(x => x.to && x.to < today).sort((a, b) => b.to.localeCompare(a.to)).slice(0, 20);
+  const span = x => `du ${dmy(x.from)} ${x.to ? 'au ' + dmy(x.to) : '— <b>fin indéterminée</b>'}`;
+  let h = `<div class="card"><h2>Nouvel arrêt maladie</h2>
+    <label class="f">Fonctionnaire<select id="skId">${ids.map(id => `<option>${id}</option>`).join('')}</select></label>
+    <div class="row">
+      <label class="f">Début<input type="date" id="skFrom" value="${today}"></label>
+      <label class="f">Fin<input type="date" id="skTo" value="${today}"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="skOpen"> Indéterminé (en maladie toutes les semaines jusqu'à ce qu'une fin soit saisie)</label>
+    <button class="btn primary wide" data-act="addsick">Enregistrer</button>
+    <p class="hint">Les jours concernés passent en M dans les semaines déjà générées et dans toutes celles qui seront générées. Une vacation libérée s'affiche en ⚠ à pourvoir.</p></div>`;
+  h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(x => `<li class="rq"><span><b>${x.id}</b> · <span class="c-M" style="padding:1px 5px;border-radius:4px">M</span> ${span(x)}<br><small>Saisi par ${esc(x.by)} le ${fmtDT(x.at)}</small>
+      <span class="row" style="margin:6px 0 0"><input type="date" id="skEnd${x.i}" value="${x.to || today}" style="width:auto;padding:6px"><button class="btn small" data-act="sickend" data-i="${x.i}">${x.to ? 'Changer la fin' : 'Fixer la fin'}</button></span></span>
+      <button class="btn small danger" data-act="sickdel" data-i="${x.i}">Suppr.</button></li>`).join('') || '<li><small>Aucun arrêt en cours.</small></li>'}</ul></div>`;
+  if (past.length) h += `<div class="card"><h2>Terminés</h2><ul class="list">${past.map(x => `<li><span><b>${x.id}</b> ${span(x)}</span><button class="btn small danger" data-act="sickdel" data-i="${x.i}">Suppr.</button></li>`).join('')}</ul></div>`;
+  return h;
+}
+
 const VIEWS = { ops: viewOps, agents: viewAgents, moi: viewMoi };
-const PAGES = { notifs: viewNotifs, reglages: viewReglages, demandes: viewDemandes, histo: viewHisto, about: viewAbout, dev: viewDev, svc: viewSvc };
+const PAGES = { maladie: viewMaladie, notifs: viewNotifs, reglages: viewReglages, demandes: viewDemandes, histo: viewHisto, about: viewAbout, dev: viewDev, svc: viewSvc };
 
 function moveAgent(g, id, to) {
   const o = state.order[g], i = o.indexOf(id);
@@ -1094,6 +1119,22 @@ const ACTIONS = {
     commit('Demande refusée'); render(); toast('Demande refusée, l\'agent est prévenu');
   },
   bell() { closeMenu(); ui.page = 'notifs'; render(); },
+  addsick() {
+    const id = $('#skId').value, from = $('#skFrom').value, open = $('#skOpen').checked, to = open ? null : $('#skTo').value;
+    if (!id || !from) return toast('Fonctionnaire ou date manquant');
+    if (to && to < from) return toast('La fin est avant le début');
+    const freed = E.addSick(state, { id, from, to, by: by(), at: new Date().toISOString() }, by());
+    commit(`Maladie ${id}`); render();
+    toast(freed.length ? `${id} en maladie — à pourvoir : ${freed.slice(0, 3).join(', ')}${freed.length > 3 ? '…' : ''}` : `${id} en maladie`);
+  },
+  sickend(el) {
+    const end = $('#skEnd' + el.dataset.i).value; if (!end) return toast('Date de fin manquante');
+    E.endSick(state, +el.dataset.i, end, by()); commit('Fin de maladie'); render(); toast('Fin de maladie enregistrée');
+  },
+  sickdel(el) {
+    if (!confirm('Supprimer cet arrêt maladie ?')) return;
+    E.delSick(state, +el.dataset.i, by()); commit('Arrêt maladie supprimé'); render();
+  },
   tkdel() { Sync.token = ''; Sync.sha = null; lsSet(TK_KEY, null); Sync.refresh(true); render(); },
   resetcode(el) {
     const u = state.users[+el.dataset.i];
@@ -1153,6 +1194,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.id === 'skOpen') { $('#skTo').disabled = el.checked; return; }
   if (el.id === 'rqType') { $('#rqWithL').hidden = el.value !== 'ECH'; return; }
   if (el.dataset.act === 'me') { ui.me = el.value; lsSet(ME_KEY, ui.me); render(); }
   else if (el.dataset.act === 'icsabs') { ui.icsAbs = el.checked; }
