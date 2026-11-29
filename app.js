@@ -880,8 +880,7 @@ function viewUrgence() {
   let h = `<div class="card"><h2>Nouveau service</h2>
     <label class="f">Type<select id="ugType" data-act="urgtype">
       <option value="X">Mission express (match, événement…)</option>
-      <option value="CHPGM">CHPG M — transfèrement hôpital 05h–13h</option>
-      <option value="CHPGAM">CHPG AM — transfèrement hôpital 13h–20h</option></select></label>
+      <option value="CHPG">CHPG — transfèrement hôpital (matin 05h–13h + après-midi 13h–20h)</option></select></label>
     <div id="ugCustom">
       <label class="f">Nom de la vacation<input id="ugCode" placeholder="ex. SOFootbal" maxlength="14"></label>
       <div class="row">
@@ -894,7 +893,7 @@ function viewUrgence() {
       <label class="f">Du<input type="date" id="ugFrom" value="${today}"></label>
       <label class="f">Au<input type="date" id="ugTo" value="${today}"></label>
     </div>
-    <label class="f">Nombre de fonctionnaires par jour<input type="number" id="ugN" min="1" max="60" value="10"></label>
+    <label class="f"><span id="ugNL">Nombre de fonctionnaires par jour</span><input type="number" id="ugN" min="1" max="60" value="10"></label>
     <button class="btn primary wide" data-act="addurg">Créer et affecter</button>
     <p class="hint">Sont affectés les fonctionnaires en repos ce jour-là, en commençant par ceux qui ont le plus de repos dans la semaine (les verrous, horaires fixes et maladies sont respectés). Le service est réappliqué à chaque génération.</p></div>`;
   const cur = list.filter(u => u.to >= today), past = list.filter(u => u.to < today).slice(-10);
@@ -1294,9 +1293,13 @@ const ACTIONS = {
     if (!from) return toast('Date manquante');
     if (to < from) [from, to] = [to, from];
     let u;
-    if (t === 'CHPGM' || t === 'CHPGAM') {
-      const o = E.OCC[t];
-      u = { code: t, name: o.name, from, to, start: o.start, end: o.end, n, shift: o.shift };
+    if (t === 'CHPG') {
+      // un fonctionnaire le matin (CHPG M) et un l'après-midi (CHPG AM), chaque jour de la période
+      const grp = Date.now().toString(36), at = new Date().toISOString(), short = [];
+      ['CHPGM', 'CHPGAM'].forEach(c => { const o = E.OCC[c];
+        short.push(...E.addUrgent(state, { code: c, name: o.name, from, to, start: o.start, end: o.end, n, shift: o.shift, grp, by: by(), at }, by()).map(x => `${o.name} ${x}`)); });
+      commit('CHPG'); render();
+      return toast(short.length ? `CHPG créé — ⚠ ${short.join(' · ')}` : `CHPG créé : ${n} le matin et ${n} l'après-midi, chaque jour`);
     } else {
       const code = ($('#ugCode').value || '').trim().toUpperCase().replace(/\s+/g, '');
       if (!/^[A-Z0-9]{2,12}$/.test(code)) return toast('Nom : 2 à 12 lettres ou chiffres (ex. SOFOOT)');
@@ -1317,7 +1320,10 @@ const ACTIONS = {
   },
   delurg(el) {
     if (!confirm('Supprimer ce service ? Les fonctionnaires affectés repassent en repos.')) return;
-    E.delUrgent(state, +el.dataset.i, by()); commit('Service d\'urgence supprimé'); render();
+    const u = state.urgents[+el.dataset.i]; if (!u) return;
+    // un CHPG supprime ses deux créneaux (matin et après-midi)
+    const idx = u.grp ? state.urgents.map((x, i) => (x.grp === u.grp ? i : -1)).filter(i => i >= 0) : [+el.dataset.i];
+    idx.sort((a, b) => b - a).forEach(i => E.delUrgent(state, i, by())); commit('Service d\'urgence supprimé'); render();
   },
   addrem() {
     const code = $('#rmCode').value; let from = $('#rmFrom').value, to = $('#rmTo').value;
@@ -1424,7 +1430,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', e => {
   const el = e.target;
-  if (el.id === 'ugType') { $('#ugCustom').hidden = el.value !== 'X'; if (el.value !== 'X') $('#ugN').value = 2; return; }
+  if (el.id === 'ugType') { const x = el.value === 'X'; $('#ugCustom').hidden = !x; $('#ugN').value = x ? 10 : 1; $('#ugNL').textContent = x ? 'Nombre de fonctionnaires par jour' : 'Fonctionnaires par créneau (matin et après-midi)'; return; }
   if (el.id === 'skOpen') { $('#skTo').disabled = el.checked; return; }
   if (el.id === 'rqType') { $('#rqWithL').hidden = el.value !== 'ECH'; rqLive(); return; }
   if (el.id === 'rqWith' || el.id === 'rqDate') { rqLive(); return; }
