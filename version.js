@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.11';
+window.APP_VERSION = '1.0.12';
 window.CHANGELOG = [
+  {
+    v: '1.0.12', date: '2026-11-29',
+    items: [
+      'Réglages → Droits particuliers : créneau imposé (un agent toujours l\'après-midi ou toujours le matin, quelle que soit la semaine de son groupe)',
+      'Réglages → Droits particuliers : vacation imposée à un agent d\'une date à une autre',
+    ],
+  },
   {
     v: '1.0.11', date: '2026-11-29',
     items: [

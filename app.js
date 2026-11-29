@@ -553,6 +553,32 @@ function viewReglages() {
     <label class="chk"><input type="checkbox" id="xvCp"> Réservée aux habilités CP</label>
     <div class="actions"><button class="btn primary" data-act="addextra">Créer</button></div></div>`;
 
+  // Droits particuliers : créneau imposé, vacation imposée
+  const sl = s.shiftLock || {}, ids = E.allAgents(state);
+  const allCodes = E.ALL_VACS.concat(state.extraVacs.map(x => x.id)).concat(['DISPO', 'DISPO2', 'R', 'RC', 'CA']);
+  h += `<div class="card"><h2>Droits particuliers</h2>
+    <p class="hint"><b>Créneau imposé</b> : l'agent travaille toujours l'après-midi (ou toujours le matin), quelle que soit la semaine de son groupe.</p>
+    <ul class="list">${Object.keys(sl).map(id => `<li><span><b>${id}</b> · toujours ${sl[id] === 'A' ? "l'après-midi" : 'le matin'}</span>
+      <button class="btn small danger" data-act="delshl" data-id="${id}">Retirer</button></li>`).join('') || '<li><small>Aucun.</small></li>'}</ul>
+    <div class="row" style="margin-top:8px">
+      <label class="f">Agent<select id="slId">${ids.filter(id => !sl[id]).map(id => `<option>${id}</option>`).join('')}</select></label>
+      <label class="f">Créneau<select id="slSh"><option value="A">Toujours l'après-midi</option><option value="M">Toujours le matin</option></select></label>
+    </div>
+    <div class="actions"><button class="btn primary" data-act="addshl">Ajouter</button></div>
+    <p class="hint" style="margin-top:14px"><b>Vacation imposée</b> : l'agent tient cette vacation tous les jours de la période (repos minimum non garanti : ajoute des R par les demandes verrouillées si besoin).</p>
+    <ul class="list">${(state.forces || []).map((f, i) => `<li><span><b>${f.id}</b> · <span class="pill ${catClass(f.code)}">${esc(codeLabel(f.code))}</span> du ${dmy(f.from)} au ${dmy(f.to)}<br><small>par ${esc(f.by)}</small></span>
+      <button class="btn small danger" data-act="delforce" data-i="${i}">Retirer</button></li>`).join('') || '<li><small>Aucune.</small></li>'}</ul>
+    <div class="row" style="margin-top:8px">
+      <label class="f">Agent<select id="fcId">${ids.map(id => `<option>${id}</option>`).join('')}</select></label>
+      <label class="f">Vacation<select id="fcCode">${allCodes.map(c => `<option value="${c}">${c}${E.vacOf(state, c) ? ' · ' + esc(E.vacOf(state, c).label) : ''}</option>`).join('')}</select></label>
+    </div>
+    <div class="row">
+      <label class="f">Du<input type="date" id="fcFrom" value="${ui.week}"></label>
+      <label class="f">Au<input type="date" id="fcTo" value="${E.addDays(ui.week, 6)}"></label>
+    </div>
+    <div class="actions"><button class="btn primary" data-act="addforce">Imposer</button></div>
+    <p class="hint">Régénère les semaines concernées après une modification.</p></div>`;
+
   const fixed = s.fixed || {};
   const fdays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
   h += `<div class="card"><h2>Hors rotation (horaire fixe)</h2>
@@ -667,9 +693,9 @@ function selfTest(W) {
   }
   for (let d = 0; d < 7; d++) {
     E.checkDay(state, W, d).forEach(m => out.push(`${E.DAYS[d]} : ${m}`));
-    for (const g of E.GROUPS) for (const code of E.DISPO_CODES) {
-      const n = state.order[g].filter(id => wk.cells[id] && wk.cells[id][d] === code).length;
-      if (n !== 1) out.push(`${E.DAYS[d]} : groupe ${g}, ${n} ${code}`);
+    for (const sh of ['M', 'A']) for (const code of E.DISPO_CODES) {
+      const n = Object.keys(wk.cells).filter(id => wk.cells[id][d] === code && E.shiftFor(state, id, W) === sh).length;
+      if (n !== 1) out.push(`${E.DAYS[d]} : ${sh === 'M' ? 'matin' : 'après-midi'}, ${n} ${code}`);
     }
   }
   return out;
@@ -830,7 +856,7 @@ function openEdit(id, d) {
       <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
     return;
   }
-  const shift = E.shiftOf(state, E.groupOf(id), W);
+  const shift = E.shiftFor(state, id, W);
   const opt = v => { const no = !E.canHold(state, id, v);
     return `<option value="${v}" ${v === cur ? 'selected' : ''} ${no ? 'disabled' : ''}>${v} · ${esc(vacLabel(v))}${no ? (state.info[id].grade ? ' (gradé : PS / CP)' : ' (gradé habilité)') : ''}</option>`; };
   const own = E.slotsOn(state, shift, date), other = E.slotsOn(state, shift === 'M' ? 'A' : 'M', date);
@@ -866,11 +892,12 @@ function saveEdit(id, d) {
 function openFill(v, d) {
   if (!isGrade()) return;
   const W = ui.week, wk = state.weeks[W], m = E.morningGroup(state, W);
-  const g = E.vacOf(state, v).shift === 'M' ? m : (m === 'A' ? 'B' : 'A');
+  const sh = E.vacOf(state, v).shift, g = sh === 'M' ? m : (m === 'A' ? 'B' : 'A');
+  const pool = E.allAgents(state).filter(id => wk.cells[id] && E.shiftFor(state, id, W) === sh);
   const ok = id => wk.cells[id] && E.canHold(state, id, v);
   const btn = id => `<button class="btn" data-act="assign" data-id="${id}" data-v="${v}" data-d="${d}">${id}${state.info[id].f ? ' F' : ''}</button>`;
-  const dispo = state.order[g].filter(id => ok(id) && E.DISPO_CODES.includes(wk.cells[id][d]));
-  const repos = state.order[g].filter(id => ok(id) && wk.cells[id][d] === 'R');
+  const dispo = pool.filter(id => ok(id) && E.DISPO_CODES.includes(wk.cells[id][d]));
+  const repos = pool.filter(id => ok(id) && wk.cells[id][d] === 'R');
   openModal(`<h3>${v} — ${dayLabel(W, d)} non pourvu</h3>
     <p class="hint">Groupe ${g}, en dispo ce jour (ordre d'ancienneté) :</p>
     <div class="row">${dispo.map(btn).join('') || '<span class="hint">Personne.</span>'}</div>
@@ -1033,6 +1060,33 @@ const ACTIONS = {
     if (!E.SPECIALS[code]) E.SPECIALS[code] = { label: 'Horaire fixe', work: true };
     E.log(state, by(), 'Hors rotation', `${id} : ${code} ${state.settings.fixed[id].start}–${state.settings.fixed[id].end}`);
     commit(`Hors rotation ${id}`); render(); toast(`${id} hors rotation — régénère la semaine`);
+  },
+  addshl() {
+    const id = $('#slId').value, sh = $('#slSh').value; if (!id) return;
+    state.settings.shiftLock = Object.assign({}, state.settings.shiftLock, { [id]: sh });
+    E.log(state, by(), 'Droits particuliers', `${id} : toujours ${sh === 'A' ? "l'après-midi" : 'le matin'}`);
+    commit(`Créneau imposé ${id}`); render(); toast(`${id} : toujours ${sh === 'A' ? "l'après-midi" : 'le matin'} — régénère les semaines`);
+  },
+  delshl(el) {
+    delete state.settings.shiftLock[el.dataset.id];
+    E.log(state, by(), 'Droits particuliers', `${el.dataset.id} : créneau imposé retiré`);
+    commit(`Créneau imposé retiré ${el.dataset.id}`); render();
+  },
+  addforce() {
+    const id = $('#fcId').value, code = $('#fcCode').value;
+    let from = $('#fcFrom').value, to = $('#fcTo').value;
+    if (!id || !code || !from || !to) return toast('Champs manquants');
+    if (to < from) [from, to] = [to, from];
+    state.forces = state.forces || [];
+    state.forces.push({ id, code, from, to, by: by(), at: new Date().toISOString() });
+    E.log(state, by(), 'Droits particuliers', `${id} : ${code} imposé du ${from} au ${to}`);
+    commit(`Vacation imposée ${id}`); render(); toast(`${code} imposé à ${id} — régénère les semaines concernées`);
+  },
+  delforce(el) {
+    const f = state.forces[+el.dataset.i]; if (!f) return;
+    state.forces.splice(+el.dataset.i, 1);
+    E.log(state, by(), 'Droits particuliers', `${f.id} : ${f.code} imposé retiré`);
+    commit(`Vacation imposée retirée ${f.id}`); render();
   },
   delfixed(el) {
     if (!confirm(`Remettre ${el.dataset.id} dans la rotation générale ?`)) return;
