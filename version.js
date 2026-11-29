@@ -1,6 +1,14 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.14';
+window.APP_VERSION = '1.0.15';
 window.CHANGELOG = [
+  {
+    v: '1.0.15', date: '2026-11-29',
+    items: [
+      'Mission express (ex. SOFootbal) : un seul jour, et nombre d\'agents et de gradés choisis séparément',
+      'CHPG : agents uniquement (jamais de gradé), à partir d\'une date et chaque jour jusqu\'à ce qu\'un gradé le termine (bouton « Terminer »)',
+      'Bouton « Compléter » à côté de « Régénérer » : bouche uniquement les cases rouges (DISPO2, DISPO, puis rappel d\'un fonctionnaire en repos s\'il garde son repos minimum) sans toucher au reste de la semaine',
+    ],
+  },
   {
     v: '1.0.14', date: '2026-11-29',
     items: [
