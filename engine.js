@@ -473,7 +473,7 @@
         r.total += cap; r.filled += h;
         for (let i = h; i < cap; i++) r.unfilled.push(v);
       });
-      (s.urgents || []).filter(u => u.from <= date && date <= u.to).forEach(u => {
+      (s.urgents || []).filter(u => u.from <= date && date <= uEnd(u)).forEach(u => {
         const h = Math.min(u.n, held[u.code] || 0);
         r.total += u.n; r.filled += h;
         for (let i = h; i < u.n; i++) r.unfilled.push(u.code);
@@ -535,33 +535,50 @@
   }
 
   // ---------- Services d'urgence (missions express) et CHPG ----------
+  // fin d'un service (CHPG ouvert : jusqu'à ce qu'un gradé le termine)
+  const uEnd = u => u.to || '9999-12-31';
   // affecte les fonctionnaires en repos ce jour-là (ceux qui ont le plus de repos dans la semaine d'abord)
+  // u.nA / u.nG : nombre d'agents / de gradés voulus (sinon u.n, tout le monde confondu)
   function staffUrgent(s, u, by, onlyW) {
-    const short = [];
-    for (let date = u.from; date <= u.to; date = addDays(date, 1)) {
-      const W = mondayOf(date); if (onlyW && W !== onlyW) continue;
-      const wk = s.weeks[W]; if (!wk) continue;
-      const d = dayIdx(W, date), fixed = s.settings.fixed || {};
-      let need = u.n - Object.keys(wk.cells).filter(id => wk.cells[id][d] === u.code).length;
-      if (need <= 0) continue;
-      const rests = id => wk.cells[id].filter(c => REST_CODES.has(c)).length;
-      const works = id => wk.cells[id].filter(c => isWork(c)).length;
-      const cands = Object.keys(wk.cells).filter(id => wk.cells[id][d] === 'R' && !s.locks[key(id, date)] && !fixed[id]
-        && (u.shift !== 'M' && u.shift !== 'A' || shiftFor(s, id, W) === u.shift))
-        .sort((a, b) => rests(b) - rests(a) || works(a) - works(b));
-      for (const id of cands) {
-        if (need <= 0) break;
-        wk.cells[id][d] = u.code; need--;
-        if (by) { s.edits[key(id, date)] = { by, at: new Date().toISOString(), from: 'R', to: u.code }; }
+    const short = [], fixed = s.settings.fixed || {}, end = uEnd(u);
+    const parts = u.nA != null ? [['agent', id => !isGrade(s, id), +u.nA || 0], ['gradé', id => isGrade(s, id), +u.nG || 0]] : [['', () => true, u.n]];
+    const weeks = onlyW ? [onlyW] : Object.keys(s.weeks).sort();
+    weeks.forEach(W => {
+      const wk = s.weeks[W]; if (!wk) return;
+      for (let d = 0; d < 7; d++) {
+        const date = addDays(W, d); if (date < u.from || date > end) continue;
+        const rests = id => wk.cells[id].filter(c => REST_CODES.has(c)).length;
+        const works = id => wk.cells[id].filter(c => isWork(c)).length;
+        parts.forEach(([lbl, pred, n]) => {
+          let need = n - Object.keys(wk.cells).filter(id => wk.cells[id][d] === u.code && pred(id)).length;
+          if (need <= 0) return;
+          const cands = Object.keys(wk.cells).filter(id => pred(id) && wk.cells[id][d] === 'R' && !s.locks[key(id, date)] && !fixed[id]
+            && (u.shift !== 'M' && u.shift !== 'A' || shiftFor(s, id, W) === u.shift))
+            .sort((a, b) => rests(b) - rests(a) || works(a) - works(b));
+          for (const id of cands) {
+            if (need <= 0) break;
+            wk.cells[id][d] = u.code; need--;
+            if (by) { s.edits[key(id, date)] = { by, at: new Date().toISOString(), from: 'R', to: u.code }; }
+          }
+          if (need > 0) short.push(`${date} : il manque ${need}${lbl ? ' ' + lbl + (need > 1 ? 's' : '') : ''}`);
+        });
       }
-      if (need > 0) short.push(`${date} : il manque ${need}`);
-    }
+    });
     return short;
+  }
+  // termine un service ouvert (ou avance sa fin) : les jours suivants repassent en repos
+  function endUrgent(s, i, end, by) {
+    const u = (s.urgents || [])[i]; if (!u) return;
+    u.to = end < u.from ? u.from : end;
+    Object.keys(s.weeks).forEach(W => { const wk = s.weeks[W];
+      Object.keys(wk.cells).forEach(id => wk.cells[id].forEach((c, d) => { const date = addDays(W, d);
+        if (c === u.code && date > u.to && !(s.urgents || []).some(x => x !== u && x.code === u.code && x.from <= date && date <= uEnd(x)) && !s.locks[key(id, date)]) wk.cells[id][d] = 'R'; })); });
+    log(s, by, 'Service d\'urgence', `${u.name || u.code} : fin le ${u.to}`);
   }
   function addUrgent(s, u, by) {
     s.urgents = s.urgents || [];
     s.urgents.push(u);
-    log(s, by, 'Service d\'urgence', `${u.name || u.code} ${u.start}–${u.end}, ${u.n} fonctionnaire(s), du ${u.from} au ${u.to}`);
+    log(s, by, 'Service d\'urgence', `${u.name || u.code} ${u.start}–${u.end}, ${u.nA != null ? `${u.nA} agent(s) + ${u.nG || 0} gradé(s)` : u.n + ' fonctionnaire(s)'}, ${u.to === u.from ? 'le ' + u.from : 'du ' + u.from + (u.to ? ' au ' + u.to : ' (jusqu\'à nouvel ordre)')}`);
     return staffUrgent(s, u, by);
   }
   function delUrgent(s, i, by) {
@@ -571,7 +588,7 @@
       const wk = s.weeks[W];
       Object.keys(wk.cells).forEach(id => wk.cells[id].forEach((c, d) => { if (c === u.code && !s.locks[key(id, addDays(W, d))]) wk.cells[id][d] = 'R'; }));
     });
-    log(s, by, 'Service d\'urgence', `${u.name || u.code} du ${u.from} au ${u.to} supprimé`);
+    log(s, by, 'Service d\'urgence', `${u.name || u.code} du ${u.from} supprimé`);
   }
 
   // ---------- Maladies ----------
@@ -697,7 +714,7 @@
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
     sickOn, addSick, endSick, delSick, swapIds,
-    OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent,
+    OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else window.Engine = Engine;
