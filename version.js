@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.10';
+window.APP_VERSION = '1.0.11';
 window.CHANGELOG = [
+  {
+    v: '1.0.11', date: '2026-11-29',
+    items: [
+      'Demande d\'échange : dès le collègue et le jour choisis, l\'appli affiche la vacation que tu donnes et celle que tu reçois (avec horaires et alerte si une règle des PS serait enfreinte)',
+    ],
+  },
   {
     v: '1.0.10', date: '2026-11-29',
     items: [

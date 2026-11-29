@@ -217,7 +217,7 @@ function render() {
     $('#pageTitle').textContent = PAGE_TITLES[ui.page];
     const y = $('#pageBody').scrollTop, same = pg.dataset.p === ui.page;
     $('#pageBody').innerHTML = PAGES[ui.page]();
-    if (ui.page === 'notifs') markSeen();
+    if (ui.page === 'notifs') { markSeen(); rqLive(); }
     if (same) $('#pageBody').scrollTop = y;
     pg.dataset.p = ui.page; pg.classList.remove('hidden');
   } else { pg.classList.add('hidden'); pg.dataset.p = ''; }
@@ -752,6 +752,7 @@ function viewNotifs() {
     <label class="f">Type<select id="rqType"><option value="RC">RC spécial</option><option value="ECH">Échange de vacation avec un collègue</option></select></label>
     <label class="f" id="rqWithL" hidden>Avec (prend ta place, tu prends la sienne)<select id="rqWith">${others.map(id => `<option>${id}</option>`).join('')}</select></label>
     <label class="f">Jour<input type="date" id="rqDate" value="${t}" min="${E.todayISO()}"></label>
+    <div id="rqPrev" class="rqprev"></div>
     <label class="f">Motif (facultatif)<input id="rqMotif" maxlength="120"></label>
     <button class="btn primary wide" data-act="rqsend" ${canSend ? '' : 'disabled'}>Envoyer aux gradés</button></div>`;
   const mine = reqs.filter(r => r.by === ui.me || r.with === ui.me).slice(-30).reverse();
@@ -759,6 +760,27 @@ function viewNotifs() {
       ${r.status === 'wait' && r.by === ui.me && canSend ? `<button class="btn small danger" data-act="rqcancel" data-r="${r.id}">Annuler</button>` : ''}</li>`).join('') || '<li><small>Aucune demande.</small></li>'}</ul>
     <p class="hint">La réponse s'affiche ici avec la 🔔 dès qu'un gradé a validé ou refusé (l'appli se met à jour toute seule quand elle est ouverte).</p></div>`;
   return h;
+}
+
+// Aperçu en direct dans le formulaire : ce que l'agent donne et ce qu'il reçoit
+function rqLive() {
+  const box = $('#rqPrev'); if (!box) return;
+  const type = $('#rqType').value, date = $('#rqDate').value, w = $('#rqWith').value;
+  if (!date || !ui.me) { box.innerHTML = ''; return; }
+  const W = E.mondayOf(date), wk = state.weeks[W], d = Math.round((E.parse(date) - E.parse(W)) / 864e5);
+  if (!wk || !wk.cells[ui.me]) { box.innerHTML = `<small>Le planning du ${dm(date)} n'est pas encore publié : la demande sera appliquée à sa génération.</small>`; return; }
+  const pos = (id, c) => { const hr = E.hoursFor(state, id, W, c);
+    return `<span class="pill ${catClass(c)}">${esc(codeLabel(c) || '—')}</span> <small>${hr ? `${hr.start}–${hr.end}` : esc(vacLabel(c) || '')}</small>`; };
+  const mine = wk.cells[ui.me][d];
+  if (type === 'RC') { box.innerHTML = `<div class="rqline"><span>Ce jour-là</span>${pos(ui.me, mine)}</div><div class="rqline"><span>Deviendrait</span>${pos(ui.me, 'RC')}</div>`; return; }
+  if (!w || !wk.cells[w]) { box.innerHTML = ''; return; }
+  const his = wk.cells[w][d];
+  wk.cells[ui.me][d] = his; wk.cells[w][d] = mine;
+  const warn = E.checkDay(state, W, d);
+  wk.cells[ui.me][d] = mine; wk.cells[w][d] = his;
+  box.innerHTML = `<div class="rqline"><span>Tu donnes</span>${pos(ui.me, mine)}</div>
+    <div class="rqline"><span>Tu reçois (${esc(w)})</span>${pos(w, his)}</div>
+    ${mine === his ? '<small>⚠ Vous avez la même position ce jour-là.</small>' : ''}${warn.length ? `<small>⚠ ${esc(warn.join(' · '))}</small>` : ''}`;
 }
 
 // ---------- Maladies (outil gradés) ----------
@@ -1190,7 +1212,8 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.id === 'skOpen') { $('#skTo').disabled = el.checked; return; }
-  if (el.id === 'rqType') { $('#rqWithL').hidden = el.value !== 'ECH'; return; }
+  if (el.id === 'rqType') { $('#rqWithL').hidden = el.value !== 'ECH'; rqLive(); return; }
+  if (el.id === 'rqWith' || el.id === 'rqDate') { rqLive(); return; }
   if (el.dataset.act === 'me') { ui.me = el.value; lsSet(ME_KEY, ui.me); render(); }
   else if (el.dataset.act === 'icsabs') { ui.icsAbs = el.checked; }
   else if (el.dataset.act === 'rank') { moveAgent(el.dataset.g, el.dataset.id, (+el.value || 1) - 1); }
