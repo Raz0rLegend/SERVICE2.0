@@ -5,6 +5,8 @@
   --gold: #e3b94c; --lock: #8b5cf6; --radius: 14px;
 }
 * { box-sizing: border-box; }
+html { touch-action: manipulation; }
+button, input, select, label, a, .cell, .mate { touch-action: manipulation; }
 html, body { margin: 0; background: var(--bg); color: var(--text);
   font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
@@ -205,11 +207,11 @@ table.grid { border-collapse: separate; border-spacing: 0; width: 100%; font-siz
 .prio .num { display: inline-block; min-width: 26px; color: var(--muted); }
 .mini { font-size: 12px; color: var(--muted); margin-left: 8px; display: inline-flex; align-items: center; gap: 3px; }
 .mini input { width: 16px; height: 16px; }
-input.rank { width: 54px; padding: 5px; text-align: center; font-size: 14px; display: inline-block; }
+input.rank { width: 54px; padding: 5px; text-align: center; font-size: 16px; display: inline-block; }
 
 /* Fenêtres, bannières, toast */
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
-.msheet { background: var(--card); width: 100%; max-width: 520px; max-height: 88vh; overflow: auto; overscroll-behavior: contain; border-radius: 20px 20px 0 0;
+.msheet { background: var(--card); width: 100%; max-width: 520px; max-height: calc(100% - 16px); overflow: auto; overscroll-behavior: contain; border-radius: 20px 20px 0 0;
   padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); animation: up .18s ease-out; }
 @keyframes up { from { transform: translateY(30px); opacity: .6; } to { transform: none; opacity: 1; } }
 @media (min-width: 700px) { .modal { align-items: center; } .msheet { border-radius: 20px; } }
@@ -244,3 +246,14 @@ pre.json { max-height: 60vh; overflow: auto; font-size: 11px; background: #0b0e1
 .gapcard .actions { margin-top: 8px; }
 nav.tabs button { position: relative; }
 .tabbadge { top: 2px; right: calc(50% - 26px); }
+
+/* Boutons protégés par cadenas (Régénérer, Supprimer la semaine) */
+.meta .gen { flex-basis: 100%; }
+.btn.guard { background: rgba(255,80,80,.16); color: #ff8a84; border: 1px solid rgba(255,107,107,.45); display: inline-flex; align-items: center; gap: 6px; transition: background .2s, color .2s; }
+.guard .pad { width: 16px; height: 16px; flex: none; transition: width .25s, opacity .25s, transform .25s; }
+.guard .shackle { transform-box: fill-box; transform-origin: 100% 100%; transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
+.guard[data-step="1"] { background: rgba(255,80,80,.28); color: #ffc2be; }
+.guard[data-step="1"] .shackle { transform: translateY(-2px) rotate(35deg); }
+.guard[data-step="2"] { background: #e5453b; color: #fff; border-color: #ff6b6b; animation: guardPulse .9s ease-in-out infinite; }
+.guard[data-step="2"] .pad { width: 0; opacity: 0; transform: scale(.3); margin-right: -6px; }
+@keyframes guardPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,80,80,.6); } 50% { box-shadow: 0 0 0 5px rgba(255,80,80,0); } }

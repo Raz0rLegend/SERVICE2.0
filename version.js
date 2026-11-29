@@ -1,6 +1,15 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.18';
+window.APP_VERSION = '1.0.19';
 window.CHANGELOG = [
+  {
+    v: '1.0.19', date: '2026-11-29',
+    items: [
+      'Nouveau bouton « Supprimer la semaine » (les demandes verrouillées sont conservées)',
+      '« Régénérer » et « Supprimer la semaine » en rouge et protégés par un cadenas : 1er appui il s\'ouvre, 2e il disparaît, 3e l\'action est lancée (il se referme tout seul après 4 s)',
+      'iPhone : la fenêtre de connexion (et les autres fenêtres) reste au-dessus du clavier dès le premier appui',
+      'Plus de zoom quand on appuie vite deux fois sur les flèches (réglages) ni en touchant un champ',
+    ],
+  },
   {
     v: '1.0.18', date: '2026-11-29',
     items: [
