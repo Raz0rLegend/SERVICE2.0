@@ -351,7 +351,7 @@ function viewOps() {
   const morning = E.morningGroup(state, W), aft = morning === 'A' ? 'B' : 'A';
   const cov = E.coverage(state, W);
   let h = `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}
-    ${isGrade() ? '<button class="btn small" data-act="gen">Régénérer</button>' : ''}</div>`;
+    ${isGrade() ? `<button class="btn small" data-act="gen">Régénérer</button>${cov.some(c => c.unfilled.length) ? '<button class="btn small primary" data-act="fillgaps">Compléter</button>' : ''}` : ''}</div>`;
   h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Vacation</th>';
   for (let d = 0; d < 7; d++) {
     const c = cov[d];
@@ -1046,6 +1046,13 @@ const ACTIONS = {
     if (state.weeks[W] && !confirm('Régénérer la semaine ? Les modifications manuelles non verrouillées seront perdues.')) return;
     await Sync.refresh(true);
     E.generateWeek(state, W, by()); commit(`${state.weeks[W] ? 'Génération' : 'Génération'} semaine du ${W}`); render(); toast('Planning généré');
+  },
+  async fillgaps() {
+    await Sync.refresh(true);
+    const r = E.fillGaps(state, ui.week, by());
+    if (r.filled.length) commit(`Compléter semaine du ${ui.week}`);
+    render();
+    toast(r.filled.length ? `${r.filled.length} poste(s) complété(s)${r.left.length ? ` — encore vide : ${r.left.slice(0, 4).join(', ')}${r.left.length > 4 ? '…' : ''}` : ''}` : r.left.length ? `Personne de disponible pour : ${r.left.slice(0, 4).join(', ')}` : 'Rien à compléter');
   },
   group(el) { ui.group = el.dataset.g; render(); },
   idpick() { showIdPick(); },
