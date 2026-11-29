@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.15';
+window.APP_VERSION = '1.0.16';
 window.CHANGELOG = [
+  {
+    v: '1.0.16', date: '2026-11-29',
+    items: [
+      'Bouton « Compléter » : la DISPO est rappelée en premier, puis la DISPO2, puis un fonctionnaire en repos',
+    ],
+  },
   {
     v: '1.0.15', date: '2026-11-29',
     items: [

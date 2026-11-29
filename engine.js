@@ -706,14 +706,14 @@
   }
 
   // ---------- Compléter une semaine sans la régénérer ----------
-  // bouche les postes non pourvus : DISPO2 puis DISPO du créneau, puis rappel d'un fonctionnaire en repos
+  // bouche les postes non pourvus : DISPO puis DISPO2 du créneau, puis rappel d'un fonctionnaire en repos
   // (s'il garde son repos minimum) ; verrous, horaires fixes et règles des PS respectés
   function fillGaps(s, W, by) {
     const wk = s.weeks[W]; if (!wk) return { filled: [], left: [] };
     (s.urgents || []).forEach(u => staffUrgent(s, u, by, W));
     const filled = [], left = [], fixed = s.settings.fixed || {}, at = new Date().toISOString();
     const urgCodes = new Set((s.urgents || []).map(u => u.code));
-    const rank = c => (c === 'DISPO2' ? 0 : c === 'DISPO' ? 1 : 2);
+    const rank = c => (c === 'DISPO' ? 0 : c === 'DISPO2' ? 1 : 2);
     for (let d = 0; d < 7; d++) {
       const date = addDays(W, d);
       const holes = coverage(s, W)[d].unfilled.filter(v => !urgCodes.has(v));
