@@ -61,7 +61,7 @@ const Sync = {
   api(path, opt) {
     opt = opt || {};
     const headers = Object.assign({ Accept: 'application/vnd.github+json' }, this.token ? { Authorization: 'Bearer ' + this.token } : {}, opt.headers || {});
-    return fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}/${path}`, Object.assign({}, opt, { headers, cache: 'no-store' }));
+    return fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}${path ? '/' + path : ''}`, Object.assign({}, opt, { headers, cache: 'no-store' }));
   },
   async pull() {
     if (this.token) {
