@@ -705,6 +705,43 @@
     return { ok: true };
   }
 
+  // ---------- Compléter une semaine sans la régénérer ----------
+  // bouche les postes non pourvus : DISPO2 puis DISPO du créneau, puis rappel d'un fonctionnaire en repos
+  // (s'il garde son repos minimum) ; verrous, horaires fixes et règles des PS respectés
+  function fillGaps(s, W, by) {
+    const wk = s.weeks[W]; if (!wk) return { filled: [], left: [] };
+    (s.urgents || []).forEach(u => staffUrgent(s, u, by, W));
+    const filled = [], left = [], fixed = s.settings.fixed || {}, at = new Date().toISOString();
+    const urgCodes = new Set((s.urgents || []).map(u => u.code));
+    const rank = c => (c === 'DISPO2' ? 0 : c === 'DISPO' ? 1 : 2);
+    for (let d = 0; d < 7; d++) {
+      const date = addDays(W, d);
+      const holes = coverage(s, W)[d].unfilled.filter(v => !urgCodes.has(v));
+      for (const v of holes) {
+        const vac = vacOf(s, v), crew = whoAll(wk, v, d);
+        if (crew.length >= capOf(s, v)) continue;
+        const rests = id => wk.cells[id].filter(c => REST_CODES.has(c)).length;
+        const cands = Object.keys(wk.cells).filter(id => {
+          const c = wk.cells[id][d];
+          if (!['DISPO2', 'DISPO', 'R'].includes(c) || s.locks[key(id, date)] || fixed[id]) return false;
+          if (vac.shift !== 'U' && shiftFor(s, id, W) !== vac.shift) return false;
+          if (!canHold(s, id, v)) return false;
+          if (PS.has(v) && ((isGrade(s, id) && crew.some(x => isGrade(s, x))) || (isF(s, id) && crew.some(x => isF(s, x))))) return false;
+          if (c === 'R' && rests(id) <= s.settings.restDays) return false;
+          return true;
+        }).sort((a, b) => rank(wk.cells[a][d]) - rank(wk.cells[b][d]) || rests(b) - rests(a));
+        const id = cands[0];
+        if (!id) { left.push(`${DAYS[d]} ${v}`); continue; }
+        const old = wk.cells[id][d];
+        wk.cells[id][d] = v;
+        s.edits[key(id, date)] = { by, at, from: old, to: v };
+        log(s, by, 'Compléter', `${id} ${date} : ${old} → ${v}`);
+        filled.push(`${DAYS[d]} ${v} → ${id}`);
+      }
+    }
+    return { filled, left };
+  }
+
   const Engine = {
     BLOCKS, VACS, ALL_VACS, RESTRICTED, PS, DISPO_CODES, SPECIALS, REST_CODES, ABSENT, DAYS, GROUPS,
     parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId,
@@ -714,7 +751,7 @@
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
     sickOn, addSick, endSick, delSick, swapIds,
-    OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd,
+    OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd, fillGaps,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else window.Engine = Engine;
