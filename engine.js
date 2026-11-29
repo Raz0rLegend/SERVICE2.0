@@ -104,6 +104,7 @@
         priority: DEFAULT_PRIORITY.slice(), // ordre des "meilleures" vacations
         // hors rotation : horaire fixe toute l'année (off = jours de repos, 0 = lundi)
         fixed: { A1: { code: 'CS', start: '09:00', end: '17:00', off: [2, 3] } },
+        caPerYear: 27,                      // droit annuel de congés (remis à zéro au 1er janvier)
       },
       order: { A: [], B: [] },
       info: {},
@@ -115,6 +116,7 @@
       forces: [],     // vacations imposées : { id, code, from, to }
       urgents: [],    // services d'urgence / CHPG : { code, name, from, to, start, end, n, shift }
       removed: [],    // vacations retirées : { code, from, to }
+      balances: {},   // compteurs par fonctionnaire : { id: { ca: droit de l'année, rc: crédit RC } }
     };
     ensureAgents(s);
     CHEFS.forEach(id => { if (s.info[id]) s.info[id].chef = true; });
@@ -151,6 +153,7 @@
     if (!Array.isArray(s.forces)) s.forces = [];
     if (!Array.isArray(s.urgents)) s.urgents = [];
     if (!Array.isArray(s.removed)) s.removed = [];
+    if (!s.balances || typeof s.balances !== 'object') s.balances = {};
     const v5 = (s.v || 1) < 5;
     if (v5) GROUPS.forEach(g => { if (+s.settings.sizes[g] === 60) s.settings.sizes[g] = 45; });
     if (!Array.isArray(s.users) || !s.users.length) s.users = d.users;
@@ -699,6 +702,7 @@
     (s.requests || []).forEach(r => { r.by = m(r.by); if (r.with) r.with = m(r.with); });
     if (s.settings.shiftLock) s.settings.shiftLock = rk(s.settings.shiftLock);
     if (s.settings.fixed) s.settings.fixed = rk(s.settings.fixed);
+    s.balances = rk(s.balances);
     (s.users || []).forEach(u => { const n = normId(u.login); if (n === a || n === b) { const t = m(n); if (u.name === u.login) u.name = t; u.login = t; } });
     s.renames = (s.renames || []).concat([{ a, b, at: new Date().toISOString(), by }]).slice(-200);
     log(s, by, 'Indicatif', valid.has(b) ? `${a} ⇄ ${b}` : `${a} → ${b}`);
@@ -742,6 +746,29 @@
     return { filled, left };
   }
 
+  // ---------- Compteurs CA / RC ----------
+  // jours posés dans l'année (planning publié, sinon demandes verrouillées des semaines pas encore générées)
+  function usedDays(s, id, year) {
+    const out = { CA: 0, RC: 0 }, seen = new Set();
+    Object.keys(s.weeks).forEach(W => {
+      const row = s.weeks[W].cells[id]; if (!row) return;
+      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (date.slice(0, 4) !== String(year)) continue; seen.add(date); if (out[row[d]] != null) out[row[d]]++; }
+    });
+    Object.keys(s.locks).forEach(k => { const i = k.indexOf('|'), lid = k.slice(0, i), date = k.slice(i + 1), c = s.locks[k].code;
+      if (lid === id && date.slice(0, 4) === String(year) && !seen.has(date) && out[c] != null) out[c]++; });
+    return out;
+  }
+  function balance(s, id, year) {
+    const b = (s.balances || {})[id] || {}, u = usedDays(s, id, year);
+    const caRight = b.ca != null ? +b.ca : +(s.settings.caPerYear || 27), rcCredit = +(b.rc || 0);
+    return { caRight, rcCredit, caUsed: u.CA, rcUsed: u.RC, ca: caRight - u.CA, rc: rcCredit - u.RC };
+  }
+  function setBalance(s, id, ca, rc, by) {
+    s.balances = s.balances || {};
+    s.balances[id] = { ca: +ca, rc: +rc };
+    log(s, by, 'Compteurs', `${id} : droit CA ${ca}, crédit RC ${rc}`);
+  }
+
   const Engine = {
     BLOCKS, VACS, ALL_VACS, RESTRICTED, PS, DISPO_CODES, SPECIALS, REST_CODES, ABSENT, DAYS, GROUPS,
     parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId,
@@ -751,7 +778,7 @@
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
     sickOn, addSick, endSick, delSick, swapIds,
-    OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd, fillGaps,
+    OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd, fillGaps, usedDays, balance, setBalance,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else window.Engine = Engine;
