@@ -162,7 +162,19 @@ const isGrade = () => !!currentUser();
 const isAdmin = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
 const by = () => { const u = currentUser(); return u ? (u.name || u.login) : (ui.me || '?'); };
 const codeLabel = c => (c === 'DISPO' ? 'DISP' : c === 'DISPO2' ? 'DIS2' : E.OCC[c] ? E.OCC[c].name : c || '');
-const catClass = c => { if (!c) return ''; const v = E.vacOf(state, c); return v ? 'c-' + v.block : 'c-' + c; };
+// famille de couleur d'une position (PS, CP, MV, SBM, SR, JE, WURT, dispo, urgence, CHPG, provisoire, absences)
+const famOf = c => {
+  if (!c) return '';
+  if (E.OCC[c]) return 'H';
+  if (E.DISPO_CODES.includes(c)) return 'DI';
+  const v = E.vacOf(state, c);
+  if (!v) return c;
+  if (v.block === 'U') return 'U';
+  if (v.block === 'X') return 'X';
+  const m = /^(PS|ACP|CP|MV|SBM|SR|JE|WURT)/.exec(c);
+  return m ? (m[1] === 'ACP' ? 'CP' : m[1]) : 'X';
+};
+const catClass = c => (c ? 'v-' + famOf(c) : '');
 const vacLabel = c => { const v = E.vacOf(state, c); return v ? v.label : (E.SPECIALS[c] ? E.SPECIALS[c].label : c); };
 const normId = E.normId;
 
@@ -236,6 +248,7 @@ function render() {
     pg.dataset.p = ui.page; pg.classList.remove('hidden');
   } else { pg.classList.add('hidden'); pg.dataset.p = ''; }
   if (!$('#drawer').classList.contains('hidden')) renderDrawer();
+  fitTable();
 }
 
 const ICON = {
@@ -324,12 +337,26 @@ function notGenerated() {
 }
 
 function legend() {
-  return `<div class="legend">
-    <span class="c-M5">05h–13h</span><span class="c-M7a">07h15 / 07h45</span><span class="c-A13">13h–20h</span>
-    <span class="c-A14">14h15–21h45</span><span class="c-X">Provisoire</span><span class="c-DISPO">Dispo</span><span class="c-DISPO2">Dispo 2</span><span class="c-U">Urgence</span><span class="c-H">CHPG</span><span class="c-CS">CS chef de section</span>
-    <span class="c-R">R repos</span><span class="c-RC">RC</span><span class="c-CA">CA</span><span class="c-M">M maladie</span>
-    <span class="locked">Demande verrouillée</span><span>● modifié</span></div>`;
+  const fams = [['PS', 'PS'], ['CP', 'CPM · ACPM'], ['MV', 'MV'], ['SBM', 'SBM'], ['SR', 'SR'], ['JE', 'JE'], ['WURT', 'WURT'], ['DI', 'Dispo'],
+    ['U', 'Urgence'], ['H', 'CHPG'], ['X', 'Provisoire'], ['CS', 'Chef de section'], ['R', 'Repos'], ['RC', 'RC'], ['CA', 'CA'], ['M', 'Maladie']];
+  return `<details class="legend"><summary>Légende des couleurs</summary><div>${fams.map(([k, l]) => `<span class="v-${k}">${l}</span>`).join('')}
+    <span class="locked">Verrouillé</span><span class="lg-dot">modifié</span></div></details>`;
 }
+
+// le tableau occupe la hauteur restante de l'écran : il défile seul, la page n'a plus besoin de défiler
+function fitTable() {
+  const tw = document.querySelector('#view .tablewrap');
+  if (!tw) return;
+  const top = tw.getBoundingClientRect().top + window.scrollY;
+  const tabs = $('#tabs').offsetHeight || 0;
+  let h = Math.max(240, Math.floor(window.innerHeight - top - tabs - 10));
+  tw.style.height = h + 'px';
+  const over = (document.scrollingElement || document.documentElement).scrollHeight - window.innerHeight;
+  if (over > 0 && h - over >= 240) tw.style.height = (h - over) + 'px';
+}
+document.addEventListener('toggle', fitTable, true);
+window.addEventListener('resize', fitTable);
+window.addEventListener('orientationchange', () => setTimeout(fitTable, 200));
 
 function cellTd(id, W, d, content, extra) {
   const date = E.addDays(W, d), k = E.key(id, date);
@@ -339,9 +366,9 @@ function cellTd(id, W, d, content, extra) {
   return `<td class="cell ${extra || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}" title="${esc(title)}">${esc(content)}${ed ? '<i class="dot"></i>' : ''}</td>`;
 }
 
-function crewSpan(id, W, d) {
+function crewSpan(id, W, d, cls) {
   const k = E.key(id, E.addDays(W, d)), L = state.locks[k], ed = state.edits[k], inf = state.info[id] || {};
-  return `<span class="mate ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}">${id}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
+  return `<span class="mate ${cls || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}">${id}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
 }
 
 // ---------- Vue opérationnelle (par vacation) ----------
@@ -350,7 +377,7 @@ function viewOps() {
   if (!wk) return notGenerated();
   const morning = E.morningGroup(state, W), aft = morning === 'A' ? 'B' : 'A';
   const cov = E.coverage(state, W);
-  let h = `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}
+  let h = legend() + `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}
     ${isGrade() ? `<button class="btn small" data-act="gen">Régénérer</button>${cov.some(c => c.unfilled.length) ? '<button class="btn small primary" data-act="fillgaps">Compléter</button>' : ''}` : ''}</div>`;
   h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Vacation</th>';
   for (let d = 0; d < 7; d++) {
@@ -359,14 +386,15 @@ function viewOps() {
   }
   h += '</tr></thead><tbody>';
   const vacRow = (v, cls, activeOn) => {
+    cls = catClass(v);
     let r = `<tr><th class="sticky ${cls}">${esc(codeLabel(v))}${E.isRestricted(state, v) ? ' <span class="tag">CP</span>' : ''}</th>`;
     for (let d = 0; d < 7; d++) {
       if (activeOn && !activeOn(E.addDays(W, d))) { r += '<td class="cell off">·</td>'; continue; }
       const crew = E.whoAll(wk, v, d), cap = E.capOf(state, v);
       if (!crew.length && (E.removedOn(state, v, E.addDays(W, d)) || E.droppable(state).includes(v))) { r += '<td class="cell off" title="Vacation retirée">retirée</td>'; continue; }
       if (!crew.length) { r += `<td class="cell unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`; continue; }
-      if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, crew[0]); continue; }
-      r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}">${crew.map(id => crewSpan(id, W, d)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</span>` : ''}</td>`;
+      if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, crew[0], cls); continue; }
+      r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}">${crew.map(id => crewSpan(id, W, d, cls)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</span>` : ''}</td>`;
     }
     return r + '</tr>';
   };
@@ -389,14 +417,14 @@ function viewOps() {
   if (fx.length) {
     h += '<tr class="blockrow"><td colspan="8" class="c-CS">Hors rotation</td></tr>';
     fx.forEach(id => {
-      h += `<tr><th class="sticky c-CS">${id}</th>`;
+      h += `<tr><th class="sticky v-CS">${id}</th>`;
       for (let d = 0; d < 7; d++) { const c = wk.cells[id][d]; h += cellTd(id, W, d, codeLabel(c), catClass(c)); }
       h += '</tr>';
     });
   }
   h += '<tr class="blockrow"><td colspan="8">Effectifs du jour</td></tr>';
   for (const [label, sh] of [['Dispo matin', 'M'], ['Dispo aprèm', 'A']]) {
-    h += `<tr><th class="sticky c-DISPO">${label}</th>`;
+    h += `<tr><th class="sticky v-DI">${label}</th>`;
     for (let d = 0; d < 7; d++) {
       const n = cov[d].dispo[sh];
       h += `<td class="cell ${n >= E.DISPO_CODES.length ? '' : 'warn'}" data-act="day" data-d="${d}">${n}</td>`;
@@ -411,7 +439,7 @@ function viewOps() {
     }
     h += '</tr>';
   }
-  h += '</tbody></table></div>' + legend();
+  h += '</tbody></table></div>';
   return h;
 }
 
@@ -419,19 +447,23 @@ function viewOps() {
 function viewAgents() {
   const W = ui.week, wk = state.weeks[W];
   let h = `<div class="row">${E.GROUPS.map(g => `<button class="btn ${ui.group === g ? 'on' : ''}" data-act="group" data-g="${g}">Groupe ${g}</button>`).join('')}
-    <span class="hint">Classés par ancienneté · ★ gradé · CP habilité · F fille · CG chef de groupe</span></div>`;
+    <span class="hint">★ gradé · CP habilité · F fille · CG chef de groupe</span></div>`;
   if (!wk) return h + notGenerated();
-  h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Agent</th>';
+  const year = W.slice(0, 4);
+  h += legend() + `<p class="hint" style="margin-top:0">CA · RC = jours restants en ${year} (touche la case pour le détail).</p>`;
+  h += `<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Agent</th><th title="Restants ${year}">CA · RC</th>`;
   for (let d = 0; d < 7; d++) h += `<th>${dayLabel(W, d)}</th>`;
   h += '</tr></thead><tbody>';
   for (const id of state.order[ui.group]) {
     const inf = state.info[id] || {}, row = wk.cells[id];
     if (!row) continue;
     h += `<tr><th class="sticky">${id}${inf.grade ? '<span class="mk">★</span>' : ''}${inf.cp ? '<span class="mk">CP</span>' : ''}${inf.f ? '<span class="mk">F</span>' : ''}${inf.chef ? '<span class="mk">CG</span>' : ''}</th>`;
+    const b = E.balance(state, id, year), neg = v => v < 0 ? ' style="color:var(--danger)"' : '';
+    h += `<td class="cell bal" data-act="bal" data-id="${id}" data-y="${year}"><span${neg(b.ca)}>${b.ca}</span><i>·</i><span${neg(b.rc)}>${b.rc}</span></td>`;
     for (let d = 0; d < 7; d++) h += cellTd(id, W, d, codeLabel(row[d]), catClass(row[d]));
     h += '</tr>';
   }
-  return h + '</tbody></table></div>' + legend();
+  return h + '</tbody></table></div>';
 }
 
 // ---------- Mon planning (consultation) ----------
@@ -449,6 +481,12 @@ function viewMoi() {
       <p class="hint">Indicatif de ce téléphone. Pour le modifier, demande à un gradé.</p></div>`;
   }
   if (!isGrade()) h += `<div class="card"><h2>Demandes</h2><p class="hint">RC spécial ou échange de vacation avec un collègue : les gradés reçoivent une notification et tu es prévenu dès qu'ils ont répondu.</p><button class="btn primary wide" data-act="go" data-p="newreq">Faire une demande</button></div>`;
+  if (ids.includes(ui.me)) {
+    const y = E.todayISO().slice(0, 4), b = E.balance(state, ui.me, y);
+    h += `<div class="card"><h2>Mes compteurs ${y}</h2><ul class="list">
+      <li><span>CA restants<br><small>${b.caUsed} posé(s) sur ${b.caRight}</small></span><span class="pill v-CA">${b.ca}</span></li>
+      <li><span>RC restants<br><small>${b.rcUsed} posé(s) · crédit ${b.rcCredit}</small></span><span class="pill v-RC">${b.rc}</span></li></ul></div>`;
+  }
   const start = E.mondayOf(E.todayISO());
   for (let w = 0; w < 4; w++) {
     const W = E.addDays(start, 7 * w), wk = state.weeks[W];
@@ -928,7 +966,7 @@ function viewMaladie() {
     <label class="chk"><input type="checkbox" id="skOpen"> Indéterminé (en maladie toutes les semaines jusqu'à ce qu'une fin soit saisie)</label>
     <button class="btn primary wide" data-act="addsick">Enregistrer</button>
     <p class="hint">Les jours concernés passent en M dans les semaines déjà générées et dans toutes celles qui seront générées. Une vacation libérée s'affiche en ⚠ à pourvoir.</p></div>`;
-  h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(x => `<li class="rq"><span><b>${x.id}</b> · <span class="c-M" style="padding:1px 5px;border-radius:4px">M</span> ${span(x)}<br><small>Saisi par ${esc(x.by)} le ${fmtDT(x.at)}</small>
+  h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(x => `<li class="rq"><span><b>${x.id}</b> · <span class="pill v-M">M</span> ${span(x)}<br><small>Saisi par ${esc(x.by)} le ${fmtDT(x.at)}</small>
       <span class="row" style="margin:6px 0 0"><input type="date" id="skEnd${x.i}" value="${x.to || today}" style="width:auto;padding:6px"><button class="btn small" data-act="sickend" data-i="${x.i}">${x.to ? 'Changer la fin' : 'Fixer la fin'}</button></span></span>
       <button class="btn small danger" data-act="sickdel" data-i="${x.i}">Suppr.</button></li>`).join('') || '<li><small>Aucun arrêt en cours.</small></li>'}</ul></div>`;
   if (past.length) h += `<div class="card"><h2>Terminés</h2><ul class="list">${past.map(x => `<li><span><b>${x.id}</b> ${span(x)}</span><button class="btn small danger" data-act="sickdel" data-i="${x.i}">Suppr.</button></li>`).join('')}</ul></div>`;
@@ -1006,6 +1044,19 @@ function openFill(v, d) {
     <div class="row">${dispo.map(btn).join('') || '<span class="hint">Personne.</span>'}</div>
     <details><summary>Rappeler quelqu'un en repos (${repos.length})</summary><div class="row">${repos.map(btn).join('')}</div></details>
     <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
+}
+
+function openBal(id, year) {
+  const b = E.balance(state, id, year);
+  openModal(`<h3>${id} — compteurs ${year}</h3>
+    <ul class="list"><li><span>CA posés</span><b>${b.caUsed}</b></li><li><span>CA restants</span><b>${b.ca}</b></li>
+    <li><span>RC posés</span><b>${b.rcUsed}</b></li><li><span>RC restants</span><b>${b.rc}</b></li></ul>
+    <div class="row" style="margin-top:10px">
+      <label class="f">Droit CA de l'année<input type="number" id="balCa" min="0" max="99" value="${b.caRight}"></label>
+      <label class="f">Crédit RC (jours)<input type="number" id="balRc" min="0" max="999" step="0.5" value="${b.rcCredit}"></label>
+    </div>
+    <p class="hint">Les CA et RC posés dans le planning (ou par une demande verrouillée) sont décomptés automatiquement. Le crédit RC se met à jour à la main en attendant la règle de cumul des heures supplémentaires.</p>
+    <div class="actions"><button class="btn" data-act="close">Fermer</button><button class="btn primary" data-act="savebal" data-id="${id}">Enregistrer</button></div>`);
 }
 
 function openDay(d) {
@@ -1106,6 +1157,11 @@ const ACTIONS = {
   cell(el) { openEdit(el.dataset.id, +el.dataset.d); },
   fill(el) { openFill(el.dataset.v, +el.dataset.d); },
   day(el) { openDay(+el.dataset.d); },
+  bal(el) { if (isGrade()) openBal(el.dataset.id, el.dataset.y); },
+  savebal(el) {
+    const ca = Math.max(0, +$('#balCa').value || 0), rc = Math.max(0, +$('#balRc').value || 0);
+    E.setBalance(state, el.dataset.id, ca, rc, by()); commit(`Compteurs ${el.dataset.id}`); closeModal(); render(); toast('Compteurs enregistrés');
+  },
   close() { closeModal(); },
   saveedit(el) { saveEdit(el.dataset.id, +el.dataset.d); },
   assign(el) {
