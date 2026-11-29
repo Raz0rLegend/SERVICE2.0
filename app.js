@@ -175,6 +175,17 @@ const famOf = c => {
   return m ? (m[1] === 'ACP' ? 'CP' : m[1]) : 'X';
 };
 const catClass = c => (c ? 'v-' + famOf(c) : '');
+// postes non pourvus dans les semaines déjà générées, à partir d'aujourd'hui
+function gapsAhead() {
+  const today = E.todayISO(), from = E.mondayOf(today), out = [];
+  Object.keys(state.weeks).filter(W => W >= from).sort().forEach(W => {
+    const days = [];
+    E.coverage(state, W).forEach((c, d) => { if (c.unfilled.length && E.addDays(W, d) >= today) days.push({ d, list: c.unfilled }); });
+    const n = days.reduce((a, x) => a + x.list.length, 0);
+    if (n) out.push({ W, n, days });
+  });
+  return out;
+}
 const vacLabel = c => { const v = E.vacOf(state, c); return v ? v.label : (E.SPECIALS[c] ? E.SPECIALS[c].label : c); };
 const normId = E.normId;
 
@@ -232,6 +243,10 @@ function render() {
   if (ui.bell != null && nb > ui.bell) toast('🔔 Nouvelle notification');
   ui.bell = nb;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
+  const gaps = isGrade() ? gapsAhead() : [], nGap = gaps.reduce((a, g) => a + g.n, 0), ga = $('#gapAlert');
+  ga.hidden = !nGap;
+  if (nGap) ga.innerHTML = `<b>⚠ ${nGap} poste${nGap > 1 ? 's' : ''} non pourvu${nGap > 1 ? 's' : ''}</b><span>${gaps.slice(0, 4).map(g => `sem. ${dm(g.W)} : ${g.n}`).join(' · ')}${gaps.length > 4 ? ' …' : ''}</span><i>Voir ›</i>`;
+  $('#opsN').textContent = nGap > 99 ? '99+' : nGap; $('#opsN').hidden = !nGap;
   const W = ui.week, m = E.morningGroup(state, W);
   $('#weekLabel').textContent = `Semaine du ${dmy(W)}`;
   $('#weekSub').textContent = `Matin : groupe ${m} · Après-midi : groupe ${m === 'A' ? 'B' : 'A'}`;
@@ -344,9 +359,10 @@ function legend() {
 }
 
 // le tableau occupe la hauteur restante de l'écran : il défile seul, la page n'a plus besoin de défiler
+const isTyping = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
 function fitTable() {
   const tw = document.querySelector('#view .tablewrap');
-  if (!tw) return;
+  if (!tw || isTyping()) return;               // clavier ouvert : on ne touche pas à la hauteur
   const top = tw.getBoundingClientRect().top + window.scrollY;
   const tabs = $('#tabs').offsetHeight || 0;
   let h = Math.max(240, Math.floor(window.innerHeight - top - tabs - 10));
@@ -354,8 +370,20 @@ function fitTable() {
   const over = (document.scrollingElement || document.documentElement).scrollHeight - window.innerHeight;
   if (over > 0 && h - over >= 240) tw.style.height = (h - over) + 'px';
 }
+// après la fermeture du clavier : on remet la page en place (le navigateur la laisse parfois décalée) et on recalcule
+let settleT;
+function settle() {
+  clearTimeout(settleT);
+  settleT = setTimeout(() => {
+    if (isTyping() || !document.querySelector('#view .tablewrap')) return;
+    if (window.scrollY) window.scrollTo(0, 0);
+    fitTable();
+  }, 250);
+}
+document.addEventListener('focusout', settle, true);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', settle);
 document.addEventListener('toggle', fitTable, true);
-window.addEventListener('resize', fitTable);
+window.addEventListener('resize', settle);
 window.addEventListener('orientationchange', () => setTimeout(fitTable, 200));
 
 function cellTd(id, W, d, content, extra) {
@@ -377,8 +405,15 @@ function viewOps() {
   if (!wk) return notGenerated();
   const morning = E.morningGroup(state, W), aft = morning === 'A' ? 'B' : 'A';
   const cov = E.coverage(state, W);
-  let h = legend() + `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}
-    ${isGrade() ? `<button class="btn small" data-act="gen">Régénérer</button>${cov.some(c => c.unfilled.length) ? '<button class="btn small primary" data-act="fillgaps">Compléter</button>' : ''}` : ''}</div>`;
+  let h = '';
+  const nU = cov.reduce((a, c) => a + c.unfilled.length, 0);
+  if (isGrade() && nU) {
+    h += `<div class="gapcard"><div class="gh">⚠ ${nU} poste${nU > 1 ? 's' : ''} non pourvu${nU > 1 ? 's' : ''} cette semaine</div>
+      <ul>${cov.map((c, d) => c.unfilled.length ? `<li><b>${dayLabel(W, d)}</b> ${[...new Set(c.unfilled)].map(v => { const k = c.unfilled.filter(x => x === v).length; return `<span>${esc(codeLabel(v))}${k > 1 ? ' ×' + k : ''}</span>`; }).join('')}</li>` : '').join('')}</ul>
+      <div class="actions"><button class="btn small" data-act="gapshow">Voir dans le tableau</button><button class="btn small primary" data-act="fillgaps">Compléter</button></div></div>`;
+  }
+  h += legend() + `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}
+    ${isGrade() ? '<button class="btn small" data-act="gen">Régénérer</button>' : ''}</div>`;
   h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Vacation</th>';
   for (let d = 0; d < 7; d++) {
     const c = cov[d];
@@ -400,29 +435,29 @@ function viewOps() {
   };
   for (const b of E.BLOCKS) {
     const g = b.shift === 'M' ? morning : aft;
-    h += `<tr class="blockrow"><td colspan="8" class="c-${b.id}">${b.label} — groupe ${g}</td></tr>`;
+    h += `<tr class="blockrow"><td colspan="8" class="c-${b.id}"><span class="bl">${b.label} — groupe ${g}</span></td></tr>`;
     b.vacs.forEach(v => { h += vacRow(v, 'c-' + b.id); });
   }
   const extras = state.extraVacs.filter(x => x.from <= E.addDays(W, 6) && x.to >= W);
   if (extras.length) {
-    h += '<tr class="blockrow"><td colspan="8" class="c-X">Vacations provisoires</td></tr>';
+    h += '<tr class="blockrow"><td colspan="8" class="c-X"><span class="bl">Vacations provisoires</span></td></tr>';
     extras.forEach(x => { h += vacRow(x.id, 'c-X', date => x.from <= date && date <= x.to); });
   }
   const urg = (state.urgents || []).filter(u => u.from <= E.addDays(W, 6) && E.uEnd(u) >= W);
   if (urg.length) {
-    h += '<tr class="blockrow"><td colspan="8" class="c-U">Services d\'urgence et CHPG</td></tr>';
+    h += '<tr class="blockrow"><td colspan="8" class="c-U"><span class="bl">Services d\'urgence et CHPG</span></td></tr>';
     [...new Set(urg.map(u => u.code))].forEach(code => { h += vacRow(code, E.OCC[code] ? 'c-H' : 'c-U', date => urg.some(u => u.code === code && u.from <= date && date <= E.uEnd(u))); });
   }
   const fx = Object.keys(state.settings.fixed || {}).filter(id => wk.cells[id]);
   if (fx.length) {
-    h += '<tr class="blockrow"><td colspan="8" class="c-CS">Hors rotation</td></tr>';
+    h += '<tr class="blockrow"><td colspan="8" class="c-CS"><span class="bl">Hors rotation</span></td></tr>';
     fx.forEach(id => {
       h += `<tr><th class="sticky v-CS">${id}</th>`;
       for (let d = 0; d < 7; d++) { const c = wk.cells[id][d]; h += cellTd(id, W, d, codeLabel(c), catClass(c)); }
       h += '</tr>';
     });
   }
-  h += '<tr class="blockrow"><td colspan="8">Effectifs du jour</td></tr>';
+  h += '<tr class="blockrow"><td colspan="8"><span class="bl">Effectifs du jour</span></td></tr>';
   for (const [label, sh] of [['Dispo matin', 'M'], ['Dispo aprèm', 'A']]) {
     h += `<tr><th class="sticky v-DI">${label}</th>`;
     for (let d = 0; d < 7; d++) {
@@ -1106,6 +1141,19 @@ const ACTIONS = {
     toast(r.filled.length ? `${r.filled.length} poste(s) complété(s)${r.left.length ? ` — encore vide : ${r.left.slice(0, 4).join(', ')}${r.left.length > 4 ? '…' : ''}` : ''}` : r.left.length ? `Personne de disponible pour : ${r.left.slice(0, 4).join(', ')}` : 'Rien à compléter');
   },
   group(el) { ui.group = el.dataset.g; render(); },
+  gapgo() {
+    const g = gapsAhead()[0]; if (!g) return;
+    closeMenu(); ui.page = null; ui.view = 'ops'; ui.week = g.W; render(); setTimeout(ACTIONS.gapshow, 60);
+  },
+  gapshow() {
+    // fait défiler le tableau jusqu'au premier poste vide et le fait clignoter
+    const tw = document.querySelector('#view .tablewrap'), el = tw && tw.querySelector('.cell.unfilled, .mate.unfilled');
+    if (!el) return;
+    const tr = tw.getBoundingClientRect(), er = el.getBoundingClientRect(), th = tw.querySelector('thead');
+    tw.scrollTop += er.top - tr.top - (th ? th.offsetHeight : 0) - 40;
+    tw.scrollLeft += er.left - tr.left - 90;
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  },
   idpick() { showIdPick(); },
   menu() { openMenu(); },
   menuClose() { closeMenu(); },
