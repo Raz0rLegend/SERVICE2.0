@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.5';
+window.APP_VERSION = '1.0.6';
 window.CHANGELOG = [
+  {
+    v: '1.0.6', date: '2026-11-29',
+    items: [
+      'Icônes de l\'appli : celles de CIF 2.0 en attendant les définitives',
+    ],
+  },
   {
     v: '1.0.5', date: '2026-11-29',
     items: [
