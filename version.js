@@ -1,6 +1,15 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.8';
+window.APP_VERSION = '1.0.9';
 window.CHANGELOG = [
+  {
+    v: '1.0.9', date: '2026-11-29',
+    items: [
+      'Outils gradés : tableau des maladies (fonctionnaire, début, fin ou « indéterminé ») ; les jours passent en M dans toutes les semaines concernées',
+      'Effectif : 45 agents par groupe (A11 à A55, B11 à B55) en plus des 10 gradés',
+      'Nouveau logo POLICE MONACO SERVICE (en-tête, accueil, filigrane) et nouvelles icônes d\'application',
+      'Code service : seul le clavier numérique s\'affiche',
+    ],
+  },
   {
     v: '1.0.8', date: '2026-11-29',
     items: [
