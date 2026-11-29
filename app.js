@@ -161,7 +161,7 @@ const currentUser = () => (session ? state.users.find(u => u.login === session) 
 const isGrade = () => !!currentUser();
 const isAdmin = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
 const by = () => { const u = currentUser(); return u ? (u.name || u.login) : (ui.me || '?'); };
-const codeLabel = c => (c === 'DISPO' ? 'DISP' : c === 'DISPO2' ? 'DIS2' : c || '');
+const codeLabel = c => (c === 'DISPO' ? 'DISP' : c === 'DISPO2' ? 'DIS2' : E.OCC[c] ? E.OCC[c].name : c || '');
 const catClass = c => { if (!c) return ''; const v = E.vacOf(state, c); return v ? 'c-' + v.block : 'c-' + c; };
 const vacLabel = c => { const v = E.vacOf(state, c); return v ? v.label : (E.SPECIALS[c] ? E.SPECIALS[c].label : c); };
 const normId = E.normId;
@@ -192,8 +192,8 @@ async function hashCode(login, code) {
 }
 
 // ---------- Rendu principal ----------
-const PAGE_TITLES = { maladie: 'Maladies', notifs: 'Notifications et demandes', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
-const GRADE_PAGES = ['maladie', 'reglages', 'demandes', 'histo', 'dev', 'svc'];
+const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
+const GRADE_PAGES = ['urgence', 'maladie', 'reglages', 'demandes', 'histo', 'dev', 'svc'];
 function render() {
   if (!isGrade() && GRADE_PAGES.includes(ui.page)) ui.page = null;
   if (ui.page === 'dev' && !devMode) ui.page = null;
@@ -203,6 +203,7 @@ function render() {
   $('#btnUser').classList.toggle('on', isGrade());
   const nb = notifCount();
   $('#btnBell').hidden = !isGrade() && !ui.me;
+  $('#btnPlus').hidden = isGrade() || !ui.me;
   $('#bellN').textContent = nb > 9 ? '9+' : nb; $('#bellN').hidden = !nb;
   if (ui.bell != null && nb > ui.bell) toast('🔔 Nouvelle notification');
   ui.bell = nb;
@@ -217,7 +218,8 @@ function render() {
     $('#pageTitle').textContent = PAGE_TITLES[ui.page];
     const y = $('#pageBody').scrollTop, same = pg.dataset.p === ui.page;
     $('#pageBody').innerHTML = PAGES[ui.page]();
-    if (ui.page === 'notifs') { markSeen(); rqLive(); }
+    if (ui.page === 'notifs') markSeen();
+    if (ui.page === 'newreq') rqLive();
     if (same) $('#pageBody').scrollTop = y;
     pg.dataset.p = ui.page; pg.classList.remove('hidden');
   } else { pg.classList.add('hidden'); pg.dataset.p = ''; }
@@ -236,6 +238,8 @@ const ICON = {
   code: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
   sick: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>',
+  plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  alert: '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -247,12 +251,14 @@ function renderDrawer() {
   if (isGrade()) {
     h += '<div class="dsect">Gestion</div>';
     h += go('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
+    h += go('urgence', 'alert', 'Services d\'urgence / CHPG', (state.urgents || []).filter(u => u.to >= E.todayISO()).length || '');
     h += go('maladie', 'sick', 'Maladies', (state.sick || []).filter(x => !x.to || x.to >= E.todayISO()).length || '');
     h += go('histo', 'clock', 'Historique des modifications');
     h += go('reglages', 'gear', 'Réglages');
     if (isAdmin()) h += go('svc', 'key', 'Code service', Crypt.code ? 'défini' : 'à définir');
   }
-  if (isGrade() || ui.me) h += go('notifs', 'bell', isGrade() ? 'Demandes des agents' : 'Mes demandes (RC, échange)', notifCount() || '');
+  if (isGrade()) h += go('notifs', 'bell', 'Demandes des agents', notifCount() || '');
+  else if (ui.me) { h += go('newreq', 'plus', 'Faire une demande (RC, échange)'); h += go('notifs', 'bell', 'Notifications', notifCount() || ''); }
   h += '<div class="dsect">Application</div>';
   h += it('checkupd', 'refresh', 'Rechercher une mise à jour');
   h += go('about', 'info', 'Changelog', 'v' + esc(VERSION));
@@ -308,7 +314,7 @@ function notGenerated() {
 function legend() {
   return `<div class="legend">
     <span class="c-M5">05h–13h</span><span class="c-M7a">07h15 / 07h45</span><span class="c-A13">13h–20h</span>
-    <span class="c-A14">14h15–21h45</span><span class="c-X">Provisoire</span><span class="c-DISPO">Dispo</span><span class="c-DISPO2">Dispo 2</span><span class="c-CS">CS chef de section</span>
+    <span class="c-A14">14h15–21h45</span><span class="c-X">Provisoire</span><span class="c-DISPO">Dispo</span><span class="c-DISPO2">Dispo 2</span><span class="c-U">Urgence</span><span class="c-H">CHPG</span><span class="c-CS">CS chef de section</span>
     <span class="c-R">R repos</span><span class="c-RC">RC</span><span class="c-CA">CA</span><span class="c-M">M maladie</span>
     <span class="locked">Demande verrouillée</span><span>● modifié</span></div>`;
 }
@@ -341,10 +347,11 @@ function viewOps() {
   }
   h += '</tr></thead><tbody>';
   const vacRow = (v, cls, activeOn) => {
-    let r = `<tr><th class="sticky ${cls}">${v}${E.isRestricted(state, v) ? ' <span class="tag">CP</span>' : ''}</th>`;
+    let r = `<tr><th class="sticky ${cls}">${esc(codeLabel(v))}${E.isRestricted(state, v) ? ' <span class="tag">CP</span>' : ''}</th>`;
     for (let d = 0; d < 7; d++) {
       if (activeOn && !activeOn(E.addDays(W, d))) { r += '<td class="cell off">·</td>'; continue; }
       const crew = E.whoAll(wk, v, d), cap = E.capOf(state, v);
+      if (!crew.length && (E.removedOn(state, v, E.addDays(W, d)) || E.droppable(state).includes(v))) { r += '<td class="cell off" title="Vacation retirée">retirée</td>'; continue; }
       if (!crew.length) { r += `<td class="cell unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`; continue; }
       if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, crew[0]); continue; }
       r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}">${crew.map(id => crewSpan(id, W, d)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</span>` : ''}</td>`;
@@ -360,6 +367,11 @@ function viewOps() {
   if (extras.length) {
     h += '<tr class="blockrow"><td colspan="8" class="c-X">Vacations provisoires</td></tr>';
     extras.forEach(x => { h += vacRow(x.id, 'c-X', date => x.from <= date && date <= x.to); });
+  }
+  const urg = (state.urgents || []).filter(u => u.from <= E.addDays(W, 6) && u.to >= W);
+  if (urg.length) {
+    h += '<tr class="blockrow"><td colspan="8" class="c-U">Services d\'urgence et CHPG</td></tr>';
+    [...new Set(urg.map(u => u.code))].forEach(code => { h += vacRow(code, E.OCC[code] ? 'c-H' : 'c-U', date => urg.some(u => u.code === code && u.from <= date && date <= u.to)); });
   }
   const fx = Object.keys(state.settings.fixed || {}).filter(id => wk.cells[id]);
   if (fx.length) {
@@ -424,7 +436,7 @@ function viewMoi() {
     h = `<div class="card"><h2>Mon planning</h2><div class="meid">${esc(ui.me)}</div>
       <p class="hint">Indicatif de ce téléphone. Pour le modifier, demande à un gradé.</p></div>`;
   }
-  if (!isGrade()) h += `<div class="card"><h2>Demandes</h2><p class="hint">RC spécial ou échange de vacation avec un collègue : les gradés reçoivent une notification et tu es prévenu dès qu'ils ont répondu.</p><button class="btn primary wide" data-act="go" data-p="notifs">Faire une demande</button></div>`;
+  if (!isGrade()) h += `<div class="card"><h2>Demandes</h2><p class="hint">RC spécial ou échange de vacation avec un collègue : les gradés reçoivent une notification et tu es prévenu dès qu'ils ont répondu.</p><button class="btn primary wide" data-act="go" data-p="newreq">Faire une demande</button></div>`;
   const start = E.mondayOf(E.todayISO());
   for (let w = 0; w < 4; w++) {
     const W = E.addDays(start, 7 * w), wk = state.weeks[W];
@@ -553,9 +565,25 @@ function viewReglages() {
     <label class="chk"><input type="checkbox" id="xvCp"> Réservée aux habilités CP</label>
     <div class="actions"><button class="btn primary" data-act="addextra">Créer</button></div></div>`;
 
+  // Retrait de vacations quand le service est trop chargé
+  const drop = E.droppable(state);
+  const allVacs = E.ALL_VACS.concat(state.extraVacs.map(x => x.id));
+  h += `<div class="card"><h2>Retrait de vacations (service chargé)</h2>
+    <p class="hint"><b>Automatique</b> : si l'effectif ne suffit pas, ces vacations sont laissées en dernier et affichées « retirées » (pas comme un trou).</p>
+    <div class="row">${allVacs.filter(v => E.vacOf(state, v) && E.vacOf(state, v).shift === 'A' || ['SR1', 'SR2', 'JE1', 'JE2'].includes(v) || drop.includes(v)).map(v => `<label class="mini"><input type="checkbox" class="dropCk" value="${v}" ${drop.includes(v) ? 'checked' : ''}>${v}</label>`).join('')}</div>
+    <div class="actions"><button class="btn" data-act="savedrop">Enregistrer</button></div>
+    <p class="hint" style="margin-top:12px"><b>Manuel</b> : retirer une vacation sur une période (elle n'est plus pourvue).</p>
+    <ul class="list">${(state.removed || []).map((x, i) => `<li><span><b>${x.code}</b> retirée du ${dmy(x.from)} au ${dmy(x.to)}<br><small>par ${esc(x.by)}</small></span><button class="btn small danger" data-act="delrem" data-i="${i}">Rétablir</button></li>`).join('') || '<li><small>Aucun retrait.</small></li>'}</ul>
+    <div class="row" style="margin-top:8px">
+      <label class="f">Vacation<select id="rmCode">${allVacs.map(v => `<option ${v === 'SR3' ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="f">Du<input type="date" id="rmFrom" value="${ui.week}"></label>
+      <label class="f">Au<input type="date" id="rmTo" value="${E.addDays(ui.week, 6)}"></label>
+    </div>
+    <div class="actions"><button class="btn primary" data-act="addrem">Retirer</button></div></div>`;
+
   // Droits particuliers : créneau imposé, vacation imposée
   const sl = s.shiftLock || {}, ids = E.allAgents(state);
-  const allCodes = E.ALL_VACS.concat(state.extraVacs.map(x => x.id)).concat(['DISPO', 'DISPO2', 'R', 'RC', 'CA']);
+  const allCodes = E.ALL_VACS.concat(state.extraVacs.map(x => x.id)).concat(Object.keys(E.OCC)).concat(['DISPO', 'DISPO2', 'R', 'RC', 'CA']);
   h += `<div class="card"><h2>Droits particuliers</h2>
     <p class="hint"><b>Créneau imposé</b> : l'agent travaille toujours l'après-midi (ou toujours le matin), quelle que soit la semaine de son groupe.</p>
     <ul class="list">${Object.keys(sl).map(id => `<li><span><b>${id}</b> · toujours ${sl[id] === 'A' ? "l'après-midi" : 'le matin'}</span>
@@ -771,6 +799,18 @@ function viewNotifs() {
     return h;
   }
   if (!ui.me) return '<div class="card empty">Choisis d\'abord ton indicatif.<br><button class="btn primary" data-act="idpick">Choisir mon indicatif</button></div>';
+  const seen = seenSet();
+  const items = agentNotifs().slice(-40).reverse();
+  h += `<div class="card"><h2>🔔 Mes notifications</h2><ul class="list">${items.map(r => `<li><span>${rqTitle(r)}<br><small>${r.with === ui.me && r.by !== ui.me ? `Demande de ${r.by} · ` : ''}${rqStatus(r)}</small></span></li>`).join('') || '<li><small>Aucune notification.</small></li>'}</ul></div>`;
+  h += `<button class="btn primary wide" data-act="go" data-p="newreq">＋ Faire une demande</button>`;
+  return h;
+}
+
+function viewNewreq() {
+  let h = '';
+  const reqs = state.requests || [];
+  const canSend = !!Sync.tk() && !!Crypt.code;
+  if (!ui.me) return '<div class="card empty">Choisis d\'abord ton indicatif.<br><button class="btn primary" data-act="idpick">Choisir mon indicatif</button></div>';
   const others = E.allAgents(state).filter(id => id !== ui.me && !(state.info[id] || {}).grade && !(state.settings.fixed || {})[id]);
   const t = E.addDays(E.todayISO(), 1);
   h += `<div class="card"><h2>Nouvelle demande — ${esc(ui.me)}</h2>
@@ -809,6 +849,41 @@ function rqLive() {
     ${mine === his ? '<small>⚠ Vous avez la même position ce jour-là.</small>' : ''}${warn.length ? `<small>⚠ ${esc(warn.join(' · '))}</small>` : ''}`;
 }
 
+// ---------- Services d'urgence et CHPG (outil gradés) ----------
+function viewUrgence() {
+  const today = E.todayISO();
+  const list = (state.urgents || []).map((u, i) => Object.assign({ i }, u));
+  const staffed = u => { const out = []; for (let d = u.from; d <= u.to && out.length < 31; d = E.addDays(d, 1)) {
+    const W = E.mondayOf(d), wk = state.weeks[W]; const k = Math.round((E.parse(d) - E.parse(W)) / 864e5);
+    out.push(`${dm(d)} : ${wk ? E.whoAll(wk, u.code, k).length + '/' + u.n : 'non publié'}`); } return out.join(' · '); };
+  let h = `<div class="card"><h2>Nouveau service</h2>
+    <label class="f">Type<select id="ugType" data-act="urgtype">
+      <option value="X">Mission express (match, événement…)</option>
+      <option value="CHPGM">CHPG M — transfèrement hôpital 05h–13h</option>
+      <option value="CHPGAM">CHPG AM — transfèrement hôpital 13h–20h</option></select></label>
+    <div id="ugCustom">
+      <label class="f">Nom de la vacation<input id="ugCode" placeholder="ex. SOFootbal" maxlength="14"></label>
+      <div class="row">
+        <label class="f">Début<input type="time" id="ugStart" value="18:00"></label>
+        <label class="f">Fin<input type="time" id="ugEnd" value="23:30"></label>
+      </div>
+      <label class="f">Pris parmi<select id="ugPool"><option value="*">Tous les fonctionnaires en repos</option><option value="M">Le groupe du matin</option><option value="A">Le groupe de l'après-midi</option></select></label>
+    </div>
+    <div class="row">
+      <label class="f">Du<input type="date" id="ugFrom" value="${today}"></label>
+      <label class="f">Au<input type="date" id="ugTo" value="${today}"></label>
+    </div>
+    <label class="f">Nombre de fonctionnaires par jour<input type="number" id="ugN" min="1" max="60" value="10"></label>
+    <button class="btn primary wide" data-act="addurg">Créer et affecter</button>
+    <p class="hint">Sont affectés les fonctionnaires en repos ce jour-là, en commençant par ceux qui ont le plus de repos dans la semaine (les verrous, horaires fixes et maladies sont respectés). Le service est réappliqué à chaque génération.</p></div>`;
+  const cur = list.filter(u => u.to >= today), past = list.filter(u => u.to < today).slice(-10);
+  const li = u => `<li class="rq"><span><b>${esc(u.name || u.code)}</b> · ${u.start}–${u.end} · ${u.n}/jour<br><small>${u.from === u.to ? 'le ' + dmy(u.from) : `du ${dmy(u.from)} au ${dmy(u.to)}`} — par ${esc(u.by || '')}</small><br><small>${staffed(u)}</small></span>
+    <span class="rqb"><button class="btn small" data-act="restaff" data-i="${u.i}">Compléter</button><button class="btn small danger" data-act="delurg" data-i="${u.i}">Suppr.</button></span></li>`;
+  h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(li).join('') || '<li><small>Aucun.</small></li>'}</ul></div>`;
+  if (past.length) h += `<div class="card"><h2>Passés</h2><ul class="list">${past.map(li).join('')}</ul></div>`;
+  return h;
+}
+
 // ---------- Maladies (outil gradés) ----------
 function viewMaladie() {
   const today = E.todayISO(), ids = E.allAgents(state);
@@ -833,7 +908,7 @@ function viewMaladie() {
 }
 
 const VIEWS = { ops: viewOps, agents: viewAgents, moi: viewMoi };
-const PAGES = { maladie: viewMaladie, notifs: viewNotifs, reglages: viewReglages, demandes: viewDemandes, histo: viewHisto, about: viewAbout, dev: viewDev, svc: viewSvc };
+const PAGES = { urgence: viewUrgence, newreq: viewNewreq, maladie: viewMaladie, notifs: viewNotifs, reglages: viewReglages, demandes: viewDemandes, histo: viewHisto, about: viewAbout, dev: viewDev, svc: viewSvc };
 
 function moveAgent(g, id, to) {
   const o = state.order[g], i = o.indexOf(id);
@@ -864,7 +939,7 @@ function openEdit(id, d) {
   openModal(`<h3>${id} — ${dayLabel(W, d)}</h3>
     <label class="f">Position<select id="edCode">
       <optgroup label="Vacations ${shift === 'M' ? 'du matin' : "de l'après-midi"}">${own.map(opt).join('')}</optgroup>
-      <optgroup label="Autres">${Object.keys(E.SPECIALS).map(opt).join('')}</optgroup>
+      <optgroup label="Autres">${Object.keys(E.SPECIALS).map(opt).join('')}${Object.keys(E.OCC).map(opt).join('')}${(state.urgents || []).filter(u => u.from <= date && date <= u.to).map(u => opt(u.code)).join('')}</optgroup>
       <optgroup label="Autre créneau">${other.map(opt).join('')}</optgroup></select></label>
     <p class="hint">Si la vacation est déjà complète, tu échanges avec un collègue (gradé avec gradé quand c'est possible). Les règles des PS sont vérifiées après l'enregistrement.</p>
     <label class="chk"><input type="checkbox" id="edLock" ${L ? 'checked' : ''}> Verrouiller (demande exceptionnelle)</label>
@@ -1190,6 +1265,60 @@ const ACTIONS = {
     commit('Demande refusée'); render(); toast('Demande refusée, l\'agent est prévenu');
   },
   bell() { closeMenu(); ui.page = 'notifs'; render(); },
+  plus() { closeMenu(); ui.page = 'newreq'; render(); },
+  urgtype() {},
+  addurg() {
+    const t = $('#ugType').value, n = Math.max(1, Math.min(60, +$('#ugN').value || 1));
+    let from = $('#ugFrom').value, to = $('#ugTo').value || from;
+    if (!from) return toast('Date manquante');
+    if (to < from) [from, to] = [to, from];
+    let u;
+    if (t === 'CHPGM' || t === 'CHPGAM') {
+      const o = E.OCC[t];
+      u = { code: t, name: o.name, from, to, start: o.start, end: o.end, n, shift: o.shift };
+    } else {
+      const code = ($('#ugCode').value || '').trim().toUpperCase().replace(/\s+/g, '');
+      if (!/^[A-Z0-9]{2,12}$/.test(code)) return toast('Nom : 2 à 12 lettres ou chiffres (ex. SOFOOT)');
+      if (E.VACS[code] || E.SPECIALS[code] || E.OCC[code] || state.extraVacs.some(x => x.id === code) || (state.urgents || []).some(x => x.code === code && !(x.to < from || x.from > to))) return toast('Ce nom est déjà utilisé sur cette période');
+      const start = $('#ugStart').value, end = $('#ugEnd').value;
+      if (!start || !end) return toast('Horaires manquants');
+      u = { code, name: $('#ugCode').value.trim(), from, to, start, end, n, shift: $('#ugPool').value };
+    }
+    u.by = by(); u.at = new Date().toISOString();
+    const short = E.addUrgent(state, u, by());
+    commit(`Service d'urgence ${u.name}`); render();
+    toast(short.length ? `${u.name} créé — ⚠ ${short.join(' · ')}` : `${u.name} créé : ${n} fonctionnaire(s) affecté(s) par jour`);
+  },
+  restaff(el) {
+    const u = state.urgents[+el.dataset.i]; if (!u) return;
+    const short = E.staffUrgent(state, u, by());
+    commit(`Réaffectation ${u.name}`); render(); toast(short.length ? '⚠ ' + short.join(' · ') : 'Effectif complet');
+  },
+  delurg(el) {
+    if (!confirm('Supprimer ce service ? Les fonctionnaires affectés repassent en repos.')) return;
+    E.delUrgent(state, +el.dataset.i, by()); commit('Service d\'urgence supprimé'); render();
+  },
+  addrem() {
+    const code = $('#rmCode').value; let from = $('#rmFrom').value, to = $('#rmTo').value;
+    if (!code || !from || !to) return toast('Champs manquants');
+    if (to < from) [from, to] = [to, from];
+    state.removed = state.removed || [];
+    state.removed.push({ code, from, to, by: by(), at: new Date().toISOString() });
+    E.log(state, by(), 'Retrait de vacation', `${code} du ${from} au ${to}`);
+    commit(`Retrait ${code}`); render(); toast(`${code} retirée — régénère les semaines concernées`);
+  },
+  delrem(el) {
+    const x = state.removed[+el.dataset.i]; if (!x) return;
+    state.removed.splice(+el.dataset.i, 1);
+    E.log(state, by(), 'Retrait de vacation', `${x.code} rétablie (${x.from} au ${x.to})`);
+    commit(`Rétablissement ${x.code}`); render();
+  },
+  savedrop() {
+    const list = [...document.querySelectorAll('.dropCk:checked')].map(x => x.value);
+    state.settings.droppable = list;
+    E.log(state, by(), 'Réglages', `Vacations retirées en premier si manque d'effectif : ${list.join(', ') || 'aucune'}`);
+    commit('Vacations retirables'); render(); toast('Enregistré');
+  },
   addsick() {
     const id = $('#skId').value, from = $('#skFrom').value, open = $('#skOpen').checked, to = open ? null : $('#skTo').value;
     if (!id || !from) return toast('Fonctionnaire ou date manquant');
@@ -1265,6 +1394,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.id === 'ugType') { $('#ugCustom').hidden = el.value !== 'X'; if (el.value !== 'X') $('#ugN').value = 2; return; }
   if (el.id === 'skOpen') { $('#skTo').disabled = el.checked; return; }
   if (el.id === 'rqType') { $('#rqWithL').hidden = el.value !== 'ECH'; rqLive(); return; }
   if (el.id === 'rqWith' || el.id === 'rqDate') { rqLive(); return; }

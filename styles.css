@@ -146,7 +146,7 @@ table.grid { border-collapse: separate; border-spacing: 0; width: 100%; font-siz
 .c-A13 { background: var(--a13); } .c-A14 { background: var(--a14); }
 .c-R { background: var(--r); color: #8a8a8a; } .c-RC { background: var(--rc); color: #8a8a8a; }
 .c-DISPO { background: var(--dispo); } .c-DISPO2 { background: var(--dispo2); }
-.c-CS { background: #4a3a10; color: #f5d77a; } .c-CA { background: var(--ca); } .c-M { background: var(--mal); color: #fecaca; }
+.c-CS { background: #4a3a10; color: #f5d77a; } .c-U { background: #7a2e0e; color: #ffd2b8; } .c-H { background: #0e4f5c; color: #bdf0fa; } .c-CA { background: var(--ca); } .c-M { background: var(--mal); color: #fecaca; }
 .c-X { background: #4a1d3b; outline: 1px dashed #f472b6; outline-offset: -2px; }
 .locked, .grid td.locked { background: var(--lock) !important; color: #fff !important; }
 .locked::before { content: "🔒"; font-size: 9px; margin-right: 2px; }
