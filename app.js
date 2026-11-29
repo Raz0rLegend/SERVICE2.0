@@ -730,14 +730,6 @@ function viewReglages() {
     </div>
     <p class="hint">Chaque jour et pour chaque créneau : 1 DISPO et 1 DISPO2. Tous les autres sont en repos (au moins le minimum ci-dessus, davantage si l'effectif le permet).</p>
     <div class="row">
-      <label class="f">Agents groupe A<input type="number" min="0" max="200" id="stSizeA" value="${s.sizes.A}"></label>
-      <label class="f">Gradés groupe A<input type="number" min="0" max="99" id="stGrA" value="${s.grades.A}"></label>
-    </div>
-    <div class="row">
-      <label class="f">Agents groupe B<input type="number" min="0" max="200" id="stSizeB" value="${s.sizes.B}"></label>
-      <label class="f">Gradés groupe B<input type="number" min="0" max="99" id="stGrB" value="${s.grades.B}"></label>
-    </div>
-    <div class="row">
       <label class="f">Poids de l'ancienneté<select id="stJitter">
         ${[[0, 'Stricte'], [0.08, 'Forte'], [0.15, 'Légère'], [0.35, 'Faible'], [1, 'Aucune (tirage)']].map(([v, l]) =>
           `<option value="${v}" ${+s.jitter === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -745,9 +737,27 @@ function viewReglages() {
     </div>
     <div class="actions"><button class="btn primary" data-act="savesettings">Enregistrer</button></div></div>`;
 
+  // Effectif : création et suppression de fonctionnaires
+  const grp = g => `Groupe ${g} : <b>${s.grades[g]}</b> gradé(s) + <b>${s.sizes[g]}</b> agent(s)`;
+  h += `<div class="card"><h2>Effectif</h2>
+    <p class="hint">${grp('A')}<br>${grp('B')}</p>
+    <h3 class="sub">Créer un fonctionnaire</h3>
+    <div class="row">
+      <label class="f">Indicatif<input id="naId" placeholder="ex. ${E.nextFreeId(state, 'A', false)}" autocapitalize="characters" autocomplete="off"></label>
+    </div>
+    <div class="row"><label class="mini"><input type="checkbox" id="naG">★ Gradé</label><label class="mini"><input type="checkbox" id="naCp">CP habilité</label><label class="mini"><input type="checkbox" id="naF">F</label></div>
+    <p class="hint">La lettre donne le groupe (A ou B). Il est ajouté en fin de priorité (après les gradés s'il est gradé) et apparaît en repos dans les semaines déjà publiées jusqu'à la prochaine génération. Un gradé reçoit un accès (code à créer à sa 1re connexion).</p>
+    <div class="actions"><button class="btn primary" data-act="addagent">Créer</button></div>
+    <h3 class="sub">Supprimer un fonctionnaire</h3>
+    <div class="row">
+      <label class="f">Indicatif<select id="daId">${E.allAgents(state).map(id => `<option>${id}</option>`).join('')}</select></label>
+    </div>
+    <p class="hint">Ses vacations à venir deviennent des postes à pourvoir (alerte rouge), ses demandes, maladies et droits particuliers sont retirés. Les semaines passées sont conservées.</p>
+    <div class="actions">${guardBtn('delagent', 'Supprimer')}</div></div>`;
+
   // Changement d'indicatif
   h += `<div class="card"><h2>Changer un indicatif</h2>
-    <p class="hint">Ex. A11 devient A25 : comme A25 existe déjà, les deux sont <b>échangés</b> (A25 devient A11). Planning, verrous, maladies, demandes, droits particuliers et cases ★ / CP / F suivent la personne. Le téléphone de l'agent bascule tout seul sur son nouvel indicatif. Même groupe uniquement, gradé avec gradé, agent avec agent.</p>
+    <p class="hint">Ex. A11 devient A60 : si A60 est libre, c'est un simple changement ; s'il existe déjà, les deux sont <b>échangés</b> (A60 devient A11). Planning, verrous, maladies, demandes, droits particuliers et cases ★ / CP / F suivent la personne. Le téléphone de l'agent bascule tout seul sur son nouvel indicatif. Même groupe uniquement, gradé avec gradé, agent avec agent.</p>
     <div class="row">
       <label class="f">Indicatif actuel<select id="rnFrom">${E.allAgents(state).map(id => `<option>${id}</option>`).join('')}</select></label>
       <label class="f">Nouvel indicatif<input id="rnTo" placeholder="ex. A25" autocapitalize="characters"></label>
@@ -1167,6 +1177,20 @@ const ACTIONS = {
     guardReset();
     ACTIONS[el.dataset.do](el, true);
   },
+  addagent() {
+    const id = normId($('#naId').value);
+    if (!id) return toast('Saisis l\'indicatif');
+    const r = E.addAgent(state, id, { grade: $('#naG').checked, cp: $('#naCp').checked, f: $('#naF').checked }, by());
+    if (!r.ok) return toast(r.msg);
+    commit(`Création ${r.id}`); render(); toast(`${r.id} créé — régénère ou complète les semaines pour l'employer`);
+  },
+  delagent() {
+    const id = $('#daId').value; if (!id) return;
+    if (session && normId(session) === id) return toast('Tu ne peux pas supprimer ton propre indicatif');
+    const r = E.delAgent(state, id, by());
+    if (!r.ok) return toast(r.msg);
+    commit(`Suppression ${id}`); render(); toast(r.freed.length ? `${id} supprimé — ${r.freed.length} poste(s) à pourvoir` : `${id} supprimé`);
+  },
   delweek() {
     const W = ui.week, end = E.addDays(W, 6);
     if (!state.weeks[W]) return;
@@ -1351,10 +1375,6 @@ const ACTIONS = {
     const cyc = $('#stCycle').value;
     if (cyc) s.cycleStart = E.mondayOf(cyc);
     s.restDays = Math.max(0, Math.min(5, +$('#stRest').value || 0));
-    s.sizes.A = Math.max(0, +$('#stSizeA').value || 0);
-    s.sizes.B = Math.max(0, +$('#stSizeB').value || 0);
-    s.grades.A = Math.max(0, +$('#stGrA').value || 0);
-    s.grades.B = Math.max(0, +$('#stGrB').value || 0);
     s.jitter = +$('#stJitter').value;
     s.gradeBoost = Math.max(0, +$('#stBoost').value || 0);
     E.ensureAgents(state);

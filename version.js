@@ -1,6 +1,14 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.20';
+window.APP_VERSION = '1.0.21';
 window.CHANGELOG = [
+  {
+    v: '1.0.21', date: '2026-11-29',
+    items: [
+      'Réglages → Effectif : créer un fonctionnaire (indicatif, gradé, CP, F) ou en supprimer un (bouton protégé par le cadenas) ; ses vacations à venir passent en postes à pourvoir',
+      'L\'effectif n\'est plus fixé par des nombres (10 gradés + 45 agents) : la liste des fonctionnaires est libre, les compteurs se mettent à jour tout seuls',
+      'Changer un indicatif : possible aussi vers un indicatif libre (ex. A11 devient A60)',
+    ],
+  },
   {
     v: '1.0.20', date: '2026-11-29',
     items: [
