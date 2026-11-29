@@ -663,6 +663,31 @@
     return { ok: true, warnings };
   }
 
+  // ---------- Changement d'indicatif ----------
+  // a devient b ; si b existe déjà, les deux sont échangés (planning, verrous, maladies, demandes, droits…)
+  function swapIds(s, a, b, by) {
+    if (!a || !b || a === b) return { ok: false, msg: 'Indicatifs identiques' };
+    if (groupOf(a) !== groupOf(b)) return { ok: false, msg: 'Les deux indicatifs doivent être du même groupe' };
+    const valid = new Set(allAgents(s));
+    if (!valid.has(a) || !valid.has(b)) return { ok: false, msg: 'Indicatif inconnu' };
+    const nG = +s.settings.grades[groupOf(a)] || 0, isGid = id => +id.slice(1) <= nG;
+    if (isGid(a) !== isGid(b)) return { ok: false, msg: 'Un gradé ne peut prendre qu\'un indicatif de gradé (et un agent un indicatif d\'agent)' };
+    const m = x => (x === a ? b : x === b ? a : x);
+    const rk = obj => { const o = {}; Object.keys(obj || {}).forEach(k => { const i = k.indexOf('|'); o[i < 0 ? m(k) : m(k.slice(0, i)) + k.slice(i)] = obj[k]; }); return o; };
+    GROUPS.forEach(g => { s.order[g] = (s.order[g] || []).map(m); });
+    s.info = rk(s.info); s.locks = rk(s.locks); s.edits = rk(s.edits);
+    Object.values(s.weeks).forEach(wk => { wk.cells = rk(wk.cells); if (wk.moved) wk.moved = rk(wk.moved); });
+    (s.sick || []).forEach(x => { x.id = m(x.id); });
+    (s.forces || []).forEach(x => { x.id = m(x.id); });
+    (s.requests || []).forEach(r => { r.by = m(r.by); if (r.with) r.with = m(r.with); });
+    if (s.settings.shiftLock) s.settings.shiftLock = rk(s.settings.shiftLock);
+    if (s.settings.fixed) s.settings.fixed = rk(s.settings.fixed);
+    (s.users || []).forEach(u => { const n = normId(u.login); if (n === a || n === b) { const t = m(n); if (u.name === u.login) u.name = t; u.login = t; } });
+    s.renames = (s.renames || []).concat([{ a, b, at: new Date().toISOString(), by }]).slice(-200);
+    log(s, by, 'Indicatif', valid.has(b) ? `${a} ⇄ ${b}` : `${a} → ${b}`);
+    return { ok: true };
+  }
+
   const Engine = {
     BLOCKS, VACS, ALL_VACS, RESTRICTED, PS, DISPO_CODES, SPECIALS, REST_CODES, ABSENT, DAYS, GROUPS,
     parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId,
@@ -671,7 +696,7 @@
     weekIndex, morningGroup, shiftOf, shiftFor, forcedOn,
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
-    sickOn, addSick, endSick, delSick,
+    sickOn, addSick, endSick, delSick, swapIds,
     OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
