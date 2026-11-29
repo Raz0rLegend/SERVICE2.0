@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.19';
+window.APP_VERSION = '1.0.20';
 window.CHANGELOG = [
+  {
+    v: '1.0.20', date: '2026-11-29',
+    items: [
+      'Boutons de la semaine revus : une barre compacte « Compléter » (bleu, s\'il manque quelqu\'un), « Régénérer » et « Supprimer » (rouges), de taille fixe adaptée au téléphone',
+      'Cadenas : 1er appui il s\'ouvre, 2e « Confirmer ? », 3e l\'action ; plus aucun agrandissement au toucher',
+    ],
+  },
   {
     v: '1.0.19', date: '2026-11-29',
     items: [

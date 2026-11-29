@@ -407,8 +407,8 @@ function crewSpan(id, W, d, cls) {
 }
 
 // bouton protégé (actions destructrices) : 1er appui le cadenas s'ouvre, 2e il disparaît, 3e l'action est lancée
-const PAD = '<svg class="pad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="shackle" d="M8 11V7.5a4 4 0 0 1 8 0V11"/><rect x="5" y="11" width="14" height="10" rx="2.5"/></svg>';
-const guardBtn = (act, label) => `<button class="btn small guard" data-act="guard" data-do="${act}" data-step="0" data-label="${esc(label)}">${PAD}<span>${esc(label)}</span></button>`;
+const PAD = '<svg class="pad" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path class="shackle" d="M8 11V7.5a4 4 0 0 1 8 0V11"/><rect x="5" y="11" width="14" height="10" rx="2.5"/></svg>';
+const guardBtn = (act, label) => `<button class="tb guard" data-act="guard" data-do="${act}" data-step="0" data-label="${esc(label)}">${PAD}<span>${esc(label)}</span></button>`;
 let guardT;
 function guardReset() { document.querySelectorAll('.guard').forEach(b => { b.dataset.step = '0'; b.querySelector('span').textContent = b.dataset.label; }); }
 
@@ -423,10 +423,10 @@ function viewOps() {
   if (isGrade() && nU) {
     h += `<div class="gapcard"><div class="gh">⚠ ${nU} poste${nU > 1 ? 's' : ''} non pourvu${nU > 1 ? 's' : ''} cette semaine</div>
       <ul>${cov.map((c, d) => c.unfilled.length ? `<li><b>${dayLabel(W, d)}</b> ${[...new Set(c.unfilled)].map(v => { const k = c.unfilled.filter(x => x === v).length; return `<span>${esc(codeLabel(v))}${k > 1 ? ' ×' + k : ''}</span>`; }).join('')}</li>` : '').join('')}</ul>
-      <div class="actions"><button class="btn small" data-act="gapshow">Voir dans le tableau</button><button class="btn small primary" data-act="fillgaps">Compléter</button></div></div>`;
+      <div class="actions"><button class="tb" data-act="gapshow">Voir dans le tableau</button></div></div>`;
   }
-  h += legend() + `<div class="meta"><span class="gen">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}</span>
-    ${isGrade() ? guardBtn('gen', 'Régénérer') + guardBtn('delweek', 'Supprimer la semaine') : ''}</div>`;
+  h += legend() + `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}</div>`;
+  if (isGrade()) h += `<div class="toolbar">${nU ? '<button class="tb blue" data-act="fillgaps"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Compléter</span></button>' : ''}${guardBtn('gen', 'Régénérer')}${guardBtn('delweek', 'Supprimer')}</div>`;
   h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Vacation</th>';
   for (let d = 0; d < 7; d++) {
     const c = cov[d];
@@ -1160,7 +1160,7 @@ const ACTIONS = {
     clearTimeout(guardT);
     if (step < 2) {
       el.dataset.step = step + 1;
-      if (step === 1) el.querySelector('span').textContent = 'Confirmer : ' + el.dataset.label.toLowerCase();
+      if (step === 1) el.querySelector('span').textContent = 'Confirmer ?';
       guardT = setTimeout(guardReset, 4000);           // se referme tout seul après 4 s
       return;
     }
