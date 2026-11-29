@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.13';
+window.APP_VERSION = '1.0.14';
 window.CHANGELOG = [
+  {
+    v: '1.0.14', date: '2026-11-29',
+    items: [
+      'Réglages → Changer un indicatif : ex. A11 devient A25 (et A25 devient A11) ; planning, verrous, maladies, demandes et droits suivent la personne, et son téléphone bascule tout seul',
+      'CHPG : un seul choix ; l\'appli affecte 1 fonctionnaire le matin (05h–13h) et 1 l\'après-midi (13h–20h) chaque jour, tant que dure le transfèrement',
+    ],
+  },
   {
     v: '1.0.13', date: '2026-11-29',
     items: [
