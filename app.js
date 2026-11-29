@@ -2,7 +2,7 @@
 'use strict';
 const E = window.Engine;
 const SEEN_KEY = 'planningOp.seen';
-const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev', SVC_KEY = 'planningOp.svc';
+const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev', SVC_KEY = 'planningOp.svc', MEAT_KEY = 'planningOp.meAt';
 const DEV_HASH = '315399aff3f26ac0bb6579885196ea65d69980950d40ed03f6f086e5e03a5c35';
 const VERSION = window.APP_VERSION || '?';
 const REPO = { owner: 'Raz0rLegend', repo: 'SERVICE2.0', branch: 'data', path: 'planning.json' };
@@ -194,7 +194,19 @@ async function hashCode(login, code) {
 // ---------- Rendu principal ----------
 const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
 const GRADE_PAGES = ['urgence', 'maladie', 'reglages', 'demandes', 'histo', 'dev', 'svc'];
+// un gradé a changé l'indicatif de ce téléphone : on suit le changement
+function followRenames() {
+  if (!ui.me) return;
+  const since = lsGet(MEAT_KEY) || '';
+  const list = (state.renames || []).filter(r => r.at > since);
+  if (!list.length) return;
+  const old = ui.me;
+  list.forEach(r => { if (ui.me === r.a) ui.me = r.b; else if (ui.me === r.b) ui.me = r.a; });
+  lsSet(MEAT_KEY, list[list.length - 1].at);
+  if (ui.me !== old) { lsSet(ME_KEY, ui.me); setTimeout(() => toast(`Ton indicatif est maintenant ${ui.me} (changé par un gradé)`), 300); }
+}
 function render() {
+  followRenames();
   if (!isGrade() && GRADE_PAGES.includes(ui.page)) ui.page = null;
   if (ui.page === 'dev' && !devMode) ui.page = null;
   if (ui.view === 'agents' && !isGrade()) ui.view = 'ops';
@@ -281,7 +293,7 @@ $('#idForm').addEventListener('submit', e => {
   const id = $('#idSel').value;
   if (!id) { $('#idErr').textContent = 'Choisis ton indicatif.'; return; }
   if (!confirm(`Confirmer l'indicatif ${id} ? Il ne pourra être changé que par un gradé.`)) return;
-  ui.me = id; lsSet(ME_KEY, id); $('#idpick').classList.add('hidden');
+  ui.me = id; lsSet(ME_KEY, id); lsSet(MEAT_KEY, new Date().toISOString()); $('#idpick').classList.add('hidden');
   ui.view = 'moi'; render(); toast(`Indicatif ${id} enregistré`);
 });
 
@@ -646,6 +658,15 @@ function viewReglages() {
       <label class="f">Bonus gradé (places)<input type="number" min="0" max="60" id="stBoost" value="${s.gradeBoost}"></label>
     </div>
     <div class="actions"><button class="btn primary" data-act="savesettings">Enregistrer</button></div></div>`;
+
+  // Changement d'indicatif
+  h += `<div class="card"><h2>Changer un indicatif</h2>
+    <p class="hint">Ex. A11 devient A25 : comme A25 existe déjà, les deux sont <b>échangés</b> (A25 devient A11). Planning, verrous, maladies, demandes, droits particuliers et cases ★ / CP / F suivent la personne. Le téléphone de l'agent bascule tout seul sur son nouvel indicatif. Même groupe uniquement, gradé avec gradé, agent avec agent.</p>
+    <div class="row">
+      <label class="f">Indicatif actuel<select id="rnFrom">${E.allAgents(state).map(id => `<option>${id}</option>`).join('')}</select></label>
+      <label class="f">Nouvel indicatif<input id="rnTo" placeholder="ex. A25" autocapitalize="characters"></label>
+    </div>
+    <div class="actions"><button class="btn primary" data-act="rename">Changer</button></div></div>`;
 
   for (const g of E.GROUPS) {
     const ord = state.order[g];
@@ -1335,6 +1356,15 @@ const ACTIONS = {
     if (!confirm('Supprimer cet arrêt maladie ?')) return;
     E.delSick(state, +el.dataset.i, by()); commit('Arrêt maladie supprimé'); render();
   },
+  rename() {
+    const a = $('#rnFrom').value, b = normId($('#rnTo').value);
+    if (!b) return toast('Saisis le nouvel indicatif');
+    if (!confirm(`${a} devient ${b}${E.allAgents(state).includes(b) ? ` et ${b} devient ${a}` : ''} : confirmer ?`)) return;
+    const r = E.swapIds(state, a, b, by());
+    if (!r.ok) return toast(r.msg);
+    if (session && [a, b].includes(normId(session))) { session = normId(session) === a ? b : a; ssSet(SS_KEY, session); }
+    commit(`Indicatif ${a} ⇄ ${b}`); render(); toast(`${a} ⇄ ${b} : fait`);
+  },
   tkdel() { Sync.token = ''; Sync.sha = null; lsSet(TK_KEY, null); Sync.refresh(true); render(); },
   resetcode(el) {
     const u = state.users[+el.dataset.i];
@@ -1398,7 +1428,7 @@ document.addEventListener('change', e => {
   if (el.id === 'skOpen') { $('#skTo').disabled = el.checked; return; }
   if (el.id === 'rqType') { $('#rqWithL').hidden = el.value !== 'ECH'; rqLive(); return; }
   if (el.id === 'rqWith' || el.id === 'rqDate') { rqLive(); return; }
-  if (el.dataset.act === 'me') { ui.me = el.value; lsSet(ME_KEY, ui.me); render(); }
+  if (el.dataset.act === 'me') { ui.me = el.value; lsSet(ME_KEY, ui.me); lsSet(MEAT_KEY, new Date().toISOString()); render(); }
   else if (el.dataset.act === 'icsabs') { ui.icsAbs = el.checked; }
   else if (el.dataset.act === 'rank') { moveAgent(el.dataset.g, el.dataset.id, (+el.value || 1) - 1); }
   else if (el.dataset.act === 'info') {
