@@ -1,6 +1,15 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.12';
+window.APP_VERSION = '1.0.13';
 window.CHANGELOG = [
+  {
+    v: '1.0.13', date: '2026-11-29',
+    items: [
+      'Bouton ＋ à côté de la cloche pour faire une demande ; la cloche ne sert plus qu\'aux notifications',
+      'Génération : répartition équitable des jours travaillés (fini les agents à 1 jour pendant que d\'autres en font 5)',
+      'Outils gradés : services d\'urgence (mission express, ex. SOFootbal 18h–23h30 avec 10 fonctionnaires) et CHPG M / CHPG AM (transfèrement hôpital), affectés aux fonctionnaires en repos',
+      'Réglages : retrait de vacations — SR3 et JE3 retirées en premier quand l\'effectif ne suffit pas, et retrait manuel sur une période',
+    ],
+  },
   {
     v: '1.0.12', date: '2026-11-29',
     items: [
