@@ -393,17 +393,34 @@ document.addEventListener('toggle', fitTable, true);
 window.addEventListener('resize', settle);
 window.addEventListener('orientationchange', () => setTimeout(fitTable, 200));
 
+// texte de l'infobulle : motif du verrou, puis dernière modification
+const lockTip = (L, ed) => [L ? `🔒 ${L.motif ? L.motif : 'Verrouillé (sans motif)'}\npar ${L.by}${L.at ? ' le ' + fmtDT(L.at) : ''}` : '', ed ? `Modifié par ${ed.by} le ${fmtDT(ed.at)}` : ''].filter(Boolean).join('\n');
+// infobulle immédiate au survol de la souris (plus rapide et plus lisible que l'infobulle du navigateur)
+(function () {
+  let tip;
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest('[data-tip]');
+    if (!el) { if (tip) tip.hidden = true; return; }
+    if (!tip) { tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip); }
+    tip.textContent = el.dataset.tip; tip.hidden = false;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2, y = r.top - h - 8;
+    if (y < 4) y = r.bottom + 8;
+    tip.style.left = Math.max(4, Math.min(innerWidth - w - 4, x)) + 'px'; tip.style.top = y + 'px';
+  });
+  document.addEventListener('scroll', () => { if (tip) tip.hidden = true; }, true);
+})();
 function cellTd(id, W, d, content, extra) {
   const date = E.addDays(W, d), k = E.key(id, date);
   const L = state.locks[k], ed = state.edits[k];
-  const title = [L ? `Verrouillé par ${L.by}${L.motif ? ' — ' + L.motif : ''}` : '', ed ? `Modifié par ${ed.by} le ${fmtDT(ed.at)}` : '']
-    .filter(Boolean).join(' · ');
-  return `<td class="cell ${extra || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}" title="${esc(title)}">${esc(content)}${ed ? '<i class="dot"></i>' : ''}</td>`;
+  const tip = lockTip(L, ed);
+  return `<td class="cell ${extra || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(content)}${ed ? '<i class="dot"></i>' : ''}</td>`;
 }
 
 function crewSpan(id, W, d, cls) {
   const k = E.key(id, E.addDays(W, d)), L = state.locks[k], ed = state.edits[k], inf = state.info[id] || {};
-  return `<span class="mate ${cls || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}">${id}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
+  const tip = lockTip(L, ed);
+  return `<span class="mate ${cls || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${id}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
 }
 
 // bouton protégé (actions destructrices) : 1er appui le cadenas s'ouvre, 2e il disparaît, 3e l'action est lancée
@@ -627,22 +644,25 @@ function effectifBoard() {
     return `<div class="bcol" data-g="${g}"><div class="bhead"><b>Groupe ${g}</b><small>${nG} gradé(s) · ${ord.length - nG} agent(s)</small></div>
       <div class="tiles" data-g="${g}">${ord.map((id, i) => { const inf = state.info[id] || {};
         return `<div class="tile ${inf.grade ? 'gr' : ''} ${inf.jr ? 'jr' : ''}" data-id="${id}"><span class="hd" aria-label="Déplacer">⠿</span><span class="rk">${i + 1}</span>
-          <button class="tid" data-act="tedit" data-id="${id}">${esc(id)}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}</span>
+          <button class="tid" data-act="tedit" data-id="${id}">${esc(id)}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}${((state.settings.restFixed || {})[id] || []).length ? `<i class="f-rf" title="Repos fixes">R ${state.settings.restFixed[id].map(d => E.DAYS[d].slice(0, 2)).join('·')}</i>` : ''}</span>
           <button class="tx" data-act="tdel" data-id="${id}" aria-label="Supprimer ${id}">✕</button></div>`; }).join('')}</div>
       <div class="tadd"><input id="nw${g}" placeholder="Nouvel indicatif" autocapitalize="characters" autocomplete="off"><button class="tb blue" data-act="tadd" data-g="${g}">＋ Ajouter</button></div></div>`;
   };
   return `<div class="card"><h2>Effectif et priorité</h2>
-    <p class="hint">Du plus prioritaire (en haut) au moins prioritaire. <b>Glisse une tuile</b> par sa poignée ⠿ pour la classer ou la faire passer dans l'autre groupe. <b>Touche l'indicatif</b> pour le renommer, changer son groupe ou ses cases (★ gradé, CP, F, chef, junior). <b>✕</b> deux fois pour supprimer. Après un changement de groupe, régénère les semaines à venir.</p>
+    <p class="hint">Du plus prioritaire (en haut) au moins prioritaire. <b>Glisse une tuile</b> par sa poignée ⠿ pour la classer ou la faire passer dans l'autre groupe. <b>Touche l'indicatif</b> pour le renommer, changer son groupe ou ses cases (★ gradé, CP, F, chef, junior) et ses jours de repos fixes. <b>✕</b> deux fois pour supprimer. Après un changement de groupe, régénère les semaines à venir.</p>
     <div class="board">${col('A')}${col('B')}</div></div>`;
 }
 function openTile(id) {
-  const inf = state.info[id] || {}, g = E.groupOf(id, state);
+  const inf = state.info[id] || {}, g = E.groupOf(id, state), rf = (state.settings.restFixed || {})[id] || [];
   openModal(`<h3>Fonctionnaire ${esc(id)}</h3>
     <div class="row">
       <label class="f">Indicatif<input id="teId" value="${esc(id)}" autocapitalize="characters" autocomplete="off"></label>
       <label class="f">Groupe<select id="teG">${E.GROUPS.map(x => `<option ${x === g ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     </div>
     <div class="row">${FLAGS.map(([k, t, l]) => `<label class="mini"><input type="checkbox" class="teF" value="${k}" ${inf[k] ? 'checked' : ''}>${t} ${l}</label>`).join('')}</div>
+    <h3 class="sub">Jours de repos fixes</h3>
+    <div class="row">${E.DAYS.map((n, d) => `<label class="mini"><input type="checkbox" class="teR" value="${d}" ${rf.includes(d) ? 'checked' : ''}>${n}</label>`).join('')}</div>
+    <p class="hint">Ex. samedi + dimanche : ces jours sont toujours en repos à la génération (ils comptent dans les 2 repos minimum). Laisser vide = repos tirés normalement.</p>
     <p class="hint">Nouvel indicatif déjà pris : les deux fonctionnaires échangent leurs indicatifs. Planning, verrous, maladies, demandes et droits suivent la personne ; son téléphone bascule tout seul.</p>
     <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="tsave" data-id="${esc(id)}">Enregistrer</button></div>`);
 }
@@ -1260,6 +1280,11 @@ const ACTIONS = {
     const inf = state.info[id];
     document.querySelectorAll('.teF').forEach(c => { inf[c.value] = c.checked; });
     if (!inf.grade) inf.chef = false;
+    const rf = [...document.querySelectorAll('.teR:checked')].map(c => +c.value), sR = state.settings;
+    const oldRf = ((sR.restFixed || {})[id] || []).join(',');
+    sR.restFixed = Object.assign({}, sR.restFixed);
+    if (rf.length) sR.restFixed[id] = rf; else delete sR.restFixed[id];
+    if (rf.join(',') !== oldRf) { E.log(state, by(), 'Repos fixes', `${id} : ${rf.map(d => E.DAYS[d]).join(', ') || 'aucun'}`); msgs.push(`repos fixes ${rf.map(d => E.DAYS[d]).join('-') || 'retirés'} — régénère les semaines à venir`); }
     if (g !== E.groupOf(id, state)) { E.moveAgentTo(state, id, g, state.order[g].length, by()); msgs.push(`groupe ${g} — régénère les semaines à venir`); }
     E.ensureAgents(state);
     E.log(state, by(), 'Effectif', `${id} : ${FLAGS.filter(([k]) => inf[k]).map(([, t]) => t).join(' ') || 'agent'}`);
