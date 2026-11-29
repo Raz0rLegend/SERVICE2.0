@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.4';
+window.APP_VERSION = '1.0.5';
 window.CHANGELOG = [
+  {
+    v: '1.0.5', date: '2026-11-29',
+    items: [
+      'Correction : le test du jeton GitHub échouait (« HTTP 404 ») à cause d\'une adresse mal formée',
+    ],
+  },
   {
     v: '1.0.4', date: '2026-11-28',
     items: [
