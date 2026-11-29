@@ -751,10 +751,7 @@ function viewNotifs() {
     ${canSend ? '' : '<p class="hint" style="color:var(--danger)">Les demandes ne sont pas encore ouvertes sur ce téléphone (enregistrement partagé non activé par l\'administrateur).</p>'}
     <label class="f">Type<select id="rqType"><option value="RC">RC spécial</option><option value="ECH">Échange de vacation avec un collègue</option></select></label>
     <label class="f" id="rqWithL" hidden>Avec (prend ta place, tu prends la sienne)<select id="rqWith">${others.map(id => `<option>${id}</option>`).join('')}</select></label>
-    <div class="row">
-      <label class="f">Du<input type="date" id="rqFrom" value="${t}" min="${E.todayISO()}"></label>
-      <label class="f">Au<input type="date" id="rqTo" value="${t}" min="${E.todayISO()}"></label>
-    </div>
+    <label class="f">Jour<input type="date" id="rqDate" value="${t}" min="${E.todayISO()}"></label>
     <label class="f">Motif (facultatif)<input id="rqMotif" maxlength="120"></label>
     <button class="btn primary wide" data-act="rqsend" ${canSend ? '' : 'disabled'}>Envoyer aux gradés</button></div>`;
   const mine = reqs.filter(r => r.by === ui.me || r.with === ui.me).slice(-30).reverse();
@@ -1087,11 +1084,9 @@ const ACTIONS = {
   },
   rqsend() {
     const type = $('#rqType').value, w = type === 'ECH' ? $('#rqWith').value : null;
-    let from = $('#rqFrom').value, to = $('#rqTo').value;
-    if (!from || !to) return toast('Dates manquantes');
-    if (to < from) [from, to] = [to, from];
+    const from = $('#rqDate').value, to = from;
+    if (!from) return toast('Choisis le jour');
     if (from < E.todayISO()) return toast('Date passée');
-    if ((E.parse(to) - E.parse(from)) / 864e5 > 30) return toast('31 jours maximum par demande');
     if (type === 'ECH' && !w) return toast('Choisis le collègue');
     const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, by: ui.me, with: w, from, to,
       motif: $('#rqMotif').value.trim(), at: new Date().toISOString(), status: 'wait' };
