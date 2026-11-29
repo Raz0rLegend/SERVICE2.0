@@ -86,9 +86,13 @@
   };
   const mod = (a, n) => ((a % n) + n) % n;
   const key = (id, date) => `${id}|${date}`;
-  const groupOf = id => id.charAt(0);
-  // Identifiants sans tiret : gradés A1…A10 (par ancienneté), agents à partir de A11
-  const normId = t => String(t).trim().toUpperCase().replace(/^([AB])\s*-?\s*0*(\d+)$/, '$1$2');
+  // groupe d'un fonctionnaire : celui dont il fait partie (liste de priorité), sinon la lettre de son indicatif
+  const groupOf = (id, s) => {
+    if (s && s.order) for (const g of GROUPS) if ((s.order[g] || []).includes(id)) return g;
+    return id.charAt(0) === 'B' ? 'B' : 'A';
+  };
+  // Indicatifs : majuscules, sans espace ni tiret, sans zéro inutile (A01 -> A1, B-12 -> B12)
+  const normId = t => String(t).trim().toUpperCase().replace(/[\s-]+/g, '').replace(/^([A-Z]+)0+(\d)/, '$1$2');
 
   // ---------- État ----------
   function defaultState() {
@@ -206,26 +210,37 @@
   }
 
   // ---------- Création / suppression d'un fonctionnaire ----------
-  const ID_RE = /^[AB][1-9]\d{0,2}$/;
+  const ID_RE = /^[A-Z0-9]{1,8}$/;
   function addAgent(s, id, opt, by) {
     id = normId(id);
-    if (!ID_RE.test(id)) return { ok: false, msg: 'Indicatif invalide (ex. A56 ou B12)' };
+    if (!ID_RE.test(id)) return { ok: false, msg: 'Indicatif invalide : lettres et chiffres uniquement (ex. A56, B12, J3)' };
     if (allAgents(s).includes(id)) return { ok: false, msg: `${id} existe déjà` };
-    const g = groupOf(id), grade = !!opt.grade;
+    const g = GROUPS.includes(opt.group) ? opt.group : groupOf(id), grade = !!opt.grade;
     const order = s.order[g];
     if (grade) { let pos = 0; order.forEach((x, i) => { if ((s.info[x] || {}).grade) pos = i + 1; }); order.splice(pos, 0, id); }
     else order.push(id);
-    s.info[id] = { grade, cp: !!opt.cp, f: !!opt.f };
+    s.info[id] = { grade, cp: !!opt.cp, f: !!opt.f, jr: !!opt.jr };
     if (grade && !(s.users || []).some(u => normId(u.login) === id)) s.users.push({ login: id, name: id, role: 'grade', hash: null });
     // semaines déjà publiées (à partir de cette semaine) : le nouveau est en repos en attendant une génération
     const from = mondayOf(todayISO());
     Object.keys(s.weeks).forEach(W => { if (W >= from && !s.weeks[W].cells[id]) s.weeks[W].cells[id] = Array(7).fill('R'); });
     ensureAgents(s);
-    log(s, by, 'Effectif', `${id} créé (${grade ? 'gradé' : 'agent'}${opt.cp ? ', CP' : ''}${opt.f ? ', F' : ''})`);
-    return { ok: true, id };
+    log(s, by, 'Effectif', `${id} créé dans le groupe ${g} (${grade ? 'gradé' : opt.jr ? 'junior' : 'agent'}${opt.cp ? ', CP' : ''}${opt.f ? ', F' : ''})`);
+    return { ok: true, id, g };
+  }
+  // déplace un fonctionnaire dans la liste de priorité, éventuellement vers l'autre groupe
+  function moveAgentTo(s, id, g, idx, by) {
+    const from = groupOf(id, s);
+    if (!GROUPS.includes(g) || !(s.order[from] || []).includes(id)) return { ok: false, msg: 'Indicatif inconnu' };
+    s.order[from] = s.order[from].filter(x => x !== id);
+    const o = s.order[g]; idx = Math.max(0, Math.min(o.length, idx | 0));
+    o.splice(idx, 0, id);
+    ensureAgents(s);
+    log(s, by, from !== g ? 'Changement de groupe' : 'Priorité agents', from !== g ? `${id} passe du groupe ${from} au groupe ${g} (rang ${idx + 1})` : `${id} → rang ${idx + 1} (groupe ${g})`);
+    return { ok: true, moved: from !== g };
   }
   function delAgent(s, id, by) {
-    const g = groupOf(id);
+    const g = groupOf(id, s);
     if (!s.order[g] || !s.order[g].includes(id)) return { ok: false, msg: 'Indicatif inconnu' };
     const today = todayISO(), from = mondayOf(today), freed = [];
     s.order[g] = s.order[g].filter(x => x !== id);
@@ -317,7 +332,7 @@
   const morningGroup = (s, W) => (mod(weekIndex(s, W), 2) === 0 ? 'A' : 'B');
   const shiftOf = (s, g, W) => (g === morningGroup(s, W) ? 'M' : 'A');
   // créneau réel d'un agent une semaine donnée (tient compte d'un créneau imposé)
-  const shiftFor = (s, id, W) => { const wk = s.weeks[W]; return (wk && wk.moved && wk.moved[id]) || ((s.settings.shiftLock || {})[id]) || shiftOf(s, groupOf(id), W); };
+  const shiftFor = (s, id, W) => { const wk = s.weeks[W]; return (wk && wk.moved && wk.moved[id]) || ((s.settings.shiftLock || {})[id]) || shiftOf(s, groupOf(id, s), W); };
   // vacation imposée (droits particuliers) pour un jour donné
   const forcedOn = (s, id, date) => { const f = (s.forces || []).find(x => x.id === id && x.from <= date && date <= x.to); return f ? f.code : null; };
   const prioritySorted = (s, ids) => {
@@ -750,12 +765,9 @@
   // a devient b ; si b existe déjà, les deux sont échangés (planning, verrous, maladies, demandes, droits…)
   function swapIds(s, a, b, by) {
     if (!a || !b || a === b) return { ok: false, msg: 'Indicatifs identiques' };
-    if (groupOf(a) !== groupOf(b)) return { ok: false, msg: 'Les deux indicatifs doivent être du même groupe' };
     const valid = new Set(allAgents(s));
     if (!valid.has(a)) return { ok: false, msg: 'Indicatif inconnu' };
-    if (!ID_RE.test(b)) return { ok: false, msg: 'Nouvel indicatif invalide (ex. A56)' };
-    const isGid = id => !!(s.info[id] || {}).grade;
-    if (valid.has(b) && isGid(a) !== isGid(b)) return { ok: false, msg: 'Un gradé ne peut prendre qu\'un indicatif de gradé (et un agent un indicatif d\'agent)' };
+    if (!ID_RE.test(b)) return { ok: false, msg: 'Nouvel indicatif invalide : lettres et chiffres uniquement' };
     const m = x => (x === a ? b : x === b ? a : x);
     const rk = obj => { const o = {}; Object.keys(obj || {}).forEach(k => { const i = k.indexOf('|'); o[i < 0 ? m(k) : m(k.slice(0, i)) + k.slice(i)] = obj[k]; }); return o; };
     GROUPS.forEach(g => { s.order[g] = (s.order[g] || []).map(m); });
@@ -836,7 +848,7 @@
   const Engine = {
     BLOCKS, VACS, ALL_VACS, RESTRICTED, PS, DISPO_CODES, SPECIALS, REST_CODES, ABSENT, DAYS, GROUPS,
     parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId,
-    defaultState, migrate, ensureAgents, allAgents, log, addAgent, delAgent, nextFreeId,
+    defaultState, migrate, ensureAgents, allAgents, log, addAgent, delAgent, nextFreeId, moveAgentTo,
     vacOf, isRestricted, capOf, canHold, checkDay, whoAll, extrasOn, slotsFor, slotsOn, addExtraVac, removeExtraVac,
     weekIndex, morningGroup, shiftOf, shiftFor, forcedOn,
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,

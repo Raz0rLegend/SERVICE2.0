@@ -312,7 +312,7 @@ function closeMenu() { $('#drawer').classList.add('hidden'); }
 function showIdPick() {
   const ids = E.allAgents(state);
   $('#idSel').innerHTML = '<option value="">— Choisir —</option>' + E.GROUPS.map(g =>
-    `<optgroup label="Groupe ${g}">${state.order[g].slice().sort((a, b) => +a.slice(1) - +b.slice(1)).map(id => `<option>${id}</option>`).join('')}</optgroup>`).join('');
+    `<optgroup label="Groupe ${g}">${state.order[g].slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).map(id => `<option>${id}</option>`).join('')}</optgroup>`).join('');
   $('#idErr').textContent = '';
   $('#idpick').classList.toggle('hidden', !ids.length);
 }
@@ -495,7 +495,7 @@ function viewOps() {
 function viewAgents() {
   const W = ui.week, wk = state.weeks[W];
   let h = `<div class="row">${E.GROUPS.map(g => `<button class="btn ${ui.group === g ? 'on' : ''}" data-act="group" data-g="${g}">Groupe ${g}</button>`).join('')}
-    <span class="hint">★ gradé · CP habilité · F fille · CG chef de groupe</span></div>`;
+    <span class="hint">★ gradé · CP habilité · F fille · CG chef de groupe · Jr junior</span></div>`;
   if (!wk) return h + notGenerated();
   const year = W.slice(0, 4);
   h += legend() + `<p class="hint" style="margin-top:0">CA · RC = jours restants en ${year} (touche la case pour le détail).</p>`;
@@ -505,7 +505,7 @@ function viewAgents() {
   for (const id of state.order[ui.group]) {
     const inf = state.info[id] || {}, row = wk.cells[id];
     if (!row) continue;
-    h += `<tr><th class="sticky">${id}${inf.grade ? '<span class="mk">★</span>' : ''}${inf.cp ? '<span class="mk">CP</span>' : ''}${inf.f ? '<span class="mk">F</span>' : ''}${inf.chef ? '<span class="mk">CG</span>' : ''}</th>`;
+    h += `<tr><th class="sticky">${id}${inf.grade ? '<span class="mk">★</span>' : ''}${inf.cp ? '<span class="mk">CP</span>' : ''}${inf.f ? '<span class="mk">F</span>' : ''}${inf.chef ? '<span class="mk">CG</span>' : ''}${inf.jr ? '<span class="mk">Jr</span>' : ''}</th>`;
     const b = E.balance(state, id, year), neg = v => v < 0 ? ' style="color:var(--danger)"' : '';
     h += `<td class="cell bal" data-act="bal" data-id="${id}" data-y="${year}"><span${neg(b.ca)}>${b.ca}</span><i>·</i><span${neg(b.rc)}>${b.rc}</span></td>`;
     for (let d = 0; d < 7; d++) h += cellTd(id, W, d, codeLabel(row[d]), catClass(row[d]));
@@ -619,11 +619,88 @@ function viewHisto() {
     || '<li><small>Rien pour l\'instant.</small></li>'}</ul></div>`;
 }
 
+// ---------- Effectif : tuiles déplaçables (priorité, groupe, indicatif, création, suppression) ----------
+const FLAGS = [['grade', '★', 'Gradé'], ['cp', 'CP', 'Habilité CP'], ['f', 'F', 'Fille'], ['chef', 'CG', 'Chef de groupe'], ['jr', 'Jr', 'Junior']];
+function effectifBoard() {
+  const col = g => {
+    const ord = state.order[g], nG = ord.filter(id => (state.info[id] || {}).grade).length;
+    return `<div class="bcol" data-g="${g}"><div class="bhead"><b>Groupe ${g}</b><small>${nG} gradé(s) · ${ord.length - nG} agent(s)</small></div>
+      <div class="tiles" data-g="${g}">${ord.map((id, i) => { const inf = state.info[id] || {};
+        return `<div class="tile ${inf.grade ? 'gr' : ''} ${inf.jr ? 'jr' : ''}" data-id="${id}"><span class="hd" aria-label="Déplacer">⠿</span><span class="rk">${i + 1}</span>
+          <button class="tid" data-act="tedit" data-id="${id}">${esc(id)}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}</span>
+          <button class="tx" data-act="tdel" data-id="${id}" aria-label="Supprimer ${id}">✕</button></div>`; }).join('')}</div>
+      <div class="tadd"><input id="nw${g}" placeholder="Nouvel indicatif" autocapitalize="characters" autocomplete="off"><button class="tb blue" data-act="tadd" data-g="${g}">＋ Ajouter</button></div></div>`;
+  };
+  return `<div class="card"><h2>Effectif et priorité</h2>
+    <p class="hint">Du plus prioritaire (en haut) au moins prioritaire. <b>Glisse une tuile</b> par sa poignée ⠿ pour la classer ou la faire passer dans l'autre groupe. <b>Touche l'indicatif</b> pour le renommer, changer son groupe ou ses cases (★ gradé, CP, F, chef, junior). <b>✕</b> deux fois pour supprimer. Après un changement de groupe, régénère les semaines à venir.</p>
+    <div class="board">${col('A')}${col('B')}</div></div>`;
+}
+function openTile(id) {
+  const inf = state.info[id] || {}, g = E.groupOf(id, state);
+  openModal(`<h3>Fonctionnaire ${esc(id)}</h3>
+    <div class="row">
+      <label class="f">Indicatif<input id="teId" value="${esc(id)}" autocapitalize="characters" autocomplete="off"></label>
+      <label class="f">Groupe<select id="teG">${E.GROUPS.map(x => `<option ${x === g ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    </div>
+    <div class="row">${FLAGS.map(([k, t, l]) => `<label class="mini"><input type="checkbox" class="teF" value="${k}" ${inf[k] ? 'checked' : ''}>${t} ${l}</label>`).join('')}</div>
+    <p class="hint">Nouvel indicatif déjà pris : les deux fonctionnaires échangent leurs indicatifs. Planning, verrous, maladies, demandes et droits suivent la personne ; son téléphone bascule tout seul.</p>
+    <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="tsave" data-id="${esc(id)}">Enregistrer</button></div>`);
+}
+let delArm = null, delT;
+// glisser-déposer des tuiles (souris : toute la tuile ; doigt : la poignée ⠿)
+(function () {
+  let drag = null;
+  const pageBody = () => $('#pageBody');
+  document.addEventListener('pointerdown', e => {
+    const t = e.target.closest('.tile'); if (!t || e.button > 0) return;
+    if (e.target.closest('button')) return;
+    if (e.pointerType !== 'mouse' && !e.target.closest('.hd')) return;
+    drag = { t, id: t.dataset.id, x: e.clientX, y: e.clientY, on: false, pid: e.pointerId };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      const r = drag.t.getBoundingClientRect();
+      drag.on = true; drag.dx = e.clientX - r.left; drag.dy = e.clientY - r.top;
+      drag.ghost = drag.t.cloneNode(true); drag.ghost.classList.add('ghost'); drag.ghost.style.width = r.width + 'px';
+      document.body.appendChild(drag.ghost);
+      drag.ph = document.createElement('div'); drag.ph.className = 'tile ph'; drag.ph.style.height = r.height + 'px';
+      drag.t.after(drag.ph); drag.t.classList.add('lift');
+    }
+    e.preventDefault();
+    drag.ghost.style.left = (e.clientX - drag.dx) + 'px'; drag.ghost.style.top = (e.clientY - drag.dy) + 'px';
+    const pb = pageBody(), br = pb.getBoundingClientRect();
+    if (e.clientY < br.top + 50) pb.scrollTop -= 14; else if (e.clientY > br.bottom - 50) pb.scrollTop += 14;
+    drag.ghost.style.display = 'none';
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    drag.ghost.style.display = '';
+    const tile = under && under.closest('.tile:not(.ph):not(.lift)'), box = under && under.closest('.tiles');
+    if (tile && tile.closest('.board')) { const r = tile.getBoundingClientRect(); if (e.clientY < r.top + r.height / 2) tile.before(drag.ph); else tile.after(drag.ph); }
+    else if (box && !tile) box.appendChild(drag.ph);
+  }, { passive: false });
+  const end = () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.on) return;
+    d.ghost.remove(); d.t.classList.remove('lift');
+    const box = d.ph.closest('.tiles'), g = box.dataset.g;
+    const idx = [...box.children].filter(x => x !== d.t).indexOf(d.ph);
+    d.ph.remove();
+    const r = E.moveAgentTo(state, d.id, g, idx, by());
+    if (!r.ok) return render();
+    commit(r.moved ? `${d.id} → groupe ${g}` : `Priorité ${d.id}`); render();
+    toast(r.moved ? `${d.id} passe dans le groupe ${g} — régénère les semaines à venir` : `${d.id} : rang ${idx + 1}`);
+  };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+})();
+
 // ---------- Réglages ----------
 function viewReglages() {
   const s = state.settings;
   let h = `<div class="card"><h2>Mon accès</h2><p class="hint">Connecté en tant que <b>${esc(session)}</b>.</p>
     <button class="btn" data-act="chgcode">Changer mon code</button></div>`;
+  h += effectifBoard();
 
   h += `<div class="card"><h2>Partage des données</h2>
     <p class="hint">Les modifications sont enregistrées dans le dépôt GitHub (branche « data »), chiffrées avec le code service. Pour écrire, chaque appareil de gradé a besoin d'un jeton GitHub (accès au seul dépôt SERVICE2.0, droit « Contents : Read and write »). Le jeton reste sur cet appareil.</p>
@@ -737,51 +814,6 @@ function viewReglages() {
     </div>
     <div class="actions"><button class="btn primary" data-act="savesettings">Enregistrer</button></div></div>`;
 
-  // Effectif : création et suppression de fonctionnaires
-  const grp = g => `Groupe ${g} : <b>${s.grades[g]}</b> gradé(s) + <b>${s.sizes[g]}</b> agent(s)`;
-  h += `<div class="card"><h2>Effectif</h2>
-    <p class="hint">${grp('A')}<br>${grp('B')}</p>
-    <h3 class="sub">Créer un fonctionnaire</h3>
-    <div class="row">
-      <label class="f">Indicatif<input id="naId" placeholder="ex. ${E.nextFreeId(state, 'A', false)}" autocapitalize="characters" autocomplete="off"></label>
-    </div>
-    <div class="row"><label class="mini"><input type="checkbox" id="naG">★ Gradé</label><label class="mini"><input type="checkbox" id="naCp">CP habilité</label><label class="mini"><input type="checkbox" id="naF">F</label></div>
-    <p class="hint">La lettre donne le groupe (A ou B). Il est ajouté en fin de priorité (après les gradés s'il est gradé) et apparaît en repos dans les semaines déjà publiées jusqu'à la prochaine génération. Un gradé reçoit un accès (code à créer à sa 1re connexion).</p>
-    <div class="actions"><button class="btn primary" data-act="addagent">Créer</button></div>
-    <h3 class="sub">Supprimer un fonctionnaire</h3>
-    <div class="row">
-      <label class="f">Indicatif<select id="daId">${E.allAgents(state).map(id => `<option>${id}</option>`).join('')}</select></label>
-    </div>
-    <p class="hint">Ses vacations à venir deviennent des postes à pourvoir (alerte rouge), ses demandes, maladies et droits particuliers sont retirés. Les semaines passées sont conservées.</p>
-    <div class="actions">${guardBtn('delagent', 'Supprimer')}</div></div>`;
-
-  // Changement d'indicatif
-  h += `<div class="card"><h2>Changer un indicatif</h2>
-    <p class="hint">Ex. A11 devient A60 : si A60 est libre, c'est un simple changement ; s'il existe déjà, les deux sont <b>échangés</b> (A60 devient A11). Planning, verrous, maladies, demandes, droits particuliers et cases ★ / CP / F suivent la personne. Le téléphone de l'agent bascule tout seul sur son nouvel indicatif. Même groupe uniquement, gradé avec gradé, agent avec agent.</p>
-    <div class="row">
-      <label class="f">Indicatif actuel<select id="rnFrom">${E.allAgents(state).map(id => `<option>${id}</option>`).join('')}</select></label>
-      <label class="f">Nouvel indicatif<input id="rnTo" placeholder="ex. A25" autocapitalize="characters"></label>
-    </div>
-    <div class="actions"><button class="btn primary" data-act="rename">Changer</button></div></div>`;
-
-  for (const g of E.GROUPS) {
-    const ord = state.order[g];
-    h += `<div class="card"><h2>Priorité des agents — groupe ${g}</h2>
-      <p class="hint">1 = le plus prioritaire (ancienneté / grade). ★ gradé (ne tient que les PS, et CPM / CPAM s'il est habilité CP) · F fille (jamais deux filles dans un même PS) · Chef = chef de groupe, tient CPM / CPAM dès qu'il travaille. Les gradés reçoivent en plus le bonus réglé plus bas.</p>
-      <ul class="list prio">${ord.map((id, i) => `<li><span><span class="num">${i + 1}.</span><b>${id}</b>
-        <label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="grade" ${state.info[id].grade ? 'checked' : ''}>★</label>
-        <label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="cp" ${state.info[id].cp ? 'checked' : ''}>CP</label>
-        <label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="f" ${state.info[id].f ? 'checked' : ''}>F</label>
-        ${state.info[id].grade ? `<label class="mini"><input type="checkbox" data-act="info" data-id="${id}" data-f="chef" ${state.info[id].chef ? 'checked' : ''}>Chef</label>` : ''}</span>
-        <span><input type="number" class="rank" min="1" max="${ord.length}" value="${i + 1}" data-act="rank" data-id="${id}" data-g="${g}" aria-label="Rang">
-        <button class="btn small" data-act="aprio" data-id="${id}" data-g="${g}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
-        <button class="btn small" data-act="aprio" data-id="${id}" data-g="${g}" data-dir="1" ${i === ord.length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ul>
-      <details><summary>Coller une liste complète</summary>
-      <p class="hint">Du plus prioritaire au moins prioritaire, séparés par des espaces, virgules ou retours à la ligne. Les absents de la liste sont ajoutés à la fin.</p>
-      <textarea id="ord${g}">${ord.join(', ')}</textarea>
-      <div class="actions"><button class="btn primary" data-act="saveorder" data-g="${g}">Enregistrer la liste</button></div></details></div>`;
-  }
-
   if (isAdmin()) {
     h += `<div class="card"><h2>Accès gradés</h2><ul class="list">${state.users.map((u, i) => `<li><span><b>${esc(u.login)}</b> — ${esc(u.name)}
         <br><small>${u.role === 'admin' ? 'Administrateur' : 'Gradé'} · ${u.hash ? 'code créé' : 'code à créer à la 1re connexion'}</small></span>
@@ -864,10 +896,10 @@ function viewSvc() {
 
 // ---------- Demandes des agents et notifications ----------
 const seenSet = () => { try { return new Set(JSON.parse(lsGet(SEEN_KEY) || '[]')); } catch (e) { return new Set(); } };
-const myGroup = () => (session ? E.groupOf(normId(session)) : '');
+const myGroup = () => (session ? E.groupOf(normId(session), state) : '');
 // demandes en attente visibles par le gradé connecté (son groupe, ou tout pour un admin)
 const pendingForMe = () => (state.requests || []).filter(r => r.status === 'wait' &&
-  (isAdmin() || E.groupOf(r.by) === myGroup() || (r.with && E.groupOf(r.with) === myGroup())));
+  (isAdmin() || E.groupOf(r.by, state) === myGroup() || (r.with && E.groupOf(r.with, state) === myGroup())));
 // notifications de l'agent : réponses à ses demandes, échanges qui le concernent
 const agentNotifs = () => (state.requests || []).filter(r => ui.me && ((r.by === ui.me && r.status !== 'wait') || (r.with === ui.me)));
 function notifCount() {
@@ -911,7 +943,7 @@ function viewNotifs() {
         <span class="rqb"><button class="btn small primary" data-act="rqok" data-r="${r.id}">Valider</button>
         <button class="btn small danger" data-act="rqno" data-r="${r.id}">Refuser</button></span></li>`).join('') || '<li><small>Aucune demande en attente.</small></li>'}</ul>
       <p class="hint">Tu vois les demandes des agents de ton groupe (et celles qui le concernent par un échange). À la validation, le RC est verrouillé et l'échange est appliqué, puis l'agent est prévenu.</p></div>`;
-    const done = reqs.filter(r => r.status !== 'wait' && (isAdmin() || [r.by, r.with].some(x => x && E.groupOf(x) === myGroup()))).slice(-20).reverse();
+    const done = reqs.filter(r => r.status !== 'wait' && (isAdmin() || [r.by, r.with].some(x => x && E.groupOf(x, state) === myGroup()))).slice(-20).reverse();
     h += `<div class="card"><h2>Dernières réponses</h2><ul class="list">${done.map(r => `<li><span>${rqTitle(r)}<br><small>${rqStatus(r)}</small></span></li>`).join('') || '<li><small>Rien pour l\'instant.</small></li>'}</ul></div>`;
     return h;
   }
@@ -1190,6 +1222,48 @@ const ACTIONS = {
     const r = E.delAgent(state, id, by());
     if (!r.ok) return toast(r.msg);
     commit(`Suppression ${id}`); render(); toast(r.freed.length ? `${id} supprimé — ${r.freed.length} poste(s) à pourvoir` : `${id} supprimé`);
+  },
+  tedit(el) { openTile(el.dataset.id); },
+  tadd(el) {
+    const g = el.dataset.g, inp = $('#nw' + g), id = normId(inp.value);
+    if (!id) { inp.focus(); return toast('Saisis l\'indicatif à créer'); }
+    const r = E.addAgent(state, id, { group: g }, by());
+    if (!r.ok) return toast(r.msg);
+    commit(`Création ${r.id}`); render(); toast(`${r.id} créé dans le groupe ${g} — touche-le pour ses cases (★, CP, F…)`);
+  },
+  tdel(el) {
+    const id = el.dataset.id;
+    if (session && normId(session) === id) return toast('Tu ne peux pas supprimer ton propre indicatif');
+    clearTimeout(delT);
+    if (delArm !== id) {
+      document.querySelectorAll('.tile.arm').forEach(t => { t.classList.remove('arm'); t.querySelector('.tx').textContent = '✕'; });
+      delArm = id; el.closest('.tile').classList.add('arm'); el.textContent = 'Supprimer ?';
+      delT = setTimeout(() => { delArm = null; render(); }, 3500);
+      return;
+    }
+    delArm = null;
+    const r = E.delAgent(state, id, by());
+    if (!r.ok) return toast(r.msg);
+    commit(`Suppression ${id}`); render(); toast(r.freed.length ? `${id} supprimé — ${r.freed.length} poste(s) à pourvoir` : `${id} supprimé`);
+  },
+  tsave(el) {
+    let id = el.dataset.id;
+    const nid = normId($('#teId').value), g = $('#teG').value, msgs = [];
+    if (!nid) return toast('Indicatif vide');
+    if (nid !== id) {
+      const swap = E.allAgents(state).includes(nid);
+      const r = E.swapIds(state, id, nid, by());
+      if (!r.ok) return toast(r.msg);
+      if (session && [id, nid].includes(normId(session))) { session = normId(session) === id ? nid : id; ssSet(SS_KEY, session); }
+      msgs.push(swap ? `${id} ⇄ ${nid}` : `${id} → ${nid}`); id = nid;
+    }
+    const inf = state.info[id];
+    document.querySelectorAll('.teF').forEach(c => { inf[c.value] = c.checked; });
+    if (!inf.grade) inf.chef = false;
+    if (g !== E.groupOf(id, state)) { E.moveAgentTo(state, id, g, state.order[g].length, by()); msgs.push(`groupe ${g} — régénère les semaines à venir`); }
+    E.ensureAgents(state);
+    E.log(state, by(), 'Effectif', `${id} : ${FLAGS.filter(([k]) => inf[k]).map(([, t]) => t).join(' ') || 'agent'}`);
+    commit(`Fonctionnaire ${id}`); closeModal(); render(); toast(msgs.length ? msgs.join(' · ') : `${id} enregistré`);
   },
   delweek() {
     const W = ui.week, end = E.addDays(W, 6);

@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.21';
+window.APP_VERSION = '1.0.22';
 window.CHANGELOG = [
+  {
+    v: '1.0.22', date: '2026-11-29',
+    items: [
+      'Réglages → « Effectif et priorité » : tout se fait depuis les tuiles des groupes A et B — glisser une tuile pour la classer ou la changer de groupe, toucher l\'indicatif pour le renommer / changer ses cases, ＋ pour créer, ✕ (deux fois) pour supprimer',
+      'Le groupe ne dépend plus de la lettre de l\'indicatif (un B peut être dans le groupe A et inversement), indicatifs libres (ex. J3 pour un junior) et nouvelle case « Jr » junior',
+    ],
+  },
   {
     v: '1.0.21', date: '2026-11-29',
     items: [
