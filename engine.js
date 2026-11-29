@@ -106,6 +106,7 @@
       weeks: {}, locks: {}, edits: {}, log: [],
       requests: [],   // demandes des agents (RC spécial, échange)
       sick: [],       // maladies : { id, from, to (null = indéterminé) }
+      forces: [],     // vacations imposées : { id, code, from, to }
     };
     ensureAgents(s);
     CHEFS.forEach(id => { if (s.info[id]) s.info[id].chef = true; });
@@ -139,6 +140,7 @@
     if (!Array.isArray(s.extraVacs)) s.extraVacs = [];
     if (!Array.isArray(s.requests)) s.requests = [];
     if (!Array.isArray(s.sick)) s.sick = [];
+    if (!Array.isArray(s.forces)) s.forces = [];
     const v5 = (s.v || 1) < 5;
     if (v5) GROUPS.forEach(g => { if (+s.settings.sizes[g] === 60) s.settings.sizes[g] = 45; });
     if (!Array.isArray(s.users) || !s.users.length) s.users = d.users;
@@ -224,6 +226,10 @@
   const weekIndex = (s, W) => Math.round((parse(W) - parse(mondayOf(s.settings.cycleStart))) / (7 * 864e5));
   const morningGroup = (s, W) => (mod(weekIndex(s, W), 2) === 0 ? 'A' : 'B');
   const shiftOf = (s, g, W) => (g === morningGroup(s, W) ? 'M' : 'A');
+  // créneau réel d'un agent une semaine donnée (tient compte d'un créneau imposé)
+  const shiftFor = (s, id, W) => { const wk = s.weeks[W]; return (wk && wk.moved && wk.moved[id]) || ((s.settings.shiftLock || {})[id]) || shiftOf(s, groupOf(id), W); };
+  // vacation imposée (droits particuliers) pour un jour donné
+  const forcedOn = (s, id, date) => { const f = (s.forces || []).find(x => x.id === id && x.from <= date && date <= x.to); return f ? f.code : null; };
   const prioritySorted = (s, ids) => {
     const p = s.settings.priority;
     const rank = v => { const i = p.indexOf(v); return i < 0 ? 1e6 : i; };
@@ -239,11 +245,25 @@
     const morning = morningGroup(s, W);
     const cells = {};
 
-    for (const g of GROUPS) {
-      const order = s.order[g];
+    // Créneau imposé (droits particuliers) : l'agent rejoint le créneau voulu quelle que soit la semaine
+    const lockShift = st.shiftLock || {};
+    const moved = {}, pools = { M: [], A: [] };
+    GROUPS.forEach(g => (s.order[g] || []).forEach((id, i) => {
+      const own = g === morning ? 'M' : 'A', sh = lockShift[id] || own;
+      if (sh !== own) moved[id] = sh;
+      pools[sh].push({ id, r: i });
+    }));
+    // vacations tenues d'office (verrou / imposée) par quelqu'un de l'autre créneau
+    const fixedCode = (id, date) => { const L = s.locks[key(id, date)]; return L ? L.code : forcedOn(s, id, date); };
+    const ext = { M: [{}, {}, {}, {}, {}, {}, {}], A: [{}, {}, {}, {}, {}, {}, {}] };
+    ['M', 'A'].forEach(sh => pools[sh].forEach(({ id }) => {
+      for (let d = 0; d < 7; d++) { const v = vacOf(s, fixedCode(id, addDays(W, d))); if (v && v.shift !== sh) ext[v.shift][d][v.id] = (ext[v.shift][d][v.id] || 0) + 1; }
+    }));
+
+    for (const shift of ['M', 'A']) {
+      const order = pools[shift].sort((a, b) => a.r - b.r).map(x => x.id);
       const n = order.length;
       if (!n) continue;
-      const shift = g === morning ? 'M' : 'A';
       const daySlots = Array.from({ length: 7 }, (_, d) => slotsOn(s, shift, addDays(W, d)));
       const grid = {};
 
@@ -251,8 +271,8 @@
       order.forEach(id => {
         grid[id] = [];
         for (let d = 0; d < 7; d++) {
-          const L = s.locks[key(id, addDays(W, d))];
-          grid[id][d] = L ? L.code : sickOn(s, id, addDays(W, d)) ? 'M' : null;
+          const date = addDays(W, d), L = s.locks[key(id, date)];
+          grid[id][d] = L ? L.code : sickOn(s, id, date) ? 'M' : (forcedOn(s, id, date) || null);
         }
       });
       // 1b. Hors rotation (ex. chef de section) : horaire fixe, jamais dans le tirage général
@@ -284,7 +304,7 @@
         const rot = id => mod(idx[id] + wi * 13, n);
         const short = [];
         for (let d = 0; d < 7; d++) {
-          const already = pool.filter(id => isWork(grid[id][d]) && grid[id][d] !== 'W').length;
+          const already = pool.filter(id => { const c = grid[id][d], v = vacOf(s, c); return isWork(c) && c !== 'W' && !(v && v.shift !== shift); }).length;
           let need = needOf(d) - already;
           const cands = pool.filter(id => grid[id][d] === null && added[id] < maxAdd[id]);
           const key = id => [added[id] >= target ? 1 : 0, d > 0 && grid[id][d - 1] === 'W' ? 0 : 1, rot(id)];
@@ -309,6 +329,7 @@
       order.forEach((id, i) => { rankOf[id] = i; });
       for (let d = 0; d < 7; d++) {
         const holders = {};
+        Object.keys(ext[shift][d]).forEach(v => { holders[v] = Array(ext[shift][d][v]).fill('?'); });
         order.forEach(id => { const c = grid[id][d]; if (c && vacOf(s, c)) (holders[c] = holders[c] || []).push(id); });
         const free = v => capOf(s, v) - (holders[v] || []).length;
         const put = (id, v) => { grid[id][d] = v; (holders[v] = holders[v] || []).push(id); };
@@ -359,7 +380,7 @@
       Object.keys(cells).forEach(id => { const k = key(id, date); if (!s.locks[k]) delete s.edits[k]; });
     }
     const regen = !!s.weeks[W];
-    s.weeks[W] = { generatedAt: new Date().toISOString(), by, morning, cells };
+    s.weeks[W] = { generatedAt: new Date().toISOString(), by, morning, cells, moved };
     applySwaps(s, W);   // les échanges validés sont conservés à chaque génération
     log(s, by, regen ? 'Régénération' : 'Génération', `Semaine du ${W} (matin : groupe ${morning})`);
     return s.weeks[W];
@@ -407,7 +428,7 @@
         for (const id in wk.cells) {
           const c = wk.cells[id][d];
           if (vacOf(s, c)) held[c] = (held[c] || 0) + 1;
-          if (DISPO_CODES.includes(c)) r.dispo[groupOf(id) === morning ? 'M' : 'A']++;
+          if (DISPO_CODES.includes(c)) r.dispo[shiftFor(s, id, W)]++;
         }
       }
       slots.forEach(v => {
@@ -425,7 +446,7 @@
     if (f && code === (f.code || 'CS')) return { start: f.start, end: f.end };
     const v = vacOf(s, code);
     if (v) return { start: v.start, end: v.end };
-    if (DISPO_CODES.includes(code)) return SHIFT_HOURS[shiftOf(s, groupOf(id), W)];
+    if (DISPO_CODES.includes(code)) return SHIFT_HOURS[shiftFor(s, id, W)];
     return null;
   }
 
@@ -565,7 +586,7 @@
     parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId,
     defaultState, migrate, ensureAgents, allAgents, log,
     vacOf, isRestricted, capOf, canHold, checkDay, whoAll, extrasOn, slotsFor, slotsOn, addExtraVac, removeExtraVac,
-    weekIndex, morningGroup, shiftOf,
+    weekIndex, morningGroup, shiftOf, shiftFor, forcedOn,
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
     sickOn, addSick, endSick, delSick,

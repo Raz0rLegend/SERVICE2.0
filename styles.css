@@ -45,6 +45,12 @@ header { position: sticky; top: 0; z-index: 20; display: flex; align-items: cent
 .badge { position: absolute; top: 5px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .rq { align-items: flex-start !important; }
 .rqb { display: flex; flex-direction: column; gap: 6px; }
+.rqprev { margin: 2px 0 10px; padding: 8px 10px; border-radius: 10px; background: #161616; border: 1px solid var(--line); }
+.rqprev:empty { display: none; }
+.rqline { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.rqline > span:first-child { min-width: 110px; color: var(--muted); font-size: 13px; }
+.pill { display: inline-block; min-width: 54px; text-align: center; padding: 3px 6px; border-radius: 7px; font-weight: 700; font-size: 13px; }
+.rqprev small { display: block; color: #e8cf87; margin-top: 4px; }
 .banner { font-size: 12px; padding: 5px 12px; background: #2a2414; color: #e8cf87; border-bottom: 1px solid var(--line); }
 .banner.ok { background: #13261a; color: #8fd9a0; }
 .banner.err { background: #2c1514; color: #ff9b95; }
