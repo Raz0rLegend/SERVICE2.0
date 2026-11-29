@@ -381,6 +381,13 @@ function settle() {
   }, 250);
 }
 document.addEventListener('focusout', settle, true);
+// iPhone : le clavier ne réduit pas l'écran, on cale la fenêtre et les pages sur la zone visible pour qu'elles restent au-dessus du clavier
+function fitOverlays() {
+  const vv = window.visualViewport; if (!vv) return;
+  ['#modal', '#page'].forEach(sel => { const m = $(sel); if (!m) return; m.style.top = vv.offsetTop + 'px'; m.style.height = vv.height + 'px'; m.style.bottom = 'auto'; });
+}
+if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitOverlays); window.visualViewport.addEventListener('scroll', fitOverlays); }
+document.addEventListener('focusin', () => { fitOverlays(); setTimeout(fitOverlays, 300); }, true);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', settle);
 document.addEventListener('toggle', fitTable, true);
 window.addEventListener('resize', settle);
@@ -399,6 +406,12 @@ function crewSpan(id, W, d, cls) {
   return `<span class="mate ${cls || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}">${id}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
 }
 
+// bouton protégé (actions destructrices) : 1er appui le cadenas s'ouvre, 2e il disparaît, 3e l'action est lancée
+const PAD = '<svg class="pad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="shackle" d="M8 11V7.5a4 4 0 0 1 8 0V11"/><rect x="5" y="11" width="14" height="10" rx="2.5"/></svg>';
+const guardBtn = (act, label) => `<button class="btn small guard" data-act="guard" data-do="${act}" data-step="0" data-label="${esc(label)}">${PAD}<span>${esc(label)}</span></button>`;
+let guardT;
+function guardReset() { document.querySelectorAll('.guard').forEach(b => { b.dataset.step = '0'; b.querySelector('span').textContent = b.dataset.label; }); }
+
 // ---------- Vue opérationnelle (par vacation) ----------
 function viewOps() {
   const W = ui.week, wk = state.weeks[W];
@@ -412,8 +425,8 @@ function viewOps() {
       <ul>${cov.map((c, d) => c.unfilled.length ? `<li><b>${dayLabel(W, d)}</b> ${[...new Set(c.unfilled)].map(v => { const k = c.unfilled.filter(x => x === v).length; return `<span>${esc(codeLabel(v))}${k > 1 ? ' ×' + k : ''}</span>`; }).join('')}</li>` : '').join('')}</ul>
       <div class="actions"><button class="btn small" data-act="gapshow">Voir dans le tableau</button><button class="btn small primary" data-act="fillgaps">Compléter</button></div></div>`;
   }
-  h += legend() + `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}
-    ${isGrade() ? '<button class="btn small" data-act="gen">Régénérer</button>' : ''}</div>`;
+  h += legend() + `<div class="meta"><span class="gen">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}</span>
+    ${isGrade() ? guardBtn('gen', 'Régénérer') + guardBtn('delweek', 'Supprimer la semaine') : ''}</div>`;
   h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Vacation</th>';
   for (let d = 0; d < 7; d++) {
     const c = cov[d];
@@ -1127,9 +1140,9 @@ function openLogin(step, login) {
 
 // ---------- Actions ----------
 const ACTIONS = {
-  async gen() {
+  async gen(el, guarded) {
     const W = ui.week;
-    if (state.weeks[W] && !confirm('Régénérer la semaine ? Les modifications manuelles non verrouillées seront perdues.')) return;
+    if (state.weeks[W] && !guarded && !confirm('Régénérer la semaine ? Les modifications manuelles non verrouillées seront perdues.')) return;
     await Sync.refresh(true);
     E.generateWeek(state, W, by()); commit(`${state.weeks[W] ? 'Génération' : 'Génération'} semaine du ${W}`); render(); toast('Planning généré');
   },
@@ -1141,6 +1154,27 @@ const ACTIONS = {
     toast(r.filled.length ? `${r.filled.length} poste(s) complété(s)${r.left.length ? ` — encore vide : ${r.left.slice(0, 4).join(', ')}${r.left.length > 4 ? '…' : ''}` : ''}` : r.left.length ? `Personne de disponible pour : ${r.left.slice(0, 4).join(', ')}` : 'Rien à compléter');
   },
   group(el) { ui.group = el.dataset.g; render(); },
+  guard(el) {
+    const step = +el.dataset.step;
+    document.querySelectorAll('.guard').forEach(b => { if (b !== el) { b.dataset.step = '0'; b.querySelector('span').textContent = b.dataset.label; } });
+    clearTimeout(guardT);
+    if (step < 2) {
+      el.dataset.step = step + 1;
+      if (step === 1) el.querySelector('span').textContent = 'Confirmer : ' + el.dataset.label.toLowerCase();
+      guardT = setTimeout(guardReset, 4000);           // se referme tout seul après 4 s
+      return;
+    }
+    guardReset();
+    ACTIONS[el.dataset.do](el, true);
+  },
+  delweek() {
+    const W = ui.week, end = E.addDays(W, 6);
+    if (!state.weeks[W]) return;
+    delete state.weeks[W];
+    Object.keys(state.edits).forEach(k => { const d = k.split('|')[1]; if (d >= W && d <= end) delete state.edits[k]; });
+    E.log(state, by(), 'Suppression', `Semaine du ${W} supprimée (les demandes verrouillées sont conservées)`);
+    commit(`Suppression semaine du ${W}`); render(); toast('Semaine supprimée');
+  },
   gapgo() {
     const g = gapsAhead()[0]; if (!g) return;
     closeMenu(); ui.page = null; ui.view = 'ops'; ui.week = g.W; render(); setTimeout(ACTIONS.gapshow, 60);
