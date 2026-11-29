@@ -1,6 +1,14 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.17';
+window.APP_VERSION = '1.0.18';
 window.CHANGELOG = [
+  {
+    v: '1.0.18', date: '2026-11-29',
+    items: [
+      'Alerte postes non pourvus (gradés) : bandeau rouge en haut sur toutes les semaines à venir (ex. après une maladie), pastille sur l\'onglet Opérationnel, carte détaillée jour par jour avec « Voir dans le tableau » et « Compléter » ; les cases vides clignotent',
+      'Correction : le tableau ne reste plus décalé vers le haut après la fermeture du clavier',
+      'Correction : la colonne des vacations reste opaque quand on fait défiler le tableau sur le côté, et les titres de créneau (05h00 – 13h00…) restent visibles',
+    ],
+  },
   {
     v: '1.0.17', date: '2026-11-29',
     items: [
