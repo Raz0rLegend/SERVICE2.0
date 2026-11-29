@@ -1,6 +1,7 @@
 /* Planning opérationnel — interface */
 'use strict';
 const E = window.Engine;
+const SEEN_KEY = 'planningOp.seen';
 const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev', SVC_KEY = 'planningOp.svc';
 const DEV_HASH = '315399aff3f26ac0bb6579885196ea65d69980950d40ed03f6f086e5e03a5c35';
 const VERSION = window.APP_VERSION || '?';
@@ -57,14 +58,15 @@ const Crypt = {
 
 const Sync = {
   token: lsGet(TK_KEY) || '',
+  tk() { return this.token || (state.cfg && state.cfg.tk) || ''; },
   sha: null, busy: false, queued: null, branchOk: false, status: 'local', at: null, pending: [], timer: null,
   api(path, opt) {
     opt = opt || {};
-    const headers = Object.assign({ Accept: 'application/vnd.github+json' }, this.token ? { Authorization: 'Bearer ' + this.token } : {}, opt.headers || {});
+    const headers = Object.assign({ Accept: 'application/vnd.github+json' }, this.tk() ? { Authorization: 'Bearer ' + this.tk() } : {}, opt.headers || {});
     return fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}${path ? '/' + path : ''}`, Object.assign({}, opt, { headers, cache: 'no-store' }));
   },
   async pull() {
-    if (this.token) {
+    if (this.tk()) {
       const r = await this.api(`contents/${REPO.path}?ref=${REPO.branch}`);
       if (r.status === 404) return null;
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -90,7 +92,7 @@ const Sync = {
   },
   // regroupe les modifications rapprochées en un seul commit
   queue(desc) {
-    if (!this.token) return;
+    if (!this.tk()) return;
     this.pending.push(desc);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
@@ -124,10 +126,10 @@ const Sync = {
     try {
       const rem = await this.pull();
       if (rem) {
-        const changed = this.token ? rem.sha !== this.sha : JSON.stringify(rem.state) !== JSON.stringify(state);
+        const changed = this.tk() ? rem.sha !== this.sha : JSON.stringify(rem.state) !== JSON.stringify(state);
         if (changed) { state = E.migrate(rem.state); this.sha = rem.sha; save(); render(); if (!silent) toast('Planning mis à jour'); }
       }
-      this.setStatus(this.token ? 'ok' : rem ? 'read' : 'local');
+      this.setStatus(this.tk() ? 'ok' : rem ? 'read' : 'local');
     } catch (e) { this.setStatus('err', e.message); if (e.code) showLock(e.code); }
   },
   setStatus(st, detail) {
@@ -158,7 +160,7 @@ const dayLabel = (W, d) => `${E.DAYS[d]} ${dm(E.addDays(W, d))}`;
 const currentUser = () => (session ? state.users.find(u => u.login === session) : null);
 const isGrade = () => !!currentUser();
 const isAdmin = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
-const by = () => { const u = currentUser(); return u ? (u.name || u.login) : '?'; };
+const by = () => { const u = currentUser(); return u ? (u.name || u.login) : (ui.me || '?'); };
 const codeLabel = c => (c === 'DISPO' ? 'DISP' : c === 'DISPO2' ? 'DIS2' : c || '');
 const catClass = c => { if (!c) return ''; const v = E.vacOf(state, c); return v ? 'c-' + v.block : 'c-' + c; };
 const vacLabel = c => { const v = E.vacOf(state, c); return v ? v.label : (E.SPECIALS[c] ? E.SPECIALS[c].label : c); };
@@ -190,7 +192,7 @@ async function hashCode(login, code) {
 }
 
 // ---------- Rendu principal ----------
-const PAGE_TITLES = { reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
+const PAGE_TITLES = { notifs: 'Notifications et demandes', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
 const GRADE_PAGES = ['reglages', 'demandes', 'histo', 'dev', 'svc'];
 function render() {
   if (!isGrade() && GRADE_PAGES.includes(ui.page)) ui.page = null;
@@ -199,6 +201,11 @@ function render() {
   document.querySelector('#tabs [data-view=agents]').hidden = !isGrade();
   $('#who').textContent = isGrade() ? `${by()} · gradé${isAdmin() ? ' (admin)' : ''}` : 'Consultation';
   $('#btnUser').classList.toggle('on', isGrade());
+  const nb = notifCount();
+  $('#btnBell').hidden = !isGrade() && !ui.me;
+  $('#bellN').textContent = nb > 9 ? '9+' : nb; $('#bellN').hidden = !nb;
+  if (ui.bell != null && nb > ui.bell) toast('🔔 Nouvelle notification');
+  ui.bell = nb;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
   const W = ui.week, m = E.morningGroup(state, W);
   $('#weekLabel').textContent = `Semaine du ${dmy(W)}`;
@@ -210,6 +217,7 @@ function render() {
     $('#pageTitle').textContent = PAGE_TITLES[ui.page];
     const y = $('#pageBody').scrollTop, same = pg.dataset.p === ui.page;
     $('#pageBody').innerHTML = PAGES[ui.page]();
+    if (ui.page === 'notifs') markSeen();
     if (same) $('#pageBody').scrollTop = y;
     pg.dataset.p = ui.page; pg.classList.remove('hidden');
   } else { pg.classList.add('hidden'); pg.dataset.p = ''; }
@@ -227,6 +235,7 @@ const ICON = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   code: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 function renderDrawer() {
@@ -241,6 +250,7 @@ function renderDrawer() {
     h += go('reglages', 'gear', 'Réglages');
     if (isAdmin()) h += go('svc', 'key', 'Code service', Crypt.code ? 'défini' : 'à définir');
   }
+  if (isGrade() || ui.me) h += go('notifs', 'bell', isGrade() ? 'Demandes des agents' : 'Mes demandes (RC, échange)', notifCount() || '');
   h += '<div class="dsect">Application</div>';
   h += it('checkupd', 'refresh', 'Rechercher une mise à jour');
   h += go('about', 'info', 'Changelog', 'v' + esc(VERSION));
@@ -282,7 +292,7 @@ $('#lockForm').addEventListener('submit', async e => {
     const rem = await Sync.pull();
     if (rem) { state = E.migrate(rem.state); Sync.sha = rem.sha; save(); }
     $('#lock').classList.add('hidden'); $('#svcIn').value = '';
-    Sync.setStatus(Sync.token ? 'ok' : 'read'); render(); toast('Code service enregistré sur ce téléphone');
+    Sync.setStatus(Sync.tk() ? 'ok' : 'read'); render(); toast('Code service enregistré sur ce téléphone');
   } catch (err) {
     $('#lockErr').textContent = err.code === 'BADKEY' ? 'Code service incorrect.' : 'Connexion impossible : ' + err.message;
   }
@@ -296,7 +306,7 @@ function notGenerated() {
 function legend() {
   return `<div class="legend">
     <span class="c-M5">05h–13h</span><span class="c-M7a">07h15 / 07h45</span><span class="c-A13">13h–20h</span>
-    <span class="c-A14">14h15–21h45</span><span class="c-X">Provisoire</span><span class="c-DISPO">Dispo</span><span class="c-DISPO2">Dispo 2</span>
+    <span class="c-A14">14h15–21h45</span><span class="c-X">Provisoire</span><span class="c-DISPO">Dispo</span><span class="c-DISPO2">Dispo 2</span><span class="c-CS">CS chef de section</span>
     <span class="c-R">R repos</span><span class="c-RC">RC</span><span class="c-CA">CA</span><span class="c-M">M maladie</span>
     <span class="locked">Demande verrouillée</span><span>● modifié</span></div>`;
 }
@@ -348,6 +358,15 @@ function viewOps() {
   if (extras.length) {
     h += '<tr class="blockrow"><td colspan="8" class="c-X">Vacations provisoires</td></tr>';
     extras.forEach(x => { h += vacRow(x.id, 'c-X', date => x.from <= date && date <= x.to); });
+  }
+  const fx = Object.keys(state.settings.fixed || {}).filter(id => wk.cells[id]);
+  if (fx.length) {
+    h += '<tr class="blockrow"><td colspan="8" class="c-CS">Hors rotation</td></tr>';
+    fx.forEach(id => {
+      h += `<tr><th class="sticky c-CS">${id}</th>`;
+      for (let d = 0; d < 7; d++) { const c = wk.cells[id][d]; h += cellTd(id, W, d, codeLabel(c), catClass(c)); }
+      h += '</tr>';
+    });
   }
   h += '<tr class="blockrow"><td colspan="8">Effectifs du jour</td></tr>';
   for (const [label, sh] of [['Dispo matin', 'M'], ['Dispo aprèm', 'A']]) {
@@ -403,6 +422,7 @@ function viewMoi() {
     h = `<div class="card"><h2>Mon planning</h2><div class="meid">${esc(ui.me)}</div>
       <p class="hint">Indicatif de ce téléphone. Pour le modifier, demande à un gradé.</p></div>`;
   }
+  if (!isGrade()) h += `<div class="card"><h2>Demandes</h2><p class="hint">RC spécial ou échange de vacation avec un collègue : les gradés reçoivent une notification et tu es prévenu dès qu'ils ont répondu.</p><button class="btn primary wide" data-act="go" data-p="notifs">Faire une demande</button></div>`;
   const start = E.mondayOf(E.todayISO());
   for (let w = 0; w < 4; w++) {
     const W = E.addDays(start, 7 * w), wk = state.weeks[W];
@@ -496,7 +516,11 @@ function viewReglages() {
   h += `<div class="card"><h2>Partage des données</h2>
     <p class="hint">Les modifications sont enregistrées dans le dépôt GitHub (branche « data »), chiffrées avec le code service. Pour écrire, chaque appareil de gradé a besoin d'un jeton GitHub (accès au seul dépôt SERVICE2.0, droit « Contents : Read and write »). Le jeton reste sur cet appareil.</p>
     <label class="f">Jeton GitHub<input type="password" id="tkIn" value="${esc(Sync.token)}" autocomplete="off" placeholder="github_pat_…"></label>
-    <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div></div>`;
+    <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div>
+    ${isAdmin() ? `<h2 style="margin-top:14px">Jeton partagé</h2>
+      <p class="hint">${state.cfg && state.cfg.tk ? '✅ Un jeton est partagé : tous les téléphones (gradés et agents) peuvent enregistrer, sans saisir de jeton. Nécessaire pour les demandes des agents.' : 'Aucun jeton partagé : seuls les téléphones avec un jeton peuvent enregistrer, et les agents ne peuvent pas envoyer de demandes.'}
+      Le jeton est stocké chiffré avec le code service : toute personne qui connaît ce code peut techniquement le récupérer. À réserver à la phase de test.</p>
+      <div class="actions">${state.cfg && state.cfg.tk ? '<button class="btn danger" data-act="tkunshare">Arrêter le partage</button>' : `<button class="btn primary" data-act="tkshare" ${Sync.token ? '' : 'disabled'}>Partager mon jeton avec tous</button>`}</div>` : ''}</div>`;
 
   for (const [sh, titre] of [['M', 'matin'], ['A', 'après-midi']]) {
     const list = s.priority.filter(v => E.vacOf(state, v) && E.vacOf(state, v).shift === sh);
@@ -526,6 +550,24 @@ function viewReglages() {
     </div>
     <label class="chk"><input type="checkbox" id="xvCp"> Réservée aux habilités CP</label>
     <div class="actions"><button class="btn primary" data-act="addextra">Créer</button></div></div>`;
+
+  const fixed = s.fixed || {};
+  const fdays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+  h += `<div class="card"><h2>Hors rotation (horaire fixe)</h2>
+    <p class="hint">Ces agents ne sont pas dans le tirage général : même horaire chaque semaine, repos les jours indiqués. Régénère la semaine après une modification.</p>
+    <ul class="list">${Object.keys(fixed).map(id => { const f = fixed[id]; return `<li><span><b>${id}</b> · ${esc(f.code || 'CS')} ${f.start}–${f.end}
+      <br><small>Repos : ${(f.off || []).map(d => fdays[d]).join(', ') || 'aucun'}</small></span>
+      <button class="btn small danger" data-act="delfixed" data-id="${id}">Retirer</button></li>`; }).join('') || '<li><small>Aucun.</small></li>'}</ul>
+    <div class="row" style="margin-top:8px">
+      <label class="f">Agent<select id="fxId">${E.allAgents(state).filter(id => !fixed[id]).map(id => `<option>${id}</option>`).join('')}</select></label>
+      <label class="f">Code<input id="fxCode" value="CS" autocapitalize="characters"></label>
+    </div>
+    <div class="row">
+      <label class="f">Début<input type="time" id="fxStart" value="09:00"></label>
+      <label class="f">Fin<input type="time" id="fxEnd" value="17:00"></label>
+    </div>
+    <div class="row">${fdays.map((n, d) => `<label class="mini"><input type="checkbox" class="fxOff" value="${d}" ${d === 2 || d === 3 ? 'checked' : ''}>${n}</label>`).join('')}<span class="hint">= jours de repos</span></div>
+    <div class="actions"><button class="btn primary" data-act="addfixed">Ajouter</button></div></div>`;
 
   h += `<div class="card"><h2>Cycle et règles</h2>
     <div class="row">
@@ -599,7 +641,7 @@ function viewDev() {
       <li><small>Version</small><b>${esc(VERSION)}</b></li>
       <li><small>Données</small><b>${(json.length / 1024).toFixed(1)} Ko · ${n('weeks')} sem. · ${n('locks')} verrous · ${state.log.length} logs</b></li>
       <li><small>Dépôt</small><b>${REPO.owner}/${REPO.repo} @ ${REPO.branch}</b></li>
-      <li><small>Synchro</small><b>${esc(Sync.status)} · jeton ${Sync.token ? 'oui' : 'non'} · sha ${esc((Sync.sha || '—').slice(0, 7))}</b></li>
+      <li><small>Synchro</small><b>${esc(Sync.status)} · jeton ${Sync.token ? 'local' : state.cfg && state.cfg.tk ? 'partagé' : 'non'} · sha ${esc((Sync.sha || '—').slice(0, 7))}</b></li>
       <li><small>Semaine / index</small><b>${ui.week} · ${E.weekIndex(state, ui.week)} · matin ${E.morningGroup(state, ui.week)}</b></li>
     </ul>
     <div class="row" style="margin-top:8px">
@@ -641,14 +683,87 @@ function viewSvc() {
   return `<div class="card"><h2>Code service</h2>
     <p class="hint">Le planning partagé est chiffré (AES-256) avec ce code. Tout le monde le saisit une fois sur son téléphone, consultation comprise. Sans lui, le fichier sur GitHub est illisible.</p>
     <p>État sur ce téléphone : <b>${Crypt.code ? 'code enregistré' : 'aucun code'}</b></p>
-    <label class="f">${Crypt.code ? 'Nouveau code service' : 'Code service'}<input type="password" id="svcNew" autocomplete="off"></label>
-    <label class="f">Confirmer<input type="password" id="svcNew2" autocomplete="off"></label>
+    <label class="f">${Crypt.code ? 'Nouveau code service' : 'Code service'}<input type="password" id="svcNew" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+    <label class="f">Confirmer<input type="password" id="svcNew2" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
     <button class="btn primary wide" data-act="svcsave">${Crypt.code ? 'Changer le code et rechiffrer' : 'Définir le code'}</button>
     <p class="hint">Changer le code rechiffre les données : tous les autres téléphones devront saisir le nouveau code. 8 caractères minimum conseillés.</p></div>`;
 }
 
+// ---------- Demandes des agents et notifications ----------
+const seenSet = () => { try { return new Set(JSON.parse(lsGet(SEEN_KEY) || '[]')); } catch (e) { return new Set(); } };
+const myGroup = () => (session ? E.groupOf(normId(session)) : '');
+// demandes en attente visibles par le gradé connecté (son groupe, ou tout pour un admin)
+const pendingForMe = () => (state.requests || []).filter(r => r.status === 'wait' &&
+  (isAdmin() || E.groupOf(r.by) === myGroup() || (r.with && E.groupOf(r.with) === myGroup())));
+// notifications de l'agent : réponses à ses demandes, échanges qui le concernent
+const agentNotifs = () => (state.requests || []).filter(r => ui.me && ((r.by === ui.me && r.status !== 'wait') || (r.with === ui.me)));
+function notifCount() {
+  if (isGrade()) return pendingForMe().length;
+  const seen = seenSet();
+  return agentNotifs().filter(r => !seen.has(r.id + ':' + r.status)).length;
+}
+function markSeen() {
+  if (isGrade()) return;
+  const seen = seenSet(); agentNotifs().forEach(r => seen.add(r.id + ':' + r.status));
+  lsSet(SEEN_KEY, JSON.stringify([...seen].slice(-500)));
+  ui.bell = 0; $('#bellN').hidden = true;
+}
+const rqWhen = r => r.from === r.to ? `le ${E.DAYS[(E.parse(r.from).getUTCDay() + 6) % 7]} ${dmy(r.from)}` : `du ${dmy(r.from)} au ${dmy(r.to)}`;
+const rqTitle = r => r.type === 'RC' ? `<b>${r.by}</b> · RC spécial ${rqWhen(r)}` : `<b>${r.by}</b> ⇄ <b>${r.with}</b> · échange ${rqWhen(r)}`;
+const rqStatus = r => r.status === 'wait' ? '⏳ En attente de validation'
+  : `${r.status === 'ok' ? '✅ Validée' : '❌ Refusée'} par ${esc(r.dec.by)} le ${fmtDT(r.dec.at)}${r.dec.note ? ' — ' + esc(r.dec.note) : ''}`;
+// aperçu : ce que la validation va changer sur les semaines déjà publiées
+function rqPreview(r) {
+  return E.reqDates(r).map(date => {
+    const W = E.mondayOf(date), wk = state.weeks[W], d = Math.round((E.parse(date) - E.parse(W)) / 864e5), j = `${E.DAYS[d]} ${dm(date)}`;
+    if (!wk || !wk.cells[r.by] || (r.with && !wk.cells[r.with])) return `${j} : planning pas encore publié (appliqué à la génération)`;
+    const ca = wk.cells[r.by][d];
+    if (r.type === 'RC') return `${j} : ${r.by} ${ca} → RC${E.vacOf(state, ca) ? ` (${ca} à pourvoir)` : ''}`;
+    const cb = wk.cells[r.with][d];
+    wk.cells[r.by][d] = cb; wk.cells[r.with][d] = ca;
+    const w = E.checkDay(state, W, d);
+    wk.cells[r.by][d] = ca; wk.cells[r.with][d] = cb;
+    return `${j} : ${r.by} ${ca} ⇄ ${r.with} ${cb}${w.length ? ' ⚠ ' + w.join(', ') : ''}`;
+  });
+}
+function viewNotifs() {
+  let h = '';
+  const reqs = state.requests || [];
+  const canSend = !!Sync.tk() && !!Crypt.code;
+  if (isGrade()) {
+    const p = pendingForMe();
+    h += `<div class="card"><h2>🔔 À valider (${p.length})</h2><ul class="list">${p.map(r => `<li class="rq"><span>${rqTitle(r)}
+        <br><small>Demandée le ${fmtDT(r.at)}${r.motif ? ' — ' + esc(r.motif) : ''}</small>
+        <br><small>${rqPreview(r).map(esc).join('<br>')}</small></span>
+        <span class="rqb"><button class="btn small primary" data-act="rqok" data-r="${r.id}">Valider</button>
+        <button class="btn small danger" data-act="rqno" data-r="${r.id}">Refuser</button></span></li>`).join('') || '<li><small>Aucune demande en attente.</small></li>'}</ul>
+      <p class="hint">Tu vois les demandes des agents de ton groupe (et celles qui le concernent par un échange). À la validation, le RC est verrouillé et l'échange est appliqué, puis l'agent est prévenu.</p></div>`;
+    const done = reqs.filter(r => r.status !== 'wait' && (isAdmin() || [r.by, r.with].some(x => x && E.groupOf(x) === myGroup()))).slice(-20).reverse();
+    h += `<div class="card"><h2>Dernières réponses</h2><ul class="list">${done.map(r => `<li><span>${rqTitle(r)}<br><small>${rqStatus(r)}</small></span></li>`).join('') || '<li><small>Rien pour l\'instant.</small></li>'}</ul></div>`;
+    return h;
+  }
+  if (!ui.me) return '<div class="card empty">Choisis d\'abord ton indicatif.<br><button class="btn primary" data-act="idpick">Choisir mon indicatif</button></div>';
+  const others = E.allAgents(state).filter(id => id !== ui.me && !(state.info[id] || {}).grade && !(state.settings.fixed || {})[id]);
+  const t = E.addDays(E.todayISO(), 1);
+  h += `<div class="card"><h2>Nouvelle demande — ${esc(ui.me)}</h2>
+    ${canSend ? '' : '<p class="hint" style="color:var(--danger)">Les demandes ne sont pas encore ouvertes sur ce téléphone (enregistrement partagé non activé par l\'administrateur).</p>'}
+    <label class="f">Type<select id="rqType"><option value="RC">RC spécial</option><option value="ECH">Échange de vacation avec un collègue</option></select></label>
+    <label class="f" id="rqWithL" hidden>Avec (prend ta place, tu prends la sienne)<select id="rqWith">${others.map(id => `<option>${id}</option>`).join('')}</select></label>
+    <div class="row">
+      <label class="f">Du<input type="date" id="rqFrom" value="${t}" min="${E.todayISO()}"></label>
+      <label class="f">Au<input type="date" id="rqTo" value="${t}" min="${E.todayISO()}"></label>
+    </div>
+    <label class="f">Motif (facultatif)<input id="rqMotif" maxlength="120"></label>
+    <button class="btn primary wide" data-act="rqsend" ${canSend ? '' : 'disabled'}>Envoyer aux gradés</button></div>`;
+  const mine = reqs.filter(r => r.by === ui.me || r.with === ui.me).slice(-30).reverse();
+  h += `<div class="card"><h2>Mes demandes</h2><ul class="list">${mine.map(r => `<li><span>${rqTitle(r)}${r.motif ? `<br><small>${esc(r.motif)}</small>` : ''}<br><small>${r.with === ui.me ? `Demande de ${r.by} · ` : ''}${rqStatus(r)}</small></span>
+      ${r.status === 'wait' && r.by === ui.me && canSend ? `<button class="btn small danger" data-act="rqcancel" data-r="${r.id}">Annuler</button>` : ''}</li>`).join('') || '<li><small>Aucune demande.</small></li>'}</ul>
+    <p class="hint">La réponse s'affiche ici avec la 🔔 dès qu'un gradé a validé ou refusé (l'appli se met à jour toute seule quand elle est ouverte).</p></div>`;
+  return h;
+}
+
 const VIEWS = { ops: viewOps, agents: viewAgents, moi: viewMoi };
-const PAGES = { reglages: viewReglages, demandes: viewDemandes, histo: viewHisto, about: viewAbout, dev: viewDev, svc: viewSvc };
+const PAGES = { notifs: viewNotifs, reglages: viewReglages, demandes: viewDemandes, histo: viewHisto, about: viewAbout, dev: viewDev, svc: viewSvc };
 
 function moveAgent(g, id, to) {
   const o = state.order[g], i = o.indexOf(id);
@@ -800,7 +915,7 @@ const ACTIONS = {
   },
   async devsync() { await Sync.refresh(); toast('Synchro : ' + Sync.status); render(); },
   devjson() {
-    openModal(`<h3>Données brutes</h3><pre class="json">${esc(JSON.stringify(state, null, 1).slice(0, 200000))}</pre>
+    openModal(`<h3>Données brutes</h3><pre class="json">${esc(JSON.stringify(Object.assign({}, state, { cfg: undefined }), null, 1).slice(0, 200000))}</pre>
       <div class="actions"><button class="btn primary" data-act="close">Fermer</button></div>`);
   },
   devclear() {
@@ -864,6 +979,23 @@ const ACTIONS = {
     E.addExtraVac(state, { id, shift, start, end, from, to, cp: $('#xvCp').checked, by: by(), at: new Date().toISOString() }, by());
     commit(`Vacation provisoire ${id}`); render(); toast(`${id} créée — régénère les semaines concernées`);
   },
+  addfixed() {
+    const id = $('#fxId').value, code = ($('#fxCode').value || 'CS').trim().toUpperCase();
+    if (!id) return;
+    if (!/^[A-Z0-9]{1,6}$/.test(code) || E.VACS[code] || (E.SPECIALS[code] && code !== 'CS')) return toast('Code invalide ou déjà utilisé');
+    const off = [...document.querySelectorAll('.fxOff:checked')].map(x => +x.value);
+    state.settings.fixed = state.settings.fixed || {};
+    state.settings.fixed[id] = { code, start: $('#fxStart').value || '09:00', end: $('#fxEnd').value || '17:00', off };
+    if (!E.SPECIALS[code]) E.SPECIALS[code] = { label: 'Horaire fixe', work: true };
+    E.log(state, by(), 'Hors rotation', `${id} : ${code} ${state.settings.fixed[id].start}–${state.settings.fixed[id].end}`);
+    commit(`Hors rotation ${id}`); render(); toast(`${id} hors rotation — régénère la semaine`);
+  },
+  delfixed(el) {
+    if (!confirm(`Remettre ${el.dataset.id} dans la rotation générale ?`)) return;
+    delete state.settings.fixed[el.dataset.id];
+    E.log(state, by(), 'Hors rotation', `${el.dataset.id} remis dans la rotation`);
+    commit(`Rotation ${el.dataset.id}`); render();
+  },
   delextra(el) {
     if (!confirm(`Supprimer la vacation ${el.dataset.v} ?`)) return;
     E.removeExtraVac(state, el.dataset.v, by()); commit(`Vacation provisoire ${el.dataset.v} supprimée`); render();
@@ -914,6 +1046,54 @@ const ACTIONS = {
       Sync.setStatus('ok'); render(); toast('Jeton enregistré : partage actif');
     } catch (e) { Sync.setStatus('err', e.message); toast('Jeton refusé (' + e.message + ')'); }
   },
+  tkshare() {
+    if (!Sync.token) return toast('Enregistre d\'abord ton jeton');
+    if (!Crypt.code) return toast('Définis d\'abord le code service');
+    if (!confirm('Partager ce jeton (chiffré) avec tous les téléphones qui ont le code service ?')) return;
+    state.cfg = Object.assign({}, state.cfg, { tk: Sync.token });
+    E.log(state, by(), 'Partage', 'Jeton partagé avec tous les appareils');
+    commit('Jeton partagé'); render(); toast('Jeton partagé : les agents peuvent envoyer des demandes');
+  },
+  tkunshare() {
+    if (!confirm('Arrêter le partage du jeton ? Les agents ne pourront plus envoyer de demandes.')) return;
+    state.cfg = Object.assign({}, state.cfg); delete state.cfg.tk;
+    E.log(state, by(), 'Partage', 'Partage du jeton arrêté');
+    commit('Partage du jeton arrêté'); render();
+  },
+  rqsend() {
+    const type = $('#rqType').value, w = type === 'ECH' ? $('#rqWith').value : null;
+    let from = $('#rqFrom').value, to = $('#rqTo').value;
+    if (!from || !to) return toast('Dates manquantes');
+    if (to < from) [from, to] = [to, from];
+    if (from < E.todayISO()) return toast('Date passée');
+    if ((E.parse(to) - E.parse(from)) / 864e5 > 30) return toast('31 jours maximum par demande');
+    if (type === 'ECH' && !w) return toast('Choisis le collègue');
+    const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, by: ui.me, with: w, from, to,
+      motif: $('#rqMotif').value.trim(), at: new Date().toISOString(), status: 'wait' };
+    E.addRequest(state, r);
+    commit(`Demande ${ui.me} : ${type === 'RC' ? 'RC spécial' : 'échange avec ' + w}`); render(); toast('Demande envoyée aux gradés');
+  },
+  rqcancel(el) {
+    if (!confirm('Annuler cette demande ?')) return;
+    state.requests = state.requests.filter(r => !(r.id === el.dataset.r && r.status === 'wait' && r.by === ui.me));
+    E.log(state, ui.me, 'Demande agent', 'Demande annulée'); commit(`Demande annulée — ${ui.me}`); render();
+  },
+  async rqok(el) {
+    await Sync.refresh(true);
+    const res = E.decideRequest(state, el.dataset.r, true, by());
+    if (!res.ok) { render(); return toast(res.msg); }
+    commit('Demande validée'); render();
+    toast(res.warnings.length ? '✅ Validée — ⚠ ' + res.warnings.join(' · ') : '✅ Demande validée, l\'agent est prévenu');
+  },
+  async rqno(el) {
+    const note = prompt('Motif du refus (facultatif)');
+    if (note === null) return;
+    await Sync.refresh(true);
+    const res = E.decideRequest(state, el.dataset.r, false, by(), note.trim());
+    if (!res.ok) { render(); return toast(res.msg); }
+    commit('Demande refusée'); render(); toast('Demande refusée, l\'agent est prévenu');
+  },
+  bell() { closeMenu(); ui.page = 'notifs'; render(); },
   tkdel() { Sync.token = ''; Sync.sha = null; lsSet(TK_KEY, null); Sync.refresh(true); render(); },
   resetcode(el) {
     const u = state.users[+el.dataset.i];
@@ -932,7 +1112,7 @@ const ACTIONS = {
     state.users.push({ login, name, role, hash: null });
     E.log(state, by(), 'Accès', `Ajouté : ${login} (${role})`); commit(`Accès ${login} ajouté`); render();
   },
-  export() { download(`planning-op-${E.todayISO()}.json`, JSON.stringify(state, null, 1), 'application/json'); },
+  export() { download(`planning-op-${E.todayISO()}.json`, JSON.stringify(Object.assign({}, state, { cfg: undefined }), null, 1), 'application/json'); },
   reset() {
     if (!confirm('Effacer TOUTES les données (pour tout le monde si le partage est actif) ?')) return;
     const me = session;
@@ -973,6 +1153,7 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.id === 'rqType') { $('#rqWithL').hidden = el.value !== 'ECH'; return; }
   if (el.dataset.act === 'me') { ui.me = el.value; lsSet(ME_KEY, ui.me); render(); }
   else if (el.dataset.act === 'icsabs') { ui.icsAbs = el.checked; }
   else if (el.dataset.act === 'rank') { moveAgent(el.dataset.g, el.dataset.id, (+el.value || 1) - 1); }

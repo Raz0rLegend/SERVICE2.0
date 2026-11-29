@@ -103,6 +103,7 @@
       users: Object.keys(TEST_USERS).map(l => ({ login: l, name: l, role: ['A1', 'A2', 'B1'].includes(l) ? 'admin' : 'grade', hash: TEST_USERS[l] })),
       extraVacs: [],
       weeks: {}, locks: {}, edits: {}, log: [],
+      requests: [],   // demandes des agents (RC spécial, échange)
     };
     ensureAgents(s);
     CHEFS.forEach(id => { if (s.info[id]) s.info[id].chef = true; });
@@ -134,6 +135,7 @@
     ['order', 'info', 'weeks', 'locks', 'edits'].forEach(k => { if (!s[k]) s[k] = d[k]; });
     if (!Array.isArray(s.log)) s.log = [];
     if (!Array.isArray(s.extraVacs)) s.extraVacs = [];
+    if (!Array.isArray(s.requests)) s.requests = [];
     if (!Array.isArray(s.users) || !s.users.length) s.users = d.users;
     if ((s.v || 1) < 3) s.settings.priority = DEFAULT_PRIORITY.slice();
     const p = (s.settings.priority || []).filter(v => VACS[v] || s.extraVacs.some(x => x.id === v));
@@ -348,6 +350,7 @@
     }
     const regen = !!s.weeks[W];
     s.weeks[W] = { generatedAt: new Date().toISOString(), by, morning, cells };
+    applySwaps(s, W);   // les échanges validés sont conservés à chaque génération
     log(s, by, regen ? 'Régénération' : 'Génération', `Semaine du ${W} (matin : groupe ${morning})`);
     return s.weeks[W];
   }
@@ -458,6 +461,54 @@
     log(s, by, 'Déverrouillage', `${id} ${date}`);
   }
 
+  // ---------- Demandes des agents ----------
+  const dayIdx = (W, date) => Math.round((parse(date) - parse(W)) / 864e5);
+  function reqDates(r) { const out = []; for (let d = r.from; d <= r.to && out.length < 62; d = addDays(d, 1)) out.push(d); return out; }
+  // échange "en lieu et place" : chacun prend la position de l'autre ce jour-là
+  function swapDay(s, a, b, date, by) {
+    const W = mondayOf(date), wk = s.weeks[W];
+    if (!wk || !wk.cells[a] || !wk.cells[b]) return null;
+    const d = dayIdx(W, date), ca = wk.cells[a][d], cb = wk.cells[b][d];
+    wk.cells[a][d] = cb; wk.cells[b][d] = ca;
+    if (by) {
+      const at = new Date().toISOString();
+      s.edits[key(a, date)] = { by, at, from: ca, to: cb }; s.edits[key(b, date)] = { by, at, from: cb, to: ca };
+      log(s, by, 'Échange', `${a} ${date} : ${ca} → ${cb} · ${b} : ${cb} → ${ca}`);
+    }
+    return checkDay(s, W, d);
+  }
+  function applySwaps(s, W) {
+    (s.requests || []).filter(r => r.type === 'ECH' && r.status === 'ok')
+      .forEach(r => reqDates(r).forEach(date => { if (mondayOf(date) === W) swapDay(s, r.by, r.with, date, null); }));
+  }
+  function addRequest(s, r) {
+    s.requests.push(r);
+    if (s.requests.length > 400) s.requests.splice(0, s.requests.length - 400);
+    log(s, r.by, 'Demande agent', `${r.type === 'RC' ? 'RC spécial' : 'Échange avec ' + r.with} du ${r.from} au ${r.to}${r.motif ? ' (' + r.motif + ')' : ''}`);
+  }
+  function decideRequest(s, rid, ok, by, note) {
+    const r = (s.requests || []).find(x => x.id === rid);
+    if (!r || r.status !== 'wait') return { ok: false, msg: 'Demande déjà traitée ou retirée' };
+    r.status = ok ? 'ok' : 'no'; r.dec = { by, at: new Date().toISOString(), note: note || '' };
+    const warnings = [];
+    if (ok) reqDates(r).forEach(date => {
+      const W = mondayOf(date);
+      if (r.type === 'RC') {
+        setLock(s, r.by, date, 'RC', `Demande ${r.by}${r.motif ? ' : ' + r.motif : ''}`, by);
+        if (s.weeks[W] && s.weeks[W].cells[r.by]) {
+          const old = s.weeks[W].cells[r.by][dayIdx(W, date)];
+          setCell(s, W, r.by, dayIdx(W, date), 'RC', by);
+          if (vacOf(s, old)) warnings.push(`${old} du ${date} à pourvoir`);
+        }
+      } else {
+        const w = swapDay(s, r.by, r.with, date, by);
+        if (w) warnings.push(...w.map(m => `${date} : ${m}`));
+      }
+    });
+    log(s, by, ok ? 'Demande validée' : 'Demande refusée', `${r.by} : ${r.type === 'RC' ? 'RC spécial' : 'échange avec ' + r.with} du ${r.from} au ${r.to}${note ? ' — ' + note : ''}`);
+    return { ok: true, warnings };
+  }
+
   const Engine = {
     BLOCKS, VACS, ALL_VACS, RESTRICTED, PS, DISPO_CODES, SPECIALS, REST_CODES, ABSENT, DAYS, GROUPS,
     parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId,
@@ -465,6 +516,7 @@
     vacOf, isRestricted, capOf, canHold, checkDay, whoAll, extrasOn, slotsFor, slotsOn, addExtraVac, removeExtraVac,
     weekIndex, morningGroup, shiftOf,
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
+    reqDates, swapDay, applySwaps, addRequest, decideRequest,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else window.Engine = Engine;
