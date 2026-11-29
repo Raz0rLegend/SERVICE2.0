@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.9';
+window.APP_VERSION = '1.0.10';
 window.CHANGELOG = [
+  {
+    v: '1.0.10', date: '2026-11-29',
+    items: [
+      'Demandes des agents : un seul jour par demande (ex. échanger la vacation du 18) au lieu d\'une période',
+    ],
+  },
   {
     v: '1.0.9', date: '2026-11-29',
     items: [
