@@ -33,6 +33,7 @@
     RC:    { label: 'Repos compensateur', work: false },
     DISPO: { label: 'Disponibilité', work: true },
     DISPO2: { label: 'Disponibilité 2', work: true },
+    CS:    { label: 'Chef de section', work: true },
     CA:    { label: 'Congé annuel', work: false },
     M:     { label: 'Maladie', work: false },
   };
@@ -94,6 +95,8 @@
         jitter: 0.15,                       // "légère" priorité à l'ancienneté
         gradeBoost: 5,                      // places gagnées dans le classement par un gradé
         priority: DEFAULT_PRIORITY.slice(), // ordre des "meilleures" vacations
+        // hors rotation : horaire fixe toute l'année (off = jours de repos, 0 = lundi)
+        fixed: { A1: { code: 'CS', start: '09:00', end: '17:00', off: [2, 3] } },
       },
       order: { A: [], B: [] },
       info: {},
@@ -244,13 +247,21 @@
           grid[id][d] = L ? L.code : null;
         }
       });
+      // 1b. Hors rotation (ex. chef de section) : horaire fixe, jamais dans le tirage général
+      const fixed = st.fixed || {};
+      order.forEach(id => {
+        const f = fixed[id]; if (!f) return;
+        for (let d = 0; d < 7; d++) if (grid[id][d] === null) grid[id][d] = (f.off || []).includes(d) ? 'R' : (f.code || 'CS');
+      });
+
       // 2. Qui travaille quel jour : gradés puis agents, au plus juste du besoin.
       //    Repos minimum respecté, tous les autres jours en repos, blocs de jours consécutifs,
       //    ordre de passage qui tourne chaque semaine (équité des week-ends).
       const restricted = d => daySlots[d].filter(v => isRestricted(s, v));
       const psSlots = d => daySlots[d].filter(v => PS.has(v));
       const others = d => daySlots[d].filter(v => !PS.has(v) && !isRestricted(s, v));
-      const grades = order.filter(id => isGrade(s, id)), agents = order.filter(id => !isGrade(s, id));
+      const inPool = id => !fixed[id];
+      const grades = order.filter(id => inPool(id) && isGrade(s, id)), agents = order.filter(id => inPool(id) && !isGrade(s, id));
       const idx = {}; order.forEach((id, i) => { idx[id] = i; });
       const pick = (pool, needOf, cpNeedOf) => {
         const added = {}, maxAdd = {};
@@ -397,6 +408,8 @@
   }
 
   function hoursFor(s, id, W, code) {
+    const f = (s.settings.fixed || {})[id];
+    if (f && code === (f.code || 'CS')) return { start: f.start, end: f.end };
     const v = vacOf(s, code);
     if (v) return { start: v.start, end: v.end };
     if (DISPO_CODES.includes(code)) return SHIFT_HOURS[shiftOf(s, groupOf(id), W)];

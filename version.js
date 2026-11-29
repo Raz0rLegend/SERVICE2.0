@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.6';
+window.APP_VERSION = '1.0.7';
 window.CHANGELOG = [
+  {
+    v: '1.0.7', date: '2026-11-29',
+    items: [
+      'A1 chef de section hors rotation : 09h–17h tous les jours, repos mercredi et jeudi, jamais en dispo ni dans le tirage général (code CS)',
+      'Réglages : section « Hors rotation » pour donner un horaire fixe à d\'autres agents',
+    ],
+  },
   {
     v: '1.0.6', date: '2026-11-29',
     items: [
