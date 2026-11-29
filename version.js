@@ -1,6 +1,15 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.16';
+window.APP_VERSION = '1.0.17';
 window.CHANGELOG = [
+  {
+    v: '1.0.17', date: '2026-11-29',
+    items: [
+      'Par agent : colonne « CA · RC » après l\'indicatif = jours restants de l\'année (27 CA par défaut, décomptés à chaque CA posé ; crédit RC saisi par un gradé, décompté à chaque RC posé)',
+      'Mon planning : carte « Mes compteurs » avec CA et RC restants',
+      'Refonte graphique : une couleur par famille de vacation (PS bleu, CP or, MV violet, SBM turquoise, SR orange, JE vert, WURT rose, dispo gris, CHPG cyan, urgence rouge-orangé), interface plus légère',
+      'Correction du défilement : le tableau occupe la hauteur de l\'écran et défile seul, plus besoin d\'aller chercher un coin pour faire défiler la page ; légende repliable au-dessus du tableau',
+    ],
+  },
   {
     v: '1.0.16', date: '2026-11-29',
     items: [
