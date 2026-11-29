@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.22';
+window.APP_VERSION = '1.0.23';
 window.CHANGELOG = [
+  {
+    v: '1.0.23', date: '2026-11-29',
+    items: [
+      'Jours de repos fixes par fonctionnaire (ex. samedi + dimanche) : touche son indicatif dans « Effectif et priorité » ; ils sont respectés à chaque génération et affichés sur la tuile',
+      'Vacation verrouillée : le motif (et qui l\'a verrouillée) s\'affiche en passant la souris dessus',
+    ],
+  },
   {
     v: '1.0.22', date: '2026-11-29',
     items: [

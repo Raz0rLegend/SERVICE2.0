@@ -257,6 +257,7 @@
     s.requests = (s.requests || []).filter(r => !(r.status === 'wait' && (r.by === id || r.with === id)));
     if (s.settings.shiftLock) delete s.settings.shiftLock[id];
     if (s.settings.fixed) delete s.settings.fixed[id];
+    if (s.settings.restFixed) delete s.settings.restFixed[id];
     delete s.balances[id];
     s.users = (s.users || []).filter(u => normId(u.login) !== id);
     ensureAgents(s);
@@ -386,6 +387,9 @@
         const f = fixed[id]; if (!f) return;
         for (let d = 0; d < 7; d++) if (grid[id][d] === null) grid[id][d] = (f.off || []).includes(d) ? 'R' : (f.code || 'CS');
       });
+      // 1c. Repos fixes (ex. toujours samedi + dimanche) : posés avant le tirage, ils comptent dans le repos minimum
+      const rf = st.restFixed || {};
+      order.forEach(id => (rf[id] || []).forEach(d => { if (grid[id][d] === null) grid[id][d] = 'R'; }));
 
       // 2. Qui travaille quel jour : gradés puis agents, au plus juste du besoin.
       //    Repos minimum respecté, tous les autres jours en repos, blocs de jours consécutifs,
@@ -778,6 +782,7 @@
     (s.requests || []).forEach(r => { r.by = m(r.by); if (r.with) r.with = m(r.with); });
     if (s.settings.shiftLock) s.settings.shiftLock = rk(s.settings.shiftLock);
     if (s.settings.fixed) s.settings.fixed = rk(s.settings.fixed);
+    if (s.settings.restFixed) s.settings.restFixed = rk(s.settings.restFixed);
     s.balances = rk(s.balances);
     (s.users || []).forEach(u => { const n = normId(u.login); if (n === a || n === b) { const t = m(n); if (u.name === u.login) u.name = t; u.login = t; } });
     s.renames = (s.renames || []).concat([{ a, b, at: new Date().toISOString(), by }]).slice(-200);

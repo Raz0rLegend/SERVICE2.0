@@ -291,3 +291,6 @@ nav.tabs button { position: relative; }
 .tadd { display: flex; gap: 6px; margin-top: 8px; }
 .tadd input { padding: 7px 10px; height: 34px; font-size: 16px; }
 .tadd .tb { height: 34px; }
+#tip { position: fixed; z-index: 120; max-width: 260px; padding: 7px 10px; border-radius: 9px; background: #f2f5fa; color: #111; font-size: 12.5px; line-height: 1.35;
+  white-space: pre-line; pointer-events: none; box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+.tile .fl .f-rf { color: #a7f3d0; }
