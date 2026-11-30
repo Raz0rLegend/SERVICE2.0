@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.3.1';
+window.APP_VERSION = '1.3.2';
 window.CHANGELOG = [
+  {
+    v: '1.3.2', date: '2026-11-30',
+    items: [
+      'Congés : l\'appli colle si possible le samedi + dimanche d\'avant et le lundi + mardi d\'après la période de CA (en RC s\'il reste du crédit RC, sinon en repos), seulement quand l\'effectif du jour le permet',
+      'Grand écran (PC 24” à 34”) : texte et tableau plus grands, cases aérées, survol de ligne, onglets centrés, pages (réglages, maladies, congés…) en colonne centrée',
+    ],
+  },
   {
     v: '1.3.1', date: '2026-11-30',
     items: [

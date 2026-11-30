@@ -398,6 +398,25 @@
       // 1c. Repos fixes (ex. toujours samedi + dimanche) : posés avant le tirage, ils comptent dans le repos minimum
       const rf = st.restFixed || {};
       order.forEach(id => (rf[id] || []).forEach(d => { if (grid[id][d] === null) grid[id][d] = 'R'; }));
+      // 1d. Congés : on colle si possible le samedi + dimanche d'avant et le lundi + mardi d'après (en RC s'il reste du crédit,
+      //     sinon en repos), seulement si l'effectif du jour le permet (pas une règle absolue)
+      {
+        const avail = (d, gr) => order.filter(id => !fixed[id] && isGrade(s, id) === gr && grid[id][d] === null).length;
+        const needG = d => daySlots[d].filter(v => isRestricted(s, v)).length + daySlots[d].filter(v => PS.has(v) && (st.gradePS || GRADE_PS).includes(v)).length;
+        const needA = d => { const sl = daySlots[d]; return sl.filter(v => PS.has(v)).length * 2 - sl.filter(v => PS.has(v) && (st.gradePS || GRADE_PS).includes(v)).length + sl.filter(v => !PS.has(v) && !isRestricted(s, v)).length + DISPO_CODES.length; };
+        const rcUsed = {};
+        order.forEach(id => {
+          if (fixed[id]) return;
+          bridgeDays(s, id).forEach(date => {
+            const d = dayIdx(W, date); if (d < 0 || d > 6 || grid[id][d] !== null) return;
+            const g = isGrade(s, id);
+            if (avail(d, g) - 1 < (g ? needG(d) : needA(d)) + 1) return;   // effectif trop juste ce jour-là : on laisse
+            const left = balance(s, id, date.slice(0, 4)).rc - (rcUsed[id] || 0);
+            grid[id][d] = left > 0 ? 'RC' : 'R';
+            if (left > 0) rcUsed[id] = (rcUsed[id] || 0) + 1;
+          });
+        });
+      }
 
       // 2. Qui travaille quel jour : gradés puis agents, au plus juste du besoin.
       //    Repos minimum respecté, tous les autres jours en repos, blocs de jours consécutifs,
@@ -817,6 +836,26 @@
     log(s, by, absLabel(x.code), `${x.id} : période du ${x.from} supprimée`);
   }
 
+  // jours à coller aux congés : samedi + dimanche avant la semaine du début, lundi + mardi après la semaine de fin
+  function bridgeDays(s, id) {
+    const out = [];
+    (s.sick || []).filter(x => x.id === id && x.code === 'CA' && x.to).forEach(x => {
+      const m0 = mondayOf(x.from), m1 = addDays(mondayOf(x.to), 7);
+      [addDays(m0, -2), addDays(m0, -1), m1, addDays(m1, 1)].forEach(d => { if ((d < x.from || d > x.to) && !sickOn(s, id, d) && !out.includes(d)) out.push(d); });
+    });
+    return out;
+  }
+  // semaines déjà générées : un repos (R) sur un de ces jours devient RC s'il reste du crédit (sans toucher aux postes)
+  function applyBridge(s, id, by) {
+    const done = [];
+    bridgeDays(s, id).forEach(date => {
+      const W = mondayOf(date), wk = s.weeks[W]; if (!wk || !wk.cells[id] || s.locks[key(id, date)]) return;
+      const d = dayIdx(W, date);
+      if (wk.cells[id][d] === 'R' && balance(s, id, date.slice(0, 4)).rc > 0) { setCell(s, W, id, d, 'RC', by); done.push(date); }
+    });
+    return done;
+  }
+
   // ---------- Demandes des agents ----------
   const dayIdx = (W, date) => Math.round((parse(date) - parse(W)) / 864e5);
   function reqDates(r) { const out = []; for (let d = r.from; d <= r.to && out.length < 62; d = addDays(d, 1)) out.push(d); return out; }
@@ -962,7 +1001,7 @@
     weekIndex, morningGroup, shiftOf, shiftFor, forcedOn,
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
-    sickOn, sickCode, addSick, endSick, delSick, swapIds,
+    sickOn, sickCode, bridgeDays, applyBridge, addSick, endSick, delSick, swapIds,
     OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd, fillGaps, usedDays, balance, setBalance,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;

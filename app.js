@@ -1127,7 +1127,8 @@ function viewConges() {
     </div>
     <label class="f">Motif (facultatif)<input id="caMotif" maxlength="80" placeholder="ex. vacances d'été"></label>
     <button class="btn primary wide" data-act="addca">Enregistrer</button>
-    <p class="hint">Les jours passent en CA dans les semaines déjà générées et dans celles qui le seront (verrous respectés). Ils sont décomptés du droit annuel (colonne CA · RC de « Par agent »). Une vacation libérée s'affiche en ⚠ à pourvoir.</p></div>`;
+    <p class="hint">Les jours passent en CA dans les semaines déjà générées et dans celles qui le seront (verrous respectés). Ils sont décomptés du droit annuel (colonne CA · RC de « Par agent »). Une vacation libérée s'affiche en ⚠ à pourvoir.</p>
+    <p class="hint">Pour prolonger les congés, l'appli colle si possible le samedi + dimanche d'avant et le lundi + mardi d'après : en RC s'il reste du crédit RC, sinon en repos, et seulement si l'effectif du jour le permet (appliqué à la génération des semaines).</p></div>`;
   h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(x => `<li class="rq"><span><b>${x.id}</b> · <span class="pill v-CA">CA</span> ${span(x)}${x.motif ? `<br><small>${esc(x.motif)}</small>` : ''}<br>${rest(x.id)}<br><small>Saisi par ${esc(x.by)} le ${fmtDT(x.at)}</small>
       <span class="row" style="margin:6px 0 0"><input type="date" id="caEnd${x.i}" value="${x.to}" style="width:auto;padding:6px"><button class="btn small" data-act="caend" data-i="${x.i}">Changer la fin</button></span></span>
       <button class="btn small danger" data-act="cadel" data-i="${x.i}">Suppr.</button></li>`).join('') || '<li><small>Aucun congé posé.</small></li>'}</ul></div>`;
@@ -1721,9 +1722,10 @@ const ACTIONS = {
     if (to < from) [from, to] = [to, from];
     if ((state.sick || []).some(x => x.id === id && x.code === 'CA' && x.from <= to && from <= x.to)) return toast(`${id} a déjà des congés sur cette période`);
     const freed = E.addSick(state, { id, from, to, code: 'CA', motif: $('#caMotif').value.trim(), by: by(), at: new Date().toISOString() }, by());
+    const rc = E.applyBridge(state, id, by());
     commit(`Congés ${id}`); render();
     const b = E.balance(state, id, from.slice(0, 4));
-    toast(`${id} en congés du ${dm(from)} au ${dm(to)} — ${b.ca} CA restant(s)${freed.length ? ` · à pourvoir : ${freed.slice(0, 3).join(', ')}${freed.length > 3 ? '…' : ''}` : ''}`);
+    toast(`${id} en congés du ${dm(from)} au ${dm(to)} — ${b.ca} CA restant(s)${rc.length ? ` · RC collés : ${rc.map(dm).join(', ')}` : ''}${freed.length ? ` · à pourvoir : ${freed.slice(0, 3).join(', ')}${freed.length > 3 ? '…' : ''}` : ''}`);
   },
   caend(el) {
     const x = state.sick[+el.dataset.i], end = $('#caEnd' + el.dataset.i).value; if (!x || !end) return toast('Date de fin manquante');

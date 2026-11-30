@@ -1,0 +1,54 @@
+/* ---------- Grands écrans (PC 24" à 34") : texte plus grand, tableau aéré, pages centrées ---------- */
+@media (min-width: 1200px) and (hover: hover) {
+  html, body { font-size: 16px; }
+  main { max-width: 1680px; padding: 14px 24px 16px; }
+  header { padding: 8px 24px; }
+  .hlogo { height: 38px; }
+  .htitle h1 { font-size: 20px; }
+  #who { font-size: 13.5px; }
+  .banner { font-size: 13px; }
+  .weeknav { justify-content: center; gap: 10px; padding: 6px 24px 10px; }
+  .weeklabel { flex: 0 1 560px; }
+  .weeklabel b { font-size: 19px; }
+  .weeklabel span { font-size: 14px; }
+  /* tableau : cases plus grandes, police lisible à distance */
+  table.grid { font-size: 15px; }
+  .grid th, .grid td { padding: 8px 8px; min-width: 96px; }
+  .grid thead th { font-size: 14px; padding: 10px 8px; }
+  .grid .sticky { min-width: 120px; padding-left: 14px; }
+  .grid .blockrow td { font-size: 13.5px; padding: 8px 14px; }
+  .cov { font-size: 12.5px; }
+  .mate { padding: 3px 9px; margin: 2px; }
+  .mate sup { font-size: 10px; }
+  .cell.bal { font-size: 13.5px; }
+  .grid tbody tr:hover td, .grid tbody tr:hover th { filter: brightness(1.18); }
+  .legend { font-size: 13px; } .legend summary { font-size: 14px; }
+  .toolbar { gap: 10px; } .tb { height: 38px; padding: 0 16px; font-size: 14px; }
+  .meta, .hint { font-size: 14px; }
+  /* barre d'onglets : centrée et compacte au lieu d'occuper toute la largeur */
+  nav.tabs { left: 50%; right: auto; transform: translateX(-50%); width: 640px; border-radius: 18px 18px 0 0; }
+  nav.tabs button { flex-direction: row; gap: 10px; font-size: 14.5px; height: 48px; }
+  /* pages (réglages, maladies, congés…) : colonne centrée, plus confortable que le plein écran */
+  .page .top { padding: 10px max(24px, calc(50% - 560px)); }
+  .page .top h2 { font-size: 21px; }
+  .page .body { padding: 20px max(24px, calc(50% - 560px)) 40px; }
+  .card { padding: 20px 22px; margin-bottom: 16px; }
+  .card h2 { font-size: 13.5px; }
+  label.f { font-size: 15px; }
+  .list li { padding: 12px 0; }
+  .msheet { max-width: 640px; padding: 24px; }
+  .msheet h3 { font-size: 20px; }
+  #drawer aside { width: 360px; }
+}
+/* très grands écrans (32" / 34", 2560 px et plus) */
+@media (min-width: 2000px) and (hover: hover) {
+  html, body { font-size: 17.5px; }
+  main { max-width: 2200px; }
+  table.grid { font-size: 17px; }
+  .grid th, .grid td { padding: 10px 10px; min-width: 130px; }
+  .grid thead th { font-size: 15.5px; }
+  .grid .sticky { min-width: 140px; }
+  .grid .blockrow td { font-size: 15px; }
+  .page .top, .page .body { padding-left: max(24px, calc(50% - 700px)); padding-right: max(24px, calc(50% - 700px)); }
+  .msheet { max-width: 760px; }
+}
