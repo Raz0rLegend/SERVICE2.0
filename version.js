@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.3.2';
+window.APP_VERSION = '1.3.3';
 window.CHANGELOG = [
+  {
+    v: '1.3.3', date: '2026-11-30',
+    items: [
+      'Grand écran : réglages, maladies, congés… affichés en petites fenêtres côte à côte (environ 500 px de large) au lieu de blocs qui traversent tout l\'écran ; tuiles de l\'effectif resserrées',
+    ],
+  },
   {
     v: '1.3.2', date: '2026-11-30',
     items: [

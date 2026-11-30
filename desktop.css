@@ -29,9 +29,15 @@
   nav.tabs { left: 50%; right: auto; transform: translateX(-50%); width: 640px; border-radius: 18px 18px 0 0; }
   nav.tabs button { flex-direction: row; gap: 10px; font-size: 14.5px; height: 48px; }
   /* pages (réglages, maladies, congés…) : colonne centrée, plus confortable que le plein écran */
-  .page .top { padding: 10px max(24px, calc(50% - 560px)); }
+  .page .top { padding: 10px max(24px, calc(50% - 900px)); }
   .page .top h2 { font-size: 21px; }
-  .page .body { padding: 20px max(24px, calc(50% - 560px)) 40px; }
+  /* réglages et outils : petites fenêtres (~500 px) côte à côte en colonnes, au lieu de blocs qui traversent tout l'écran */
+  .page .body { padding: 20px max(24px, calc(50% - 900px)) 40px; column-width: 480px; column-gap: 20px; }
+  .page .body > .card, .page .body > details.card, .page .body > .btn { display: block; break-inside: avoid; -webkit-column-break-inside: avoid; }
+  .page .body > .card:has(.board) { column-span: all; width: fit-content; max-width: 100%; }
+  .board { grid-template-columns: repeat(2, minmax(0, 420px)) !important; justify-content: start; }
+  .page .hint { max-width: 900px; }
+  .page .body > .card + .card { margin-top: 0; }
   .card { padding: 20px 22px; margin-bottom: 16px; }
   .card h2 { font-size: 13.5px; }
   label.f { font-size: 15px; }
@@ -49,6 +55,7 @@
   .grid thead th { font-size: 15.5px; }
   .grid .sticky { min-width: 140px; }
   .grid .blockrow td { font-size: 15px; }
-  .page .top, .page .body { padding-left: max(24px, calc(50% - 700px)); padding-right: max(24px, calc(50% - 700px)); }
+  .page .top, .page .body { padding-left: max(24px, calc(50% - 1150px)); padding-right: max(24px, calc(50% - 1150px)); }
+  .page .body { column-width: 520px; }
   .msheet { max-width: 760px; }
 }
