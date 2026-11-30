@@ -113,6 +113,7 @@
         gradePS: GRADE_PS.slice(),          // PS tenus par un gradé
         minFemPS: 1,                        // filles au minimum dans les 4 PS de chaque créneau (si possible)
         acpMax: 2,                          // ACPM / ACPAM au maximum par semaine et par agent
+        jrPsMax: 3,                         // PS au maximum par junior sur 2 semaines (visé : 1)
         gradeDays: 4,                       // jours travaillés visés par semaine pour un gradé (le surplus va en PS2 / PS3)
         caPerYear: 27,                      // droit annuel de congés (remis à zéro au 1er janvier)
       },
@@ -509,6 +510,14 @@
         const ACP = /^ACP/;
         // WURT3 / JE3 / SR3 : titulaires de préférence (voir le pré-passage plus bas)
         const TIT3 = /^(WURT3|JE3|SR3)$/;
+        // juniors en PS : 1 PS toutes les 2 semaines, au maximum 3 sur 2 semaines (cette semaine + la précédente)
+        const isPSc = c => PS.has(c || '');
+        const jrPsPen = (id, v) => {
+          if (!PS.has(v) || !isJr(s, id)) return 0;
+          const n = grid[id].filter(isPSc).length + (prevWk && prevWk.cells[id] ? prevWk.cells[id].filter(isPSc).length : 0);
+          if (n >= (st.jrPsMax != null ? +st.jrPsMax : 3)) return 20;
+          return n === 0 ? 0 : 3 + n * 2;
+        };
         const acpPen = (id, v) => {
           if (!ACP.test(v)) return 0;
           const wkN = grid[id].filter(c => ACP.test(c || '')).length;
@@ -554,12 +563,12 @@
             const nF = psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
             const needF = PS.has(v) && nF < (st.minFemPS != null ? +st.minFemPS : 1);
             const agentMate = PS.has(v) && crew.length && crew.every(x => !isGrade(s, x));
-            const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0) + acpPen(id, v)
+            const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0) + acpPen(id, v) + jrPsPen(id, v)
               + (TIT3.test(v) && isJr(s, id) && cands.some(x => !isJr(s, x)) ? 0.5 : 0)
               + (PS.has(v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
               + (lastOfSec && isF(s, id) && peerIds.every(x => isF(s, x)) ? 3 : 0)
               + (sec && isJr(s, id) && !peerIds.some(x => !isJr(s, x)) && cands.some(x => !isJr(s, x)) ? 3 : 0)
-              + (needF && !isF(s, id) && cands.some(x => isF(s, x)) ? 2 : 0);
+              + (needF && !isF(s, id) && cands.some(x => isF(s, x)) ? 8 : 0);
             // PS entre deux agents : le plus grand écart d'ancienneté possible (le moins ancien rejoint le plus ancien)
             const ord = agentMate ? cands.slice().reverse() : cands;
             let c = ord[0], best = pen(c);

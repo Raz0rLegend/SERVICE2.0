@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.2.9';
+window.APP_VERSION = '1.3.0';
 window.CHANGELOG = [
+  {
+    v: '1.3.0', date: '2026-11-30',
+    items: [
+      'Juniors en PS : 1 PS toutes les 2 semaines en principe, 3 au maximum sur 2 semaines ; un junior n\'est pris comme 2e équipier que s\'il n\'a pas fait de PS depuis 2 semaines, sinon c\'est un titulaire (avant, le moins ancien — donc souvent un junior — était pris d\'office)',
+    ],
+  },
   {
     v: '1.2.9', date: '2026-11-30',
     items: [
