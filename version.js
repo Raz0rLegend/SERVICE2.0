@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.2.8';
+window.APP_VERSION = '1.2.9';
 window.CHANGELOG = [
+  {
+    v: '1.2.9', date: '2026-11-30',
+    items: [
+      'WURT3, JE3 et SR3 : légère priorité aux titulaires (environ 2 fois sur 3 un titulaire, les juniors y passent encore de temps en temps)',
+    ],
+  },
   {
     v: '1.2.8', date: '2026-11-30',
     items: [

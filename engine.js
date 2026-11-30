@@ -507,6 +507,8 @@
         const psOfShift = daySlots[d].filter(x => PS.has(x));
         // ACPM / ACPAM : tout le monde y tourne, 2 au maximum par semaine et par agent
         const ACP = /^ACP/;
+        // WURT3 / JE3 / SR3 : titulaires de préférence (voir le pré-passage plus bas)
+        const TIT3 = /^(WURT3|JE3|SR3)$/;
         const acpPen = (id, v) => {
           if (!ACP.test(v)) return 0;
           const wkN = grid[id].filter(c => ACP.test(c || '')).length;
@@ -532,6 +534,14 @@
           const t = aW.slice().reverse().find(id => grid[id][d] === 'W' && !isJr(s, id) && !(isF(s, id) && crew.some(x => isF(s, x))));
           if (t) put(t, v);
         }
+        // WURT3 / JE3 / SR3 : légère priorité aux titulaires (le moins ancien des titulaires libres, environ 2 fois sur 3 :
+        // les juniors y passent encore de temps en temps), seulement si l'effectif du jour suffit à tout pourvoir
+        const left = () => agentSlots.reduce((t, x) => t + Math.max(0, free(x)), 0) + DISPO_CODES.length;
+        for (const v of agentSlots.filter(x => TIT3.test(x))) {
+          if (free(v) <= 0 || rng() > (st.tit3 != null ? +st.tit3 : 0.67) || aW.filter(id => grid[id][d] === 'W').length < left()) continue;
+          const t = aW.slice().reverse().find(id => grid[id][d] === 'W' && !isJr(s, id) && !(HEAVY.test(v) && HEAVY.test(prevCode(id) || '')));
+          if (t) put(t, v);
+        }
         for (const v of agentSlots) {
           while (free(v) > 0) {
             const crew = (holders[v] || []).filter(x => x !== '?');
@@ -545,6 +555,7 @@
             const needF = PS.has(v) && nF < (st.minFemPS != null ? +st.minFemPS : 1);
             const agentMate = PS.has(v) && crew.length && crew.every(x => !isGrade(s, x));
             const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0) + acpPen(id, v)
+              + (TIT3.test(v) && isJr(s, id) && cands.some(x => !isJr(s, x)) ? 0.5 : 0)
               + (PS.has(v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
               + (lastOfSec && isF(s, id) && peerIds.every(x => isF(s, x)) ? 3 : 0)
               + (sec && isJr(s, id) && !peerIds.some(x => !isJr(s, x)) && cands.some(x => !isJr(s, x)) ? 3 : 0)
