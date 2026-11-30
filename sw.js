@@ -1,6 +1,6 @@
 // Cache de l'application pour l'ouvrir hors ligne. Les données du planning (GitHub, chiffrées) ne passent pas ici.
-const CACHE = 'service-v4';
-const ASSETS = ['./', './index.html', './app.js', './engine.js', './version.js', './styles.css', './manifest.webmanifest', './assets/logo.svg'];
+const CACHE = 'service-v5';
+const ASSETS = ['./', './index.html', './app.js', './acces.js', './engine.js', './version.js', './styles.css', './desktop.css', './theme.css', './theme.js', './manifest.webmanifest', './assets/logo.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(() => {}));

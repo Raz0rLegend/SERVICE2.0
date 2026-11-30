@@ -34,8 +34,19 @@
   /* réglages et outils : petites fenêtres (~500 px) côte à côte en colonnes, au lieu de blocs qui traversent tout l'écran */
   .page .body { padding: 20px max(24px, calc(50% - 900px)) 40px; column-width: 480px; column-gap: 20px; }
   .page .body > .card, .page .body > details.card, .page .body > .btn { display: block; break-inside: avoid; -webkit-column-break-inside: avoid; }
-  .page .body > .card:has(.board) { column-span: all; width: fit-content; max-width: 100%; }
-  .board { grid-template-columns: repeat(2, minmax(0, 420px)) !important; justify-content: start; }
+  /* effectif : bloc repliable ; ouvert, il prend toute la largeur et les tuiles s'affichent en grille (lecture ligne par ligne) */
+  .page .body > details.card:has(.board)[open] { column-span: all; }
+  .board { grid-template-columns: 1fr 1fr !important; gap: 18px; }
+  .bcol { padding: 12px; border-radius: 14px; }
+  .bhead { padding: 2px 6px 12px; } .bhead b { font-size: 17px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 6px; }
+  .tile { height: 42px; transition: background .12s, border-color .12s; }
+  .tile:hover { background: #2a3344; border-color: #3b475c; }
+  .tile .rk { width: 22px; font-variant-numeric: tabular-nums; }
+  .tile .hd { cursor: grab; opacity: .55; } .tile:hover .hd { opacity: 1; }
+  .tile .tx { opacity: 0; } .tile:hover .tx, .tile.arm .tx { opacity: 1; }
+  .tile.ph { min-height: 42px; }
+  .tadd { max-width: 420px; }
   .page .hint { max-width: 900px; }
   .page .body > .card + .card { margin-top: 0; }
   .card { padding: 20px 22px; margin-bottom: 16px; }
@@ -59,3 +70,7 @@
   .page .body { column-width: 520px; }
   .msheet { max-width: 760px; }
 }
+/* congés : plusieurs fonctionnaires sur la même période (tous écrans) */
+.carow { display: flex; gap: 8px; align-items: center; }
+.carow select { flex: 1; }
+.caplus { margin: 2px 0 12px; }
