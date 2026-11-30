@@ -31,6 +31,7 @@
   const RESTRICTED = new Set(['CPM', 'CPAM']);   // réservées aux gradés habilités CP
   const PS = new Set(['PS1', 'PS2', 'PS3', 'PS4', 'PS11', 'PS12', 'PS13', 'PS14']);   // équipages de 2
   const CHEFS = ['A2', 'B1'];   // chefs de groupe : CPM / CPAM en priorité
+  const GRADE_PS = ['PS1', 'PS4', 'PS11', 'PS14'];   // PS tenus par un gradé (les autres : deux agents)
   const HEAVY = /^(SBM|MV)\d/;   // SBM et MV : éviter deux jours d'affilée
   const DEFAULT_PRIORITY = ['CPM', 'PS1', 'PS4', 'PS2', 'PS3', 'CPAM', 'PS11', 'PS14', 'PS12', 'PS13']
     .concat(['ACPM', 'ACPAM']).concat(BLOCKS.flatMap(b => b.vacs).filter(v => !['CPM', 'PS1', 'PS4', 'PS2', 'PS3', 'CPAM', 'PS11', 'PS14', 'PS12', 'PS13', 'ACPM', 'ACPAM'].includes(v)));
@@ -109,6 +110,7 @@
         priority: DEFAULT_PRIORITY.slice(), // ordre des "meilleures" vacations
         // hors rotation : horaire fixe toute l'année (off = jours de repos, 0 = lundi)
         fixed: { A1: { code: 'CS', start: '09:00', end: '17:00', off: [2, 3] } },
+        gradePS: GRADE_PS.slice(),          // PS tenus par un gradé
         caPerYear: 27,                      // droit annuel de congés (remis à zéro au 1er janvier)
       },
       order: { A: [], B: [] },
@@ -398,6 +400,8 @@
       //    ordre de passage qui tourne chaque semaine (équité des week-ends).
       const restricted = d => daySlots[d].filter(v => isRestricted(s, v));
       const psSlots = d => daySlots[d].filter(v => PS.has(v));
+      const gPS = st.gradePS || GRADE_PS;
+      const gpsSlots = d => psSlots(d).filter(v => gPS.includes(v));
       const others = d => daySlots[d].filter(v => !PS.has(v) && !isRestricted(s, v));
       const inPool = id => !fixed[id];
       const grades = order.filter(id => inPool(id) && isGrade(s, id)), agents = order.filter(id => inPool(id) && !isGrade(s, id));
@@ -446,8 +450,9 @@
         }
         return short;
       };
-      const gShort = pick(grades, d => restricted(d).length + psSlots(d).length, d => restricted(d).length);
-      pick(agents, d => psSlots(d).length + others(d).length + DISPO_CODES.length + Math.min(gShort[d], psSlots(d).length));
+      // gradés : CPM / CPAM + les PS réservés aux gradés (PS1, PS4…) ; les autres PS sont tenus par deux agents
+      const gShort = pick(grades, d => restricted(d).length + gpsSlots(d).length, d => restricted(d).length);
+      pick(agents, d => 2 * psSlots(d).length - gpsSlots(d).length + others(d).length + DISPO_CODES.length + Math.min(gShort[d], gpsSlots(d).length));
       order.forEach(id => grid[id].forEach((c, d) => { if (c === null) grid[id][d] = 'R'; }));
 
       // 3. Attribution journalière : ancienneté (+ bonus gradé) avec une part d'aléatoire
@@ -472,13 +477,14 @@
         for (const v of slotsByPrio.filter(v => isRestricted(s, v))) {
           while (free(v) > 0) { const c = cpOrder.find(id => grid[id][d] === 'W' && isCp(s, id)); if (!c) break; put(c, v); }
         }
-        // b) un gradé par PS, dans l'ordre de priorité (PS1, PS4, PS2, PS3…)
-        for (const v of slotsByPrio.filter(v => PS.has(v))) {
+        // b) un gradé par PS réservé (PS1, PS4…) dans l'ordre de priorité ; un gradé en trop va dans un autre PS
+        const gPSd = slotsByPrio.filter(v => PS.has(v) && gPS.includes(v)).concat(slotsByPrio.filter(v => PS.has(v) && !gPS.includes(v)));
+        for (const v of gPSd) {
           if ((holders[v] || []).some(id => isGrade(s, id))) continue;
           const c = gW.find(id => grid[id][d] === 'W' && (!isF(s, id) || !(holders[v] || []).some(x => isF(s, x))));
           if (c && free(v) > 0) put(c, v);
         }
-        gW.forEach(id => { if (grid[id][d] === 'W') grid[id][d] = 'DISPO'; });
+        gW.forEach(id => { if (grid[id][d] === 'W') grid[id][d] = 'R'; });   // jamais de gradé en DISPO
         // c) agents : places restantes par priorité (2e équipier des PS : jamais 2 filles, jamais 2 gradés)
         //    SBM / MV : si possible, pas deux jours d'affilée pour le même agent
         const prevCode = id => d > 0 ? grid[id][d - 1] : (prevWk && prevWk.cells[id] ? prevWk.cells[id][6] : null);
@@ -497,6 +503,13 @@
             || aW.slice().reverse().find(id => grid[id][d] === 'W' && !isJr(s, id));
           const slot = slots.find(x => free(x) > 0);
           if (t && slot && aW.some(id => grid[id][d] === 'W' && isJr(s, id))) put(t, slot);
+        }
+        // PS tenu par deux agents : un titulaire d'abord (jamais deux juniors)
+        for (const v of agentSlots.filter(x => PS.has(x))) {
+          const crew = (holders[v] || []).filter(x => x !== '?');
+          if (free(v) <= 0 || crew.some(x => isGrade(s, x) || !isJr(s, x)) || !aW.some(id => grid[id][d] === 'W' && isJr(s, id))) continue;
+          const t = aW.slice().reverse().find(id => grid[id][d] === 'W' && !isJr(s, id) && !(isF(s, id) && crew.some(x => isF(s, x))));
+          if (t) put(t, v);
         }
         for (const v of agentSlots) {
           while (free(v) > 0) {

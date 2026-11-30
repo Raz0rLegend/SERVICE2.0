@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.24';
+window.APP_VERSION = '1.0.25';
 window.CHANGELOG = [
+  {
+    v: '1.0.25', date: '2026-11-30',
+    items: [
+      'Gradés : PS1 et PS4 (PS11 et PS14 l\'après-midi) en priorité, PS2 et PS3 tenus par deux agents (un titulaire + le moins ancien possible) ; un gradé ne va en PS2 / PS3 que s\'il y en a un de libre',
+      'Gradés jamais en DISPO : un gradé non employé est en repos',
+    ],
+  },
   {
     v: '1.0.24', date: '2026-11-30',
     items: [
