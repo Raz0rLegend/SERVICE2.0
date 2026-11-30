@@ -1,6 +1,18 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.23';
+window.APP_VERSION = '1.0.24';
 window.CHANGELOG = [
+  {
+    v: '1.0.24', date: '2026-11-30',
+    items: [
+      'Génération : les gradés sont toujours présents, week-end compris (si l\'effectif de gradés est court, le manque est réparti sur toute la semaine)',
+      'Juniors : un indicatif qui commence par JR est junior d\'office ; jamais deux juniors dans un PS ; un titulaire dans chaque secteur SBM, MV et WURT (pas que des juniors), et pas que des filles',
+      'PS : au moins une fille dans les 4 PS du matin et dans les 4 PS de l\'après-midi quand c\'est possible ; PS tenu par deux agents : le plus grand écart d\'ancienneté',
+      'Nouvelle position AT (accident du travail), saisie comme une maladie (menu Maladies / AT)',
+      'Nommer un chef de section depuis sa tuile (CS 09h–17h hors rotation)',
+      'Réglages : nouveau bloc « Repos fixes » (ex. A18 toujours mardi + jeudi) ; blocs repliables d\'une ligne avec une flèche ; priorité des vacations, partage et accès gradés déplacés en bas',
+      'Mode dev : réinitialiser le code d\'accès de n\'importe quel gradé en cas d\'oubli',
+    ],
+  },
   {
     v: '1.0.23', date: '2026-11-29',
     items: [

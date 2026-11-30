@@ -215,7 +215,7 @@ async function hashCode(login, code) {
 }
 
 // ---------- Rendu principal ----------
-const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
+const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies et accidents du travail', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
 const GRADE_PAGES = ['urgence', 'maladie', 'reglages', 'demandes', 'histo', 'dev', 'svc'];
 // un gradé a changé l'indicatif de ce téléphone : on suit le changement
 function followRenames() {
@@ -292,7 +292,7 @@ function renderDrawer() {
     h += '<div class="dsect">Gestion</div>';
     h += go('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
     h += go('urgence', 'alert', 'Services d\'urgence / CHPG', (state.urgents || []).filter(u => E.uEnd(u) >= E.todayISO()).length || '');
-    h += go('maladie', 'sick', 'Maladies', (state.sick || []).filter(x => !x.to || x.to >= E.todayISO()).length || '');
+    h += go('maladie', 'sick', 'Maladies / AT', (state.sick || []).filter(x => !x.to || x.to >= E.todayISO()).length || '');
     h += go('histo', 'clock', 'Historique des modifications');
     h += go('reglages', 'gear', 'Réglages');
     if (isAdmin()) h += go('svc', 'key', 'Code service', Crypt.code ? 'défini' : 'à définir');
@@ -353,7 +353,7 @@ function notGenerated() {
 
 function legend() {
   const fams = [['PS', 'PS'], ['CP', 'CPM · ACPM'], ['MV', 'MV'], ['SBM', 'SBM'], ['SR', 'SR'], ['JE', 'JE'], ['WURT', 'WURT'], ['DI', 'Dispo'],
-    ['U', 'Urgence'], ['H', 'CHPG'], ['X', 'Provisoire'], ['CS', 'Chef de section'], ['R', 'Repos'], ['RC', 'RC'], ['CA', 'CA'], ['M', 'Maladie']];
+    ['U', 'Urgence'], ['H', 'CHPG'], ['X', 'Provisoire'], ['CS', 'Chef de section'], ['R', 'Repos'], ['RC', 'RC'], ['CA', 'CA'], ['M', 'Maladie'], ['AT', 'Accident du travail']];
   return `<details class="legend"><summary>Légende des couleurs</summary><div>${fams.map(([k, l]) => `<span class="v-${k}">${l}</span>`).join('')}
     <span class="locked">Verrouillé</span><span class="lg-dot">modifié</span></div></details>`;
 }
@@ -496,7 +496,7 @@ function viewOps() {
     }
     h += '</tr>';
   }
-  for (const [label, codes] of [['Repos', ['R', 'RC']], ['CA / M', ['CA', 'M']]]) {
+  for (const [label, codes] of [['Repos', ['R', 'RC']], ['CA / M / AT', ['CA', 'M', 'AT']]]) {
     h += `<tr><th class="sticky">${label}</th>`;
     for (let d = 0; d < 7; d++) {
       const n = Object.keys(wk.cells).filter(id => codes.includes(wk.cells[id][d])).length;
@@ -605,7 +605,7 @@ function buildICS(id, withAbs) {
 function viewDemandes() {
   const ids = E.allAgents(state);
   const sat = E.addDays(ui.week, 5), sun = E.addDays(ui.week, 6);
-  const codes = ['R', 'RC', 'CA', 'M', 'DISPO', 'DISPO2', ...E.ALL_VACS, ...state.extraVacs.map(x => x.id)];
+  const codes = ['R', 'RC', 'CA', 'M', 'AT', 'DISPO', 'DISPO2', ...E.ALL_VACS, ...state.extraVacs.map(x => x.id)];
   let h = `<div class="card"><h2>Nouvelle demande verrouillée</h2>
     <div class="row">
       <label class="f">Agent<select id="dqId">${ids.map(id => `<option>${id}</option>`).join('')}</select></label>
@@ -644,7 +644,7 @@ function effectifBoard() {
     return `<div class="bcol" data-g="${g}"><div class="bhead"><b>Groupe ${g}</b><small>${nG} gradé(s) · ${ord.length - nG} agent(s)</small></div>
       <div class="tiles" data-g="${g}">${ord.map((id, i) => { const inf = state.info[id] || {};
         return `<div class="tile ${inf.grade ? 'gr' : ''} ${inf.jr ? 'jr' : ''}" data-id="${id}"><span class="hd" aria-label="Déplacer">⠿</span><span class="rk">${i + 1}</span>
-          <button class="tid" data-act="tedit" data-id="${id}">${esc(id)}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}${((state.settings.restFixed || {})[id] || []).length ? `<i class="f-rf" title="Repos fixes">R ${state.settings.restFixed[id].map(d => E.DAYS[d].slice(0, 2)).join('·')}</i>` : ''}</span>
+          <button class="tid" data-act="tedit" data-id="${id}">${esc(id)}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}${((state.settings.fixed || {})[id] || {}).code === 'CS' ? '<i class="f-cs">CS</i>' : ''}${((state.settings.restFixed || {})[id] || []).length ? `<i class="f-rf" title="Repos fixes">R ${state.settings.restFixed[id].map(d => E.DAYS[d].slice(0, 2)).join('·')}</i>` : ''}</span>
           <button class="tx" data-act="tdel" data-id="${id}" aria-label="Supprimer ${id}">✕</button></div>`; }).join('')}</div>
       <div class="tadd"><input id="nw${g}" placeholder="Nouvel indicatif" autocapitalize="characters" autocomplete="off"><button class="tb blue" data-act="tadd" data-g="${g}">＋ Ajouter</button></div></div>`;
   };
@@ -653,13 +653,14 @@ function effectifBoard() {
     <div class="board">${col('A')}${col('B')}</div></div>`;
 }
 function openTile(id) {
-  const inf = state.info[id] || {}, g = E.groupOf(id, state), rf = (state.settings.restFixed || {})[id] || [];
+  const inf = state.info[id] || {}, g = E.groupOf(id, state), rf = (state.settings.restFixed || {})[id] || [], cs = ((state.settings.fixed || {})[id] || {}).code === 'CS';
   openModal(`<h3>Fonctionnaire ${esc(id)}</h3>
     <div class="row">
       <label class="f">Indicatif<input id="teId" value="${esc(id)}" autocapitalize="characters" autocomplete="off"></label>
       <label class="f">Groupe<select id="teG">${E.GROUPS.map(x => `<option ${x === g ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
     </div>
     <div class="row">${FLAGS.map(([k, t, l]) => `<label class="mini"><input type="checkbox" class="teF" value="${k}" ${inf[k] ? 'checked' : ''}>${t} ${l}</label>`).join('')}</div>
+    <label class="chk"><input type="checkbox" id="teCS" ${cs ? 'checked' : ''}> Chef de section (CS 09h–17h, hors rotation, repos = jours fixes ci-dessous ou mer. + jeu.)</label>
     <h3 class="sub">Jours de repos fixes</h3>
     <div class="row">${E.DAYS.map((n, d) => `<label class="mini"><input type="checkbox" class="teR" value="${d}" ${rf.includes(d) ? 'checked' : ''}>${n}</label>`).join('')}</div>
     <p class="hint">Ex. samedi + dimanche : ces jours sont toujours en repos à la génération (ils comptent dans les 2 repos minimum). Laisser vide = repos tirés normalement.</p>
@@ -716,31 +717,17 @@ let delArm = null, delT;
 })();
 
 // ---------- Réglages ----------
+// bloc repliable : une ligne avec une flèche, ouvert à la demande (l'état ouvert/fermé est gardé)
+const folds = {};
+const fold = (k, title, body, badge) => `<details class="card fold" data-fold="${k}" ${folds[k] ? 'open' : ''}><summary><h2>${title}</h2>${badge ? `<span class="tagv">${badge}</span>` : ''}</summary>${body}</details>`;
+document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.fold) folds[d.dataset.fold] = d.open; }, true);
 function viewReglages() {
   const s = state.settings;
   let h = `<div class="card"><h2>Mon accès</h2><p class="hint">Connecté en tant que <b>${esc(session)}</b>.</p>
     <button class="btn" data-act="chgcode">Changer mon code</button></div>`;
   h += effectifBoard();
 
-  h += `<div class="card"><h2>Partage des données</h2>
-    <p class="hint">Les modifications sont enregistrées dans le dépôt GitHub (branche « data »), chiffrées avec le code service. Pour écrire, chaque appareil de gradé a besoin d'un jeton GitHub (accès au seul dépôt SERVICE2.0, droit « Contents : Read and write »). Le jeton reste sur cet appareil.</p>
-    <label class="f">Jeton GitHub<input type="password" id="tkIn" value="${esc(Sync.token)}" autocomplete="off" placeholder="github_pat_…"></label>
-    <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div>
-    ${isAdmin() ? `<h2 style="margin-top:14px">Jeton partagé</h2>
-      <p class="hint">${state.cfg && state.cfg.tk ? '✅ Un jeton est partagé : tous les téléphones (gradés et agents) peuvent enregistrer, sans saisir de jeton. Nécessaire pour les demandes des agents.' : 'Aucun jeton partagé : seuls les téléphones avec un jeton peuvent enregistrer, et les agents ne peuvent pas envoyer de demandes.'}
-      Le jeton est stocké chiffré avec le code service : toute personne qui connaît ce code peut techniquement le récupérer. À réserver à la phase de test.</p>
-      <div class="actions">${state.cfg && state.cfg.tk ? '<button class="btn danger" data-act="tkunshare">Arrêter le partage</button>' : `<button class="btn primary" data-act="tkshare" ${Sync.token ? '' : 'disabled'}>Partager mon jeton avec tous</button>`}</div>` : ''}</div>`;
-
-  for (const [sh, titre] of [['M', 'matin'], ['A', 'après-midi']]) {
-    const list = s.priority.filter(v => E.vacOf(state, v) && E.vacOf(state, v).shift === sh);
-    h += `<div class="card"><h2>Priorité des vacations — ${titre}</h2>
-      <p class="hint">1 = la plus recherchée du ${titre === 'matin' ? 'matin' : "l'après-midi"}. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste.</p>
-      <ul class="list prio">${list.map((v, i) => `<li><span><span class="num">${i + 1}.</span><b class="${catClass(v)}" style="padding:1px 5px;border-radius:4px">${v}</b> <small>${esc(vacLabel(v))}</small></span>
-        <span><button class="btn small" data-act="prio" data-v="${v}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
-        <button class="btn small" data-act="prio" data-v="${v}" data-dir="1" ${i === list.length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ul></div>`;
-  }
-
-  h += `<div class="card"><h2>Vacations provisoires</h2>
+  h += fold('prov', `Vacations provisoires`, `
     <p class="hint">Pour un renfort ou un événement : la vacation est ajoutée aux jours indiqués et pourvue à la prochaine génération (pense à régénérer la semaine).</p>
     <ul class="list">${state.extraVacs.map(x => `<li><span><b>${esc(x.id)}</b> · ${x.start}–${x.end} · ${x.shift === 'M' ? 'groupe du matin' : "groupe de l'après-midi"}${x.cp ? ' · CP' : ''}
       <br><small>du ${dmy(x.from)} au ${dmy(x.to)} — créée par ${esc(x.by)}</small></span>
@@ -758,12 +745,12 @@ function viewReglages() {
       <label class="f">Au<input type="date" id="xvTo" value="${E.addDays(ui.week, 6)}"></label>
     </div>
     <label class="chk"><input type="checkbox" id="xvCp"> Réservée aux habilités CP</label>
-    <div class="actions"><button class="btn primary" data-act="addextra">Créer</button></div></div>`;
+    <div class="actions"><button class="btn primary" data-act="addextra">Créer</button></div>`);
 
   // Retrait de vacations quand le service est trop chargé
   const drop = E.droppable(state);
   const allVacs = E.ALL_VACS.concat(state.extraVacs.map(x => x.id));
-  h += `<div class="card"><h2>Retrait de vacations (service chargé)</h2>
+  h += fold('ret', `Retrait de vacations (service chargé)`, `
     <p class="hint"><b>Automatique</b> : si l'effectif ne suffit pas, ces vacations sont laissées en dernier et affichées « retirées » (pas comme un trou).</p>
     <div class="row">${allVacs.filter(v => E.vacOf(state, v) && E.vacOf(state, v).shift === 'A' || ['SR1', 'SR2', 'JE1', 'JE2'].includes(v) || drop.includes(v)).map(v => `<label class="mini"><input type="checkbox" class="dropCk" value="${v}" ${drop.includes(v) ? 'checked' : ''}>${v}</label>`).join('')}</div>
     <div class="actions"><button class="btn" data-act="savedrop">Enregistrer</button></div>
@@ -774,12 +761,12 @@ function viewReglages() {
       <label class="f">Du<input type="date" id="rmFrom" value="${ui.week}"></label>
       <label class="f">Au<input type="date" id="rmTo" value="${E.addDays(ui.week, 6)}"></label>
     </div>
-    <div class="actions"><button class="btn primary" data-act="addrem">Retirer</button></div></div>`;
+    <div class="actions"><button class="btn primary" data-act="addrem">Retirer</button></div>`);
 
   // Droits particuliers : créneau imposé, vacation imposée
   const sl = s.shiftLock || {}, ids = E.allAgents(state);
-  const allCodes = E.ALL_VACS.concat(state.extraVacs.map(x => x.id)).concat(Object.keys(E.OCC)).concat(['DISPO', 'DISPO2', 'R', 'RC', 'CA']);
-  h += `<div class="card"><h2>Droits particuliers</h2>
+  const allCodes = E.ALL_VACS.concat(state.extraVacs.map(x => x.id)).concat(Object.keys(E.OCC)).concat(['DISPO', 'DISPO2', 'R', 'RC', 'CA', 'AT']);
+  h += fold('droits', `Droits particuliers`, `
     <p class="hint"><b>Créneau imposé</b> : l'agent travaille toujours l'après-midi (ou toujours le matin), quelle que soit la semaine de son groupe.</p>
     <ul class="list">${Object.keys(sl).map(id => `<li><span><b>${id}</b> · toujours ${sl[id] === 'A' ? "l'après-midi" : 'le matin'}</span>
       <button class="btn small danger" data-act="delshl" data-id="${id}">Retirer</button></li>`).join('') || '<li><small>Aucun.</small></li>'}</ul>
@@ -800,11 +787,19 @@ function viewReglages() {
       <label class="f">Au<input type="date" id="fcTo" value="${E.addDays(ui.week, 6)}"></label>
     </div>
     <div class="actions"><button class="btn primary" data-act="addforce">Imposer</button></div>
-    <p class="hint">Régénère les semaines concernées après une modification.</p></div>`;
+    <p class="hint">Régénère les semaines concernées après une modification.</p>`);
+
+  // Repos fixes : jours de repos garantis chaque semaine, posés avant la génération
+  const rfx = s.restFixed || {};
+  h += fold('rf', 'Repos fixes', `<p class="hint">Jours de repos garantis chaque semaine (ex. A18 : mardi et jeudi), posés avant la génération. Valable pour les agents comme pour les gradés. Aussi réglable en touchant l'indicatif dans « Effectif et priorité ».</p>
+    <ul class="list">${Object.keys(rfx).map(id => `<li><span><b>${id}</b> · ${rfx[id].map(d => E.DAYS[d]).join(', ')}</span><button class="btn small danger" data-act="delrf" data-id="${id}">Retirer</button></li>`).join('') || '<li><small>Aucun.</small></li>'}</ul>
+    <div class="row" style="margin-top:8px"><label class="f">Fonctionnaire<select id="rfId">${E.allAgents(state).filter(id => !rfx[id]).map(id => `<option>${id}</option>`).join('')}</select></label></div>
+    <div class="row">${E.DAYS.map((n, d) => `<label class="mini"><input type="checkbox" class="rfDay" value="${d}">${n}</label>`).join('')}</div>
+    <div class="actions"><button class="btn primary" data-act="addrf">Ajouter</button></div>`, Object.keys(rfx).length);
 
   const fixed = s.fixed || {};
   const fdays = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-  h += `<div class="card"><h2>Hors rotation (horaire fixe)</h2>
+  h += fold('hors', `Hors rotation (horaire fixe)`, `
     <p class="hint">Ces agents ne sont pas dans le tirage général : même horaire chaque semaine, repos les jours indiqués. Régénère la semaine après une modification.</p>
     <ul class="list">${Object.keys(fixed).map(id => { const f = fixed[id]; return `<li><span><b>${id}</b> · ${esc(f.code || 'CS')} ${f.start}–${f.end}
       <br><small>Repos : ${(f.off || []).map(d => fdays[d]).join(', ') || 'aucun'}</small></span>
@@ -818,9 +813,9 @@ function viewReglages() {
       <label class="f">Fin<input type="time" id="fxEnd" value="17:00"></label>
     </div>
     <div class="row">${fdays.map((n, d) => `<label class="mini"><input type="checkbox" class="fxOff" value="${d}" ${d === 2 || d === 3 ? 'checked' : ''}>${n}</label>`).join('')}<span class="hint">= jours de repos</span></div>
-    <div class="actions"><button class="btn primary" data-act="addfixed">Ajouter</button></div></div>`;
+    <div class="actions"><button class="btn primary" data-act="addfixed">Ajouter</button></div>`);
 
-  h += `<div class="card"><h2>Cycle et règles</h2>
+  h += fold('cycle', `Cycle et règles`, `
     <div class="row">
       <label class="f">Lundi où le groupe A est du matin<input type="date" id="stCycle" value="${s.cycleStart}"></label>
       <label class="f">Repos minimum / semaine<input type="number" min="0" max="5" id="stRest" value="${s.restDays}"></label>
@@ -832,10 +827,30 @@ function viewReglages() {
           `<option value="${v}" ${+s.jitter === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="f">Bonus gradé (places)<input type="number" min="0" max="60" id="stBoost" value="${s.gradeBoost}"></label>
     </div>
-    <div class="actions"><button class="btn primary" data-act="savesettings">Enregistrer</button></div></div>`;
+    <div class="actions"><button class="btn primary" data-act="savesettings">Enregistrer</button></div>`);
+
+  let pv = '';
+  for (const [sh, titre] of [['M', 'matin'], ['A', 'après-midi']]) {
+    const list = s.priority.filter(v => E.vacOf(state, v) && E.vacOf(state, v).shift === sh);
+    pv += `<h3 class="sub">${titre === 'matin' ? 'Matin' : 'Après-midi'}</h3>
+      <p class="hint">1 = la plus recherchée du ${titre === 'matin' ? 'matin' : "l'après-midi"}. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste.</p>
+      <ul class="list prio">${list.map((v, i) => `<li><span><span class="num">${i + 1}.</span><b class="${catClass(v)}" style="padding:1px 5px;border-radius:4px">${v}</b> <small>${esc(vacLabel(v))}</small></span>
+        <span><button class="btn small" data-act="prio" data-v="${v}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button class="btn small" data-act="prio" data-v="${v}" data-dir="1" ${i === list.length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ul>`;
+  }
+  h += fold('prio', 'Priorité des vacations', pv);
+
+  h += fold('partage', `Partage des données`, `
+    <p class="hint">Les modifications sont enregistrées dans le dépôt GitHub (branche « data »), chiffrées avec le code service. Pour écrire, chaque appareil de gradé a besoin d'un jeton GitHub (accès au seul dépôt SERVICE2.0, droit « Contents : Read and write »). Le jeton reste sur cet appareil.</p>
+    <label class="f">Jeton GitHub<input type="password" id="tkIn" value="${esc(Sync.token)}" autocomplete="off" placeholder="github_pat_…"></label>
+    <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div>
+    ${isAdmin() ? `<h2 style="margin-top:14px">Jeton partagé</h2>
+      <p class="hint">${state.cfg && state.cfg.tk ? '✅ Un jeton est partagé : tous les téléphones (gradés et agents) peuvent enregistrer, sans saisir de jeton. Nécessaire pour les demandes des agents.' : 'Aucun jeton partagé : seuls les téléphones avec un jeton peuvent enregistrer, et les agents ne peuvent pas envoyer de demandes.'}
+      Le jeton est stocké chiffré avec le code service : toute personne qui connaît ce code peut techniquement le récupérer. À réserver à la phase de test.</p>
+      <div class="actions">${state.cfg && state.cfg.tk ? '<button class="btn danger" data-act="tkunshare">Arrêter le partage</button>' : `<button class="btn primary" data-act="tkshare" ${Sync.token ? '' : 'disabled'}>Partager mon jeton avec tous</button>`}</div>` : ''}`);
 
   if (isAdmin()) {
-    h += `<div class="card"><h2>Accès gradés</h2><ul class="list">${state.users.map((u, i) => `<li><span><b>${esc(u.login)}</b> — ${esc(u.name)}
+    h += fold('admin', `Accès gradés`, `<ul class="list">${state.users.map((u, i) => `<li><span><b>${esc(u.login)}</b> — ${esc(u.name)}
         <br><small>${u.role === 'admin' ? 'Administrateur' : 'Gradé'} · ${u.hash ? 'code créé' : 'code à créer à la 1re connexion'}</small></span>
         <span><button class="btn small" data-act="resetcode" data-i="${i}">Réinit. code</button>
         ${u.login !== session ? `<button class="btn small danger" data-act="deluser" data-i="${i}">Suppr.</button>` : ''}</span></li>`).join('')}</ul>
@@ -843,13 +858,13 @@ function viewReglages() {
         <label class="f">Nom d'accès<input id="nuLogin" autocapitalize="characters"></label>
         <label class="f">Nom affiché<input id="nuName"></label>
         <label class="f">Rôle<select id="nuRole"><option value="grade">Gradé</option><option value="admin">Administrateur</option></select></label>
-      </div><div class="actions"><button class="btn primary" data-act="adduser">Ajouter</button></div></div>`;
+      </div><div class="actions"><button class="btn primary" data-act="adduser">Ajouter</button></div>`);
   }
 
-  h += `<div class="card"><h2>Sauvegarde</h2>
+  h += fold('sauv', `Sauvegarde`, `
     <div class="row"><button class="btn" data-act="export">Exporter (.json)</button>
     <label class="btn">Importer…<input type="file" accept=".json,application/json" id="importFile" hidden></label>
-    ${isAdmin() ? '<button class="btn danger" data-act="reset">Tout réinitialiser</button>' : ''}</div></div>`;
+    ${isAdmin() ? '<button class="btn danger" data-act="reset">Tout réinitialiser</button>' : ''}</div>`);
   return h;
 }
 
@@ -869,6 +884,9 @@ function viewDev() {
       <li><small>Synchro</small><b>${esc(Sync.status)} · jeton ${Sync.token ? 'local' : state.cfg && state.cfg.tk ? 'partagé' : 'non'} · sha ${esc((Sync.sha || '—').slice(0, 7))}</b></li>
       <li><small>Semaine / index</small><b>${ui.week} · ${E.weekIndex(state, ui.week)} · matin ${E.morningGroup(state, ui.week)}</b></li>
     </ul>
+    <h3 class="sub">Code oublié : réinitialiser un accès</h3>
+    <div class="row"><label class="f">Accès<select id="devUser">${state.users.map((u, i) => `<option value="${i}">${esc(u.login)}${u.hash ? '' : ' (pas encore de code)'}</option>`).join('')}</select></label></div>
+    <div class="actions"><button class="btn" data-act="devreset">Réinitialiser le code</button></div>
     <div class="row" style="margin-top:8px">
       <button class="btn" data-act="devtest">Auto-test semaine</button>
       <button class="btn" data-act="devgen4">Générer 4 semaines</button>
@@ -886,7 +904,7 @@ function selfTest(W) {
   E.coverage(state, W).forEach((c, d) => { if (c.unfilled.length) out.push(`${E.DAYS[d]} : non pourvu ${c.unfilled.join(', ')}`); });
   for (const id in wk.cells) {
     const row = wk.cells[id], r = row.filter(c => E.REST_CODES.has(c)).length;
-    if (r < state.settings.restDays && !row.some(c => c === 'CA' || c === 'M')) out.push(`${id} : ${r} repos`);
+    if (r < state.settings.restDays && !row.some(c => c === 'CA' || c === 'M' || c === 'AT')) out.push(`${id} : ${r} repos`);
   }
   for (let d = 0; d < 7; d++) {
     E.checkDay(state, W, d).forEach(m => out.push(`${E.DAYS[d]} : ${m}`));
@@ -1068,6 +1086,7 @@ function viewMaladie() {
   const past = list.filter(x => x.to && x.to < today).sort((a, b) => b.to.localeCompare(a.to)).slice(0, 20);
   const span = x => `du ${dmy(x.from)} ${x.to ? 'au ' + dmy(x.to) : '— <b>fin indéterminée</b>'}`;
   let h = `<div class="card"><h2>Nouvel arrêt maladie</h2>
+    <label class="f">Type<select id="skType"><option value="M">Maladie (M)</option><option value="AT">Accident du travail (AT)</option></select></label>
     <label class="f">Fonctionnaire<select id="skId">${ids.map(id => `<option>${id}</option>`).join('')}</select></label>
     <div class="row">
       <label class="f">Début<input type="date" id="skFrom" value="${today}"></label>
@@ -1076,7 +1095,7 @@ function viewMaladie() {
     <label class="chk"><input type="checkbox" id="skOpen"> Indéterminé (en maladie toutes les semaines jusqu'à ce qu'une fin soit saisie)</label>
     <button class="btn primary wide" data-act="addsick">Enregistrer</button>
     <p class="hint">Les jours concernés passent en M dans les semaines déjà générées et dans toutes celles qui seront générées. Une vacation libérée s'affiche en ⚠ à pourvoir.</p></div>`;
-  h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(x => `<li class="rq"><span><b>${x.id}</b> · <span class="pill v-M">M</span> ${span(x)}<br><small>Saisi par ${esc(x.by)} le ${fmtDT(x.at)}</small>
+  h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(x => `<li class="rq"><span><b>${x.id}</b> · <span class="pill v-${x.code || 'M'}">${x.code || 'M'}</span> ${span(x)}<br><small>Saisi par ${esc(x.by)} le ${fmtDT(x.at)}</small>
       <span class="row" style="margin:6px 0 0"><input type="date" id="skEnd${x.i}" value="${x.to || today}" style="width:auto;padding:6px"><button class="btn small" data-act="sickend" data-i="${x.i}">${x.to ? 'Changer la fin' : 'Fixer la fin'}</button></span></span>
       <button class="btn small danger" data-act="sickdel" data-i="${x.i}">Suppr.</button></li>`).join('') || '<li><small>Aucun arrêt en cours.</small></li>'}</ul></div>`;
   if (past.length) h += `<div class="card"><h2>Terminés</h2><ul class="list">${past.map(x => `<li><span><b>${x.id}</b> ${span(x)}</span><button class="btn small danger" data-act="sickdel" data-i="${x.i}">Suppr.</button></li>`).join('')}</ul></div>`;
@@ -1174,7 +1193,7 @@ function openDay(d) {
   const with_ = code => Object.keys(wk.cells).filter(id => wk.cells[id][d] === code);
   const line = (lbl, ids) => `<p><b>${lbl} (${ids.length})</b><br><small>${ids.join(', ') || '—'}</small></p>`;
   openModal(`<h3>${dayLabel(W, d)}</h3>${line('Dispo', with_('DISPO'))}${line('Dispo 2', with_('DISPO2'))}${line('Repos', with_('R'))}${line('Repos compensateur', with_('RC'))}
-    ${line('Congé annuel', with_('CA'))}${line('Maladie', with_('M'))}<div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
+    ${line('Congé annuel', with_('CA'))}${line('Maladie', with_('M'))}${line('Accident du travail', with_('AT'))}<div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
 }
 
 function openLogin(step, login) {
@@ -1244,6 +1263,22 @@ const ACTIONS = {
     commit(`Suppression ${id}`); render(); toast(r.freed.length ? `${id} supprimé — ${r.freed.length} poste(s) à pourvoir` : `${id} supprimé`);
   },
   tedit(el) { openTile(el.dataset.id); },
+  addrf() {
+    const id = $('#rfId').value, days = [...document.querySelectorAll('.rfDay:checked')].map(c => +c.value);
+    if (!id) return; if (!days.length) return toast('Coche au moins un jour');
+    state.settings.restFixed = Object.assign({}, state.settings.restFixed, { [id]: days });
+    E.log(state, by(), 'Repos fixes', `${id} : ${days.map(d => E.DAYS[d]).join(', ')}`);
+    commit(`Repos fixes ${id}`); render(); toast(`${id} : repos ${days.map(d => E.DAYS[d]).join(' + ')} — régénère les semaines à venir`);
+  },
+  delrf(el) {
+    const id = el.dataset.id; state.settings.restFixed = Object.assign({}, state.settings.restFixed); delete state.settings.restFixed[id];
+    E.log(state, by(), 'Repos fixes', `${id} : retirés`); commit(`Repos fixes ${id} retirés`); render();
+  },
+  devreset() {
+    const u = state.users[+$('#devUser').value]; if (!u) return;
+    if (!confirm(`Réinitialiser le code de ${u.login} ? Il en recréera un à sa prochaine connexion.`)) return;
+    u.hash = null; E.log(state, by(), 'Accès', `Code réinitialisé (mode dev) : ${u.login}`); commit(`Accès ${u.login}`); render(); toast(`Code de ${u.login} réinitialisé`);
+  },
   tadd(el) {
     const g = el.dataset.g, inp = $('#nw' + g), id = normId(inp.value);
     if (!id) { inp.focus(); return toast('Saisis l\'indicatif à créer'); }
@@ -1280,6 +1315,13 @@ const ACTIONS = {
     const inf = state.info[id];
     document.querySelectorAll('.teF').forEach(c => { inf[c.value] = c.checked; });
     if (!inf.grade) inf.chef = false;
+    if (/^JR/.test(id)) inf.jr = true;
+    const fx = state.settings.fixed = Object.assign({}, state.settings.fixed), wasCS = (fx[id] || {}).code === 'CS', isCS = $('#teCS').checked;
+    if (isCS !== wasCS) {
+      const off = [...document.querySelectorAll('.teR:checked')].map(c => +c.value);
+      if (isCS) fx[id] = { code: 'CS', start: '09:00', end: '17:00', off: off.length ? off : [2, 3] }; else delete fx[id];
+      E.log(state, by(), 'Chef de section', `${id} : ${isCS ? 'nommé chef de section' : 'remis dans la rotation'}`); msgs.push(isCS ? `${id} chef de section — régénère les semaines à venir` : `${id} remis dans la rotation`);
+    }
     const rf = [...document.querySelectorAll('.teR:checked')].map(c => +c.value), sR = state.settings;
     const oldRf = ((sR.restFixed || {})[id] || []).join(',');
     sR.restFixed = Object.assign({}, sR.restFixed);
@@ -1627,9 +1669,10 @@ const ACTIONS = {
     const id = $('#skId').value, from = $('#skFrom').value, open = $('#skOpen').checked, to = open ? null : $('#skTo').value;
     if (!id || !from) return toast('Fonctionnaire ou date manquant');
     if (to && to < from) return toast('La fin est avant le début');
-    const freed = E.addSick(state, { id, from, to, by: by(), at: new Date().toISOString() }, by());
+    const code = $('#skType').value;
+    const freed = E.addSick(state, { id, from, to, code, by: by(), at: new Date().toISOString() }, by());
     commit(`Maladie ${id}`); render();
-    toast(freed.length ? `${id} en maladie — à pourvoir : ${freed.slice(0, 3).join(', ')}${freed.length > 3 ? '…' : ''}` : `${id} en maladie`);
+    toast(freed.length ? `${id} en ${code === 'AT' ? 'accident du travail' : 'maladie'} — à pourvoir : ${freed.slice(0, 3).join(', ')}${freed.length > 3 ? '…' : ''}` : `${id} en ${code === 'AT' ? 'accident du travail' : 'maladie'}`);
   },
   sickend(el) {
     const end = $('#skEnd' + el.dataset.i).value; if (!end) return toast('Date de fin manquante');

@@ -294,3 +294,12 @@ nav.tabs button { position: relative; }
 #tip { position: fixed; z-index: 120; max-width: 260px; padding: 7px 10px; border-radius: 9px; background: #f2f5fa; color: #111; font-size: 12.5px; line-height: 1.35;
   white-space: pre-line; pointer-events: none; box-shadow: 0 8px 22px rgba(0,0,0,.45); }
 .tile .fl .f-rf { color: #a7f3d0; }
+details.card.fold > summary { display: flex; align-items: center; gap: 8px; list-style: none; padding: 0; margin: 0; }
+details.card.fold > summary::-webkit-details-marker { display: none; }
+details.card.fold > summary h2 { margin: 0; flex: 1; }
+details.card.fold > summary::after { content: "›"; font-size: 20px; line-height: 1; color: var(--muted); transform: rotate(90deg); transition: transform .15s; }
+details.card.fold[open] > summary::after { transform: rotate(-90deg); }
+details.card.fold[open] > summary { margin-bottom: 10px; }
+details.card.fold .tagv { color: var(--muted); font-size: 12px; background: var(--card2); padding: 2px 8px; border-radius: 10px; }
+.v-AT   { background: rgba(249,115,22,.26);  color: #fed7aa; }
+.tile .fl .f-cs { color: var(--gold); }

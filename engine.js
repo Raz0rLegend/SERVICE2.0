@@ -43,9 +43,10 @@
     CS:    { label: 'Chef de section', work: true },
     CA:    { label: 'Congé annuel', work: false },
     M:     { label: 'Maladie', work: false },
+    AT:    { label: 'Accident du travail', work: false },
   };
   const REST_CODES = new Set(['R', 'RC']);           // comptent comme jours de repos
-  const ABSENT = new Set(['R', 'RC', 'CA', 'M']);    // pas en service
+  const ABSENT = new Set(['R', 'RC', 'CA', 'M', 'AT']);    // pas en service
   const SHIFT_HOURS = { M: { start: '05:00', end: '13:00' }, A: { start: '13:00', end: '20:00' } };
   const DISPO_CODES = ['DISPO', 'DISPO2'];         // 1 de chaque par créneau et par jour
   const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
@@ -219,13 +220,13 @@
     const order = s.order[g];
     if (grade) { let pos = 0; order.forEach((x, i) => { if ((s.info[x] || {}).grade) pos = i + 1; }); order.splice(pos, 0, id); }
     else order.push(id);
-    s.info[id] = { grade, cp: !!opt.cp, f: !!opt.f, jr: !!opt.jr };
+    s.info[id] = { grade, cp: !!opt.cp, f: !!opt.f, jr: !!opt.jr || /^JR/.test(id) };
     if (grade && !(s.users || []).some(u => normId(u.login) === id)) s.users.push({ login: id, name: id, role: 'grade', hash: null });
     // semaines déjà publiées (à partir de cette semaine) : le nouveau est en repos en attendant une génération
     const from = mondayOf(todayISO());
     Object.keys(s.weeks).forEach(W => { if (W >= from && !s.weeks[W].cells[id]) s.weeks[W].cells[id] = Array(7).fill('R'); });
     ensureAgents(s);
-    log(s, by, 'Effectif', `${id} créé dans le groupe ${g} (${grade ? 'gradé' : opt.jr ? 'junior' : 'agent'}${opt.cp ? ', CP' : ''}${opt.f ? ', F' : ''})`);
+    log(s, by, 'Effectif', `${id} créé dans le groupe ${g} (${grade ? 'gradé' : s.info[id].jr ? 'junior' : 'agent'}${opt.cp ? ', CP' : ''}${opt.f ? ', F' : ''})`);
     return { ok: true, id, g };
   }
   // déplace un fonctionnaire dans la liste de priorité, éventuellement vers l'autre groupe
@@ -307,6 +308,7 @@
   const isGrade = (s, id) => !!(s.info[id] && s.info[id].grade);
   const isF = (s, id) => !!(s.info[id] && s.info[id].f);
   const isCp = (s, id) => !!(s.info[id] && s.info[id].cp);
+  const isJr = (s, id) => !!(s.info[id] && s.info[id].jr);
   const isWork = c => !!c && !ABSENT.has(c);
   // ce qu'une personne a le droit de tenir
   function canHold(s, id, code) {
@@ -378,7 +380,7 @@
         grid[id] = [];
         for (let d = 0; d < 7; d++) {
           const date = addDays(W, d), L = s.locks[key(id, date)];
-          grid[id][d] = L ? L.code : sickOn(s, id, date) ? 'M' : (forcedOn(s, id, date) || null);
+          grid[id][d] = L ? L.code : sickOn(s, id, date) ? sickCode(s, id, date) : (forcedOn(s, id, date) || null);
         }
       });
       // 1b. Hors rotation (ex. chef de section) : horaire fixe, jamais dans le tirage général
@@ -408,7 +410,17 @@
           const needRest = Math.max(0, st.restDays - row.filter(c => REST_CODES.has(c)).length);
           added[id] = 0; maxAdd[id] = Math.max(0, free - needRest);
         });
-        const total = [0, 1, 2, 3, 4, 5, 6].reduce((t, d) => t + Math.max(0, needOf(d)), 0);
+        // besoin de chaque jour ; si l'effectif ne suffit pas, le manque est réparti sur toute la semaine
+        // (jamais un week-end entier sans gradé parce que la semaine a tout absorbé)
+        const alreadyOn = d => pool.filter(id => { const c = grid[id][d], v = vacOf(s, c); return isWork(c) && c !== 'W' && !(v && v.shift !== shift); }).length;
+        const raw = [0, 1, 2, 3, 4, 5, 6].map(d => Math.max(0, needOf(d) - alreadyOn(d)));
+        const cap = pool.reduce((t, id) => t + maxAdd[id], 0);
+        let lvl = raw.slice();
+        if (raw.reduce((a, b) => a + b, 0) > cap) {
+          lvl = raw.map(() => 0); let left = cap, moved = true;
+          while (left > 0 && moved) { moved = false; for (let k = 0; k < 7 && left > 0; k++) { const d = mod(k + wi * 3, 7); if (lvl[d] < raw[d]) { lvl[d]++; left--; moved = true; } } }
+        }
+        const total = lvl.reduce((a, b) => a + b, 0);
         const rot = id => mod(idx[id] + wi * 13, n);
         // quota de jours équitable : chacun reçoit la même part (± 1 jour, qui tourne chaque semaine)
         const quota = {};
@@ -418,8 +430,7 @@
         byRot.forEach(id => { quota[id] = Math.min(maxAdd[id], base + (extra > 0 ? 1 : 0)); if (extra > 0) extra--; });
         const short = [];
         for (let d = 0; d < 7; d++) {
-          const already = pool.filter(id => { const c = grid[id][d], v = vacOf(s, c); return isWork(c) && c !== 'W' && !(v && v.shift !== shift); }).length;
-          let need = needOf(d) - already;
+          let need = lvl[d];
           const cands = pool.filter(id => grid[id][d] === null && added[id] < maxAdd[id]);
           // le plus en retard sur son quota passe d'abord (jours restants comptés), puis blocs de jours consécutifs
           const urg = id => { let free = 0; for (let k = d; k < 7; k++) if (grid[id][k] === null) free++; return (quota[id] - added[id]) / Math.max(1, free); };
@@ -431,7 +442,7 @@
             for (const id of cands) { if (cpNeed <= 0 || need <= 0) break; if (isCp(s, id) && grid[id][d] === null) { take(id); cpNeed--; } }
           }
           for (const id of cands) { if (need <= 0) break; if (grid[id][d] === null) take(id); }
-          short[d] = Math.max(0, need);
+          short[d] = Math.max(0, raw[d] - lvl[d] + need);
         }
         return short;
       };
@@ -473,12 +484,40 @@
         const prevCode = id => d > 0 ? grid[id][d - 1] : (prevWk && prevWk.cells[id] ? prevWk.cells[id][6] : null);
         const drop = droppable(s);
         const agentSlots = slotsByPrio.filter(v => !isRestricted(s, v) && !drop.includes(v)).concat(slotsByPrio.filter(v => drop.includes(v)));
+        // secteurs (SBM, MV, WURT d'un même horaire) : pas que des filles, pas que des juniors
+        const sector = v => { const m = /^(SBM|MV|WURT)\d/.exec(v); return m ? m[1] + '|' + (vacOf(s, v) || {}).block : null; };
+        const psOfShift = daySlots[d].filter(x => PS.has(x));
+        // un titulaire par secteur d'abord (le moins ancien des titulaires dispo, pour ne pas priver les plus anciens des meilleures vacations)
+        const seenSec = new Set();
+        for (const v of agentSlots) {
+          const sec = sector(v); if (!sec || seenSec.has(sec)) continue; seenSec.add(sec);
+          const slots = agentSlots.filter(x => sector(x) === sec);
+          if (slots.some(x => (holders[x] || []).some(y => y !== '?' && !isJr(s, y)))) continue;
+          const t = aW.slice().reverse().find(id => grid[id][d] === 'W' && !isJr(s, id) && !(HEAVY.test(v) && HEAVY.test(prevCode(id) || '')))
+            || aW.slice().reverse().find(id => grid[id][d] === 'W' && !isJr(s, id));
+          const slot = slots.find(x => free(x) > 0);
+          if (t && slot && aW.some(id => grid[id][d] === 'W' && isJr(s, id))) put(t, slot);
+        }
         for (const v of agentSlots) {
           while (free(v) > 0) {
-            const crew = holders[v] || [];
+            const crew = (holders[v] || []).filter(x => x !== '?');
             const okId = id => grid[id][d] === 'W' && (!PS.has(v) || !isF(s, id) || !crew.some(x => isF(s, x)));
-            const c = (HEAVY.test(v) && aW.find(id => okId(id) && !HEAVY.test(prevCode(id) || ''))) || aW.find(okId);
-            if (!c) break;
+            const cands = aW.filter(okId);
+            if (!cands.length) break;
+            const sec = sector(v), peers = sec ? daySlots[d].filter(x => x !== v && sector(x) === sec) : [];
+            const peerIds = peers.flatMap(x => (holders[x] || []).filter(y => y !== '?'));
+            const lastOfSec = sec && peers.every(x => free(x) <= 0) && free(v) === 1 && peerIds.length > 0;
+            const needF = PS.has(v) && !psOfShift.some(x => (holders[x] || []).some(y => y !== '?' && isF(s, y)));
+            const agentMate = PS.has(v) && crew.length && crew.every(x => !isGrade(s, x));
+            const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0)
+              + (PS.has(v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
+              + (lastOfSec && isF(s, id) && peerIds.every(x => isF(s, x)) ? 3 : 0)
+              + (sec && isJr(s, id) && !peerIds.some(x => !isJr(s, x)) && cands.some(x => !isJr(s, x)) ? 3 : 0)
+              + (needF && !isF(s, id) && cands.some(x => isF(s, x)) ? 2 : 0);
+            // PS entre deux agents : le plus grand écart d'ancienneté possible (le moins ancien rejoint le plus ancien)
+            const ord = agentMate ? cands.slice().reverse() : cands;
+            let c = ord[0], best = pen(c);
+            for (const id of ord) { const p = pen(id); if (p < best) { best = p; c = id; } }
             put(c, v);
           }
         }
@@ -530,6 +569,7 @@
       if (crew.length > capOf(s, v)) out.push(`${v} : ${crew.length} personnes pour ${capOf(s, v)} place(s)`);
       if (PS.has(v) && crew.filter(id => isGrade(s, id)).length > 1) out.push(`${v} : deux gradés (${crew.join(' + ')})`);
       if (PS.has(v) && crew.filter(id => isF(s, id)).length > 1) out.push(`${v} : deux filles (${crew.join(' + ')})`);
+      if (PS.has(v) && crew.filter(id => isJr(s, id)).length > 1) out.push(`${v} : deux juniors (${crew.join(' + ')})`);
     }
     return out;
   }
@@ -678,6 +718,9 @@
 
   // ---------- Maladies ----------
   const sickOn = (s, id, date) => (s.sick || []).some(x => x.id === id && x.from <= date && (!x.to || date <= x.to));
+  // code de l'arrêt : M (maladie) ou AT (accident du travail)
+  const sickCode = (s, id, date) => { const x = (s.sick || []).find(x => x.id === id && x.from <= date && (!x.to || date <= x.to)); return x ? (x.code || 'M') : null; };
+  const SICK = ['M', 'AT'];
   // passe en M les jours concernés des semaines déjà générées (les verrous sont respectés)
   function applySick(s, x, by) {
     const freed = [];
@@ -685,8 +728,9 @@
       const row = s.weeks[W].cells[x.id]; if (!row) return;
       for (let d = 0; d < 7; d++) {
         const date = addDays(W, d);
-        if (date < x.from || (x.to && date > x.to) || s.locks[key(x.id, date)] || row[d] === 'M') continue;
-        const old = row[d]; setCell(s, W, x.id, d, 'M', by);
+        const code = x.code || 'M';
+        if (date < x.from || (x.to && date > x.to) || s.locks[key(x.id, date)] || row[d] === code) continue;
+        const old = row[d]; setCell(s, W, x.id, d, code, by);
         if (vacOf(s, old)) freed.push(`${old} du ${date}`);
       }
     });
@@ -694,7 +738,7 @@
   }
   function addSick(s, x, by) {
     s.sick.push(x);
-    log(s, by, 'Maladie', `${x.id} du ${x.from} ${x.to ? 'au ' + x.to : '(fin indéterminée)'}`);
+    log(s, by, x.code === 'AT' ? 'Accident du travail' : 'Maladie', `${x.id} du ${x.from} ${x.to ? 'au ' + x.to : '(fin indéterminée)'}`);
     return applySick(s, x, by);
   }
   // fin de maladie : les jours en M après la fin repassent en repos (à réaffecter si besoin)
@@ -703,7 +747,7 @@
     x.to = end < x.from ? x.from : end;
     Object.keys(s.weeks).forEach(W => {
       const row = s.weeks[W].cells[x.id]; if (!row) return;
-      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (date > x.to && row[d] === 'M' && !sickOn(s, x.id, date) && !s.locks[key(x.id, date)]) setCell(s, W, x.id, d, 'R', by); }
+      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (date > x.to && SICK.includes(row[d]) && !sickOn(s, x.id, date) && !s.locks[key(x.id, date)]) setCell(s, W, x.id, d, 'R', by); }
     });
     log(s, by, 'Maladie', `${x.id} : fin le ${x.to}`);
   }
@@ -712,7 +756,7 @@
     s.sick.splice(i, 1);
     Object.keys(s.weeks).forEach(W => {
       const row = s.weeks[W].cells[x.id]; if (!row) return;
-      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (row[d] === 'M' && date >= x.from && (!x.to || date <= x.to) && !sickOn(s, x.id, date) && !s.locks[key(x.id, date)]) setCell(s, W, x.id, d, 'R', by); }
+      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (SICK.includes(row[d]) && date >= x.from && (!x.to || date <= x.to) && !sickOn(s, x.id, date) && !s.locks[key(x.id, date)]) setCell(s, W, x.id, d, 'R', by); }
     });
     log(s, by, 'Maladie', `${x.id} : arrêt du ${x.from} supprimé`);
   }
@@ -858,7 +902,7 @@
     weekIndex, morningGroup, shiftOf, shiftFor, forcedOn,
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
-    sickOn, addSick, endSick, delSick, swapIds,
+    sickOn, sickCode, addSick, endSick, delSick, swapIds,
     OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd, fillGaps, usedDays, balance, setBalance,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
