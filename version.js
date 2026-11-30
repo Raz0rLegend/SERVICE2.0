@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.26';
+window.APP_VERSION = '1.0.27';
 window.CHANGELOG = [
+  {
+    v: '1.0.27', date: '2026-11-30',
+    items: [
+      'Réglages → Cycle et règles : nombre minimum de filles dans les 4 PS du matin et dans les 4 PS de l\'après-midi (1 par défaut), et nombre de jours travaillés par gradé',
+    ],
+  },
   {
     v: '1.0.26', date: '2026-11-30',
     items: [

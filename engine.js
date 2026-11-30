@@ -111,6 +111,7 @@
         // hors rotation : horaire fixe toute l'année (off = jours de repos, 0 = lundi)
         fixed: { A1: { code: 'CS', start: '09:00', end: '17:00', off: [2, 3] } },
         gradePS: GRADE_PS.slice(),          // PS tenus par un gradé
+        minFemPS: 1,                        // filles au minimum dans les 4 PS de chaque créneau (si possible)
         gradeDays: 4,                       // jours travaillés visés par semaine pour un gradé (le surplus va en PS2 / PS3)
         caPerYear: 27,                      // droit annuel de congés (remis à zéro au 1er janvier)
       },
@@ -530,7 +531,8 @@
             const sec = sector(v), peers = sec ? daySlots[d].filter(x => x !== v && sector(x) === sec) : [];
             const peerIds = peers.flatMap(x => (holders[x] || []).filter(y => y !== '?'));
             const lastOfSec = sec && peers.every(x => free(x) <= 0) && free(v) === 1 && peerIds.length > 0;
-            const needF = PS.has(v) && !psOfShift.some(x => (holders[x] || []).some(y => y !== '?' && isF(s, y)));
+            const nF = psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
+            const needF = PS.has(v) && nF < (st.minFemPS != null ? +st.minFemPS : 1);
             const agentMate = PS.has(v) && crew.length && crew.every(x => !isGrade(s, x));
             const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0)
               + (PS.has(v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
