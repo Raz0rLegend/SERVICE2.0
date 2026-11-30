@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.3.3';
+window.APP_VERSION = '1.3.4';
 window.CHANGELOG = [
+  {
+    v: '1.3.4', date: '2026-11-30',
+    items: [
+      'Effectif : glisser une tuile à la souris est plus précis (elle s\'insère là où est le pointeur, même entre deux tuiles) ; elle ne part plus en bas de liste quand le pointeur passe sur un interstice ; Échap annule le déplacement',
+      'Fenêtre d\'une tuile : nouveau champ « Rang » pour placer directement un fonctionnaire (ex. 12e du groupe)',
+    ],
+  },
   {
     v: '1.3.3', date: '2026-11-30',
     items: [

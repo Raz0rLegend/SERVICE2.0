@@ -651,7 +651,7 @@ function effectifBoard() {
       <div class="tadd"><input id="nw${g}" placeholder="Nouvel indicatif" autocapitalize="characters" autocomplete="off"><button class="tb blue" data-act="tadd" data-g="${g}">＋ Ajouter</button></div></div>`;
   };
   return `<div class="card"><h2>Effectif et priorité</h2>
-    <p class="hint">Du plus prioritaire (en haut) au moins prioritaire. <b>Glisse une tuile</b> par sa poignée ⠿ pour la classer ou la faire passer dans l'autre groupe. <b>Touche l'indicatif</b> pour le renommer, changer son groupe ou ses cases (★ gradé, CP, F, chef, junior) et ses jours de repos fixes. <b>✕</b> deux fois pour supprimer. Après un changement de groupe, régénère les semaines à venir.</p>
+    <p class="hint">Du plus prioritaire (en haut) au moins prioritaire. <b>Glisse une tuile</b> par sa poignée ⠿ pour la classer ou la faire passer dans l'autre groupe. <b>Touche l'indicatif</b> pour le renommer, changer son groupe, son rang ou ses cases (★ gradé, CP, F, chef, junior) et ses jours de repos fixes. <b>✕</b> deux fois pour supprimer. Après un changement de groupe, régénère les semaines à venir.</p>
     <div class="board">${col('A')}${col('B')}</div></div>`;
 }
 function openTile(id) {
@@ -660,6 +660,7 @@ function openTile(id) {
     <div class="row">
       <label class="f">Indicatif<input id="teId" value="${esc(id)}" autocapitalize="characters" autocomplete="off"></label>
       <label class="f">Groupe<select id="teG">${E.GROUPS.map(x => `<option ${x === g ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label class="f">Rang<input type="number" id="teRk" min="1" max="${state.order[g].length}" value="${state.order[g].indexOf(id) + 1}"></label>
     </div>
     <div class="row">${FLAGS.map(([k, t, l]) => `<label class="mini"><input type="checkbox" class="teF" value="${k}" ${inf[k] ? 'checked' : ''}>${t} ${l}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="teCS" ${cs ? 'checked' : ''}> Chef de section (CS 09h–17h, hors rotation, repos = jours fixes ci-dessous ou mer. + jeu.)</label>
@@ -695,17 +696,28 @@ let delArm = null, delT;
     drag.ghost.style.left = (e.clientX - drag.dx) + 'px'; drag.ghost.style.top = (e.clientY - drag.dy) + 'px';
     const pb = pageBody(), br = pb.getBoundingClientRect();
     if (e.clientY < br.top + 50) pb.scrollTop -= 14; else if (e.clientY > br.bottom - 50) pb.scrollTop += 14;
+    // colonne visée : celle sous le pointeur (ou la plus proche horizontalement) ; on ne bouge pas l'emplacement hors du tableau
     drag.ghost.style.display = 'none';
     const under = document.elementFromPoint(e.clientX, e.clientY);
     drag.ghost.style.display = '';
-    const tile = under && under.closest('.tile:not(.ph):not(.lift)'), box = under && under.closest('.tiles');
-    if (tile && tile.closest('.board')) { const r = tile.getBoundingClientRect(); if (e.clientY < r.top + r.height / 2) tile.before(drag.ph); else tile.after(drag.ph); }
-    else if (box && !tile) box.appendChild(drag.ph);
+    const col = under && under.closest('.bcol');
+    let box = col ? col.querySelector('.tiles') : null;
+    if (!box) {
+      const boxes = [...document.querySelectorAll('.board .tiles')], hit = boxes.find(b => { const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right; });
+      if (!hit) return;
+      box = hit;
+    }
+    // emplacement = avant la première tuile dont le milieu est sous le pointeur (les interstices et l'emplacement lui-même ne renvoient plus en bas de liste)
+    const tiles = [...box.querySelectorAll('.tile:not(.ph):not(.lift)')];
+    const next = tiles.find(t => { const r = t.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    if (next) { if (drag.ph.nextElementSibling !== next) next.before(drag.ph); }
+    else if (box.lastElementChild !== drag.ph) box.appendChild(drag.ph);
   }, { passive: false });
-  const end = () => {
+  const end = (e, cancel) => {
     if (!drag) return;
     const d = drag; drag = null;
     if (!d.on) return;
+    if (cancel) { d.ghost.remove(); d.ph.remove(); d.t.classList.remove('lift'); return; }   // glissement interrompu : rien ne bouge
     d.ghost.remove(); d.t.classList.remove('lift');
     const box = d.ph.closest('.tiles'), g = box.dataset.g;
     const idx = [...box.children].filter(x => x !== d.t).indexOf(d.ph);
@@ -715,7 +727,8 @@ let delArm = null, delT;
     commit(r.moved ? `${d.id} → groupe ${g}` : `Priorité ${d.id}`); render();
     toast(r.moved ? `${d.id} passe dans le groupe ${g} — régénère les semaines à venir` : `${d.id} : rang ${idx + 1}`);
   };
-  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  document.addEventListener('pointerup', e => end(e)); document.addEventListener('pointercancel', e => end(e, true));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && drag) end(e, true); });
 })();
 
 // ---------- Réglages ----------
@@ -1367,7 +1380,9 @@ const ACTIONS = {
     sR.restFixed = Object.assign({}, sR.restFixed);
     if (rf.length) sR.restFixed[id] = rf; else delete sR.restFixed[id];
     if (rf.join(',') !== oldRf) { E.log(state, by(), 'Repos fixes', `${id} : ${rf.map(d => E.DAYS[d]).join(', ') || 'aucun'}`); msgs.push(`repos fixes ${rf.map(d => E.DAYS[d]).join('-') || 'retirés'} — régénère les semaines à venir`); }
-    if (g !== E.groupOf(id, state)) { E.moveAgentTo(state, id, g, state.order[g].length, by()); msgs.push(`groupe ${g} — régénère les semaines à venir`); }
+    const rk = Math.max(1, Math.round(+$('#teRk').value || 1)) - 1;
+    if (g !== E.groupOf(id, state)) { E.moveAgentTo(state, id, g, Math.min(rk, state.order[g].length), by()); msgs.push(`groupe ${g} (rang ${Math.min(rk, state.order[g].length) + 1}) — régénère les semaines à venir`); }
+    else if (rk !== state.order[g].indexOf(id)) { E.moveAgentTo(state, id, g, rk, by()); msgs.push(`rang ${Math.min(rk + 1, state.order[g].length)}`); }
     E.ensureAgents(state);
     E.log(state, by(), 'Effectif', `${id} : ${FLAGS.filter(([k]) => inf[k]).map(([, t]) => t).join(' ') || 'agent'}`);
     commit(`Fonctionnaire ${id}`); closeModal(); render(); toast(msgs.length ? msgs.join(' · ') : `${id} enregistré`);
