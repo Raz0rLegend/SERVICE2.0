@@ -215,8 +215,8 @@ async function hashCode(login, code) {
 }
 
 // ---------- Rendu principal ----------
-const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies et accidents du travail', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
-const GRADE_PAGES = ['urgence', 'maladie', 'reglages', 'demandes', 'histo', 'dev', 'svc'];
+const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies et accidents du travail', conges: 'Congés annuels (CA)', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
+const GRADE_PAGES = ['urgence', 'maladie', 'conges', 'reglages', 'demandes', 'histo', 'dev', 'svc'];
 // un gradé a changé l'indicatif de ce téléphone : on suit le changement
 function followRenames() {
   if (!ui.me) return;
@@ -280,6 +280,7 @@ const ICON = {
   sick: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>',
   plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   alert: '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -292,7 +293,8 @@ function renderDrawer() {
     h += '<div class="dsect">Gestion</div>';
     h += go('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
     h += go('urgence', 'alert', 'Services d\'urgence / CHPG', (state.urgents || []).filter(u => E.uEnd(u) >= E.todayISO()).length || '');
-    h += go('maladie', 'sick', 'Maladies / AT', (state.sick || []).filter(x => !x.to || x.to >= E.todayISO()).length || '');
+    h += go('maladie', 'sick', 'Maladies / AT', (state.sick || []).filter(x => x.code !== 'CA' && (!x.to || x.to >= E.todayISO())).length || '');
+    h += go('conges', 'sun', 'Congés (CA)', (state.sick || []).filter(x => x.code === 'CA' && x.to >= E.todayISO()).length || '');
     h += go('histo', 'clock', 'Historique des modifications');
     h += go('reglages', 'gear', 'Réglages');
     if (isAdmin()) h += go('svc', 'key', 'Code service', Crypt.code ? 'défini' : 'à définir');
@@ -1086,7 +1088,7 @@ function viewUrgence() {
 // ---------- Maladies (outil gradés) ----------
 function viewMaladie() {
   const today = E.todayISO(), ids = E.allAgents(state);
-  const list = (state.sick || []).map((x, i) => Object.assign({ i }, x));
+  const list = (state.sick || []).map((x, i) => Object.assign({ i }, x)).filter(x => x.code !== 'CA');
   const cur = list.filter(x => !x.to || x.to >= today).sort((a, b) => a.from.localeCompare(b.from));
   const past = list.filter(x => x.to && x.to < today).sort((a, b) => b.to.localeCompare(a.to)).slice(0, 20);
   const span = x => `du ${dmy(x.from)} ${x.to ? 'au ' + dmy(x.to) : '— <b>fin indéterminée</b>'}`;
@@ -1108,7 +1110,32 @@ function viewMaladie() {
 }
 
 const VIEWS = { ops: viewOps, agents: viewAgents, moi: viewMoi };
-const PAGES = { urgence: viewUrgence, newreq: viewNewreq, maladie: viewMaladie, notifs: viewNotifs, reglages: viewReglages, demandes: viewDemandes, histo: viewHisto, about: viewAbout, dev: viewDev, svc: viewSvc };
+// ---------- Congés annuels (outil gradés) ----------
+function viewConges() {
+  const today = E.todayISO(), ids = E.allAgents(state), y = today.slice(0, 4);
+  const list = (state.sick || []).map((x, i) => Object.assign({ i }, x)).filter(x => x.code === 'CA');
+  const cur = list.filter(x => x.to >= today).sort((a, b) => a.from.localeCompare(b.from));
+  const past = list.filter(x => x.to < today).sort((a, b) => b.to.localeCompare(a.to)).slice(0, 20);
+  const nDays = x => Math.round((E.parse(x.to) - E.parse(x.from)) / 864e5) + 1;
+  const span = x => `du ${dmy(x.from)} au ${dmy(x.to)} · ${nDays(x)} j`;
+  const rest = id => { const b = E.balance(state, id, y); return `<small${b.ca < 0 ? ' style="color:var(--danger)"' : ''}>${b.ca} CA restant(s) en ${y}</small>`; };
+  let h = `<div class="card"><h2>Poser des congés</h2>
+    <label class="f">Fonctionnaire<select id="caId">${ids.map(id => `<option>${id}</option>`).join('')}</select></label>
+    <div class="row">
+      <label class="f">Du<input type="date" id="caFrom" value="${today}"></label>
+      <label class="f">Au<input type="date" id="caTo" value="${today}"></label>
+    </div>
+    <label class="f">Motif (facultatif)<input id="caMotif" maxlength="80" placeholder="ex. vacances d'été"></label>
+    <button class="btn primary wide" data-act="addca">Enregistrer</button>
+    <p class="hint">Les jours passent en CA dans les semaines déjà générées et dans celles qui le seront (verrous respectés). Ils sont décomptés du droit annuel (colonne CA · RC de « Par agent »). Une vacation libérée s'affiche en ⚠ à pourvoir.</p></div>`;
+  h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(x => `<li class="rq"><span><b>${x.id}</b> · <span class="pill v-CA">CA</span> ${span(x)}${x.motif ? `<br><small>${esc(x.motif)}</small>` : ''}<br>${rest(x.id)}<br><small>Saisi par ${esc(x.by)} le ${fmtDT(x.at)}</small>
+      <span class="row" style="margin:6px 0 0"><input type="date" id="caEnd${x.i}" value="${x.to}" style="width:auto;padding:6px"><button class="btn small" data-act="caend" data-i="${x.i}">Changer la fin</button></span></span>
+      <button class="btn small danger" data-act="cadel" data-i="${x.i}">Suppr.</button></li>`).join('') || '<li><small>Aucun congé posé.</small></li>'}</ul></div>`;
+  if (past.length) h += `<div class="card"><h2>Passés</h2><ul class="list">${past.map(x => `<li><span><b>${x.id}</b> ${span(x)}</span><button class="btn small danger" data-act="cadel" data-i="${x.i}">Suppr.</button></li>`).join('')}</ul></div>`;
+  return h;
+}
+
+const PAGES = { conges: viewConges, urgence: viewUrgence, newreq: viewNewreq, maladie: viewMaladie, notifs: viewNotifs, reglages: viewReglages, demandes: viewDemandes, histo: viewHisto, about: viewAbout, dev: viewDev, svc: viewSvc };
 
 function moveAgent(g, id, to) {
   const o = state.order[g], i = o.indexOf(id);
@@ -1687,6 +1714,28 @@ const ACTIONS = {
     const freed = E.addSick(state, { id, from, to, code, by: by(), at: new Date().toISOString() }, by());
     commit(`Maladie ${id}`); render();
     toast(freed.length ? `${id} en ${code === 'AT' ? 'accident du travail' : 'maladie'} — à pourvoir : ${freed.slice(0, 3).join(', ')}${freed.length > 3 ? '…' : ''}` : `${id} en ${code === 'AT' ? 'accident du travail' : 'maladie'}`);
+  },
+  addca() {
+    const id = $('#caId').value; let from = $('#caFrom').value, to = $('#caTo').value;
+    if (!id || !from || !to) return toast('Fonctionnaire ou dates manquants');
+    if (to < from) [from, to] = [to, from];
+    if ((state.sick || []).some(x => x.id === id && x.code === 'CA' && x.from <= to && from <= x.to)) return toast(`${id} a déjà des congés sur cette période`);
+    const freed = E.addSick(state, { id, from, to, code: 'CA', motif: $('#caMotif').value.trim(), by: by(), at: new Date().toISOString() }, by());
+    commit(`Congés ${id}`); render();
+    const b = E.balance(state, id, from.slice(0, 4));
+    toast(`${id} en congés du ${dm(from)} au ${dm(to)} — ${b.ca} CA restant(s)${freed.length ? ` · à pourvoir : ${freed.slice(0, 3).join(', ')}${freed.length > 3 ? '…' : ''}` : ''}`);
+  },
+  caend(el) {
+    const x = state.sick[+el.dataset.i], end = $('#caEnd' + el.dataset.i).value; if (!x || !end) return toast('Date de fin manquante');
+    const old = x.to;
+    E.endSick(state, +el.dataset.i, end, by());
+    // prolongation : les nouveaux jours passent en CA
+    if (end > old) E.addSick(state, state.sick.splice(+el.dataset.i, 1)[0], by());
+    commit(`Congés ${x.id}`); render(); toast('Fin des congés enregistrée');
+  },
+  cadel(el) {
+    if (!confirm('Supprimer ces congés ? Les jours repassent en repos (à réaffecter si besoin).')) return;
+    E.delSick(state, +el.dataset.i, by()); commit('Congés supprimés'); render();
   },
   sickend(el) {
     const end = $('#skEnd' + el.dataset.i).value; if (!end) return toast('Date de fin manquante');

@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.3.0';
+window.APP_VERSION = '1.3.1';
 window.CHANGELOG = [
+  {
+    v: '1.3.1', date: '2026-11-30',
+    items: [
+      'Nouveau menu « Congés (CA) » (sous Maladies / AT) : poser les vacances d\'un fonctionnaire sur une période, changer la fin ou supprimer ; les jours passent en CA dans les semaines générées et à venir, et sont décomptés du droit annuel (solde affiché)',
+    ],
+  },
   {
     v: '1.3.0', date: '2026-11-30',
     items: [

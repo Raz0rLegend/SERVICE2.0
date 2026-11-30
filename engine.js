@@ -775,7 +775,8 @@
   const sickOn = (s, id, date) => (s.sick || []).some(x => x.id === id && x.from <= date && (!x.to || date <= x.to));
   // code de l'arrêt : M (maladie) ou AT (accident du travail)
   const sickCode = (s, id, date) => { const x = (s.sick || []).find(x => x.id === id && x.from <= date && (!x.to || date <= x.to)); return x ? (x.code || 'M') : null; };
-  const SICK = ['M', 'AT'];
+  const SICK = ['M', 'AT', 'CA'];   // absences saisies sur une période : maladie, accident du travail, congés annuels
+  const absLabel = c => (c === 'AT' ? 'Accident du travail' : c === 'CA' ? 'Congés annuels' : 'Maladie');
   // passe en M les jours concernés des semaines déjà générées (les verrous sont respectés)
   function applySick(s, x, by) {
     const freed = [];
@@ -793,7 +794,7 @@
   }
   function addSick(s, x, by) {
     s.sick.push(x);
-    log(s, by, x.code === 'AT' ? 'Accident du travail' : 'Maladie', `${x.id} du ${x.from} ${x.to ? 'au ' + x.to : '(fin indéterminée)'}`);
+    log(s, by, absLabel(x.code), `${x.id} du ${x.from} ${x.to ? 'au ' + x.to : '(fin indéterminée)'}`);
     return applySick(s, x, by);
   }
   // fin de maladie : les jours en M après la fin repassent en repos (à réaffecter si besoin)
@@ -802,18 +803,18 @@
     x.to = end < x.from ? x.from : end;
     Object.keys(s.weeks).forEach(W => {
       const row = s.weeks[W].cells[x.id]; if (!row) return;
-      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (date > x.to && SICK.includes(row[d]) && !sickOn(s, x.id, date) && !s.locks[key(x.id, date)]) setCell(s, W, x.id, d, 'R', by); }
+      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (date > x.to && row[d] === (x.code || 'M') && !sickOn(s, x.id, date) && !s.locks[key(x.id, date)]) setCell(s, W, x.id, d, 'R', by); }
     });
-    log(s, by, 'Maladie', `${x.id} : fin le ${x.to}`);
+    log(s, by, absLabel(x.code), `${x.id} : fin le ${x.to}`);
   }
   function delSick(s, i, by) {
     const x = s.sick[i]; if (!x) return;
     s.sick.splice(i, 1);
     Object.keys(s.weeks).forEach(W => {
       const row = s.weeks[W].cells[x.id]; if (!row) return;
-      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (SICK.includes(row[d]) && date >= x.from && (!x.to || date <= x.to) && !sickOn(s, x.id, date) && !s.locks[key(x.id, date)]) setCell(s, W, x.id, d, 'R', by); }
+      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (row[d] === (x.code || 'M') && date >= x.from && (!x.to || date <= x.to) && !sickOn(s, x.id, date) && !s.locks[key(x.id, date)]) setCell(s, W, x.id, d, 'R', by); }
     });
-    log(s, by, 'Maladie', `${x.id} : arrêt du ${x.from} supprimé`);
+    log(s, by, absLabel(x.code), `${x.id} : période du ${x.from} supprimée`);
   }
 
   // ---------- Demandes des agents ----------
@@ -935,7 +936,11 @@
       for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (date.slice(0, 4) !== String(year)) continue; seen.add(date); if (out[row[d]] != null) out[row[d]]++; }
     });
     Object.keys(s.locks).forEach(k => { const i = k.indexOf('|'), lid = k.slice(0, i), date = k.slice(i + 1), c = s.locks[k].code;
-      if (lid === id && date.slice(0, 4) === String(year) && !seen.has(date) && out[c] != null) out[c]++; });
+      if (lid === id && date.slice(0, 4) === String(year) && !seen.has(date) && out[c] != null) { out[c]++; seen.add(date); } });
+    // congés saisis (menu Congés) sur des semaines pas encore générées
+    (s.sick || []).filter(x => x.id === id && x.code === 'CA' && x.to).forEach(x => {
+      for (let d = x.from; d <= x.to; d = addDays(d, 1)) if (d.slice(0, 4) === String(year) && !seen.has(d)) { out.CA++; seen.add(d); }
+    });
     return out;
   }
   function balance(s, id, year) {
