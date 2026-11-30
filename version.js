@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.25';
+window.APP_VERSION = '1.0.26';
 window.CHANGELOG = [
+  {
+    v: '1.0.26', date: '2026-11-30',
+    items: [
+      'Gradés : environ 4 jours travaillés par semaine (comme sur le terrain) ; les jours où ils sont en plus des besoins (CPM / CPAM, PS1, PS4), ils tiennent un PS2 ou PS3 à la place d\'un agent',
+    ],
+  },
   {
     v: '1.0.25', date: '2026-11-30',
     items: [

@@ -111,6 +111,7 @@
         // hors rotation : horaire fixe toute l'année (off = jours de repos, 0 = lundi)
         fixed: { A1: { code: 'CS', start: '09:00', end: '17:00', off: [2, 3] } },
         gradePS: GRADE_PS.slice(),          // PS tenus par un gradé
+        gradeDays: 4,                       // jours travaillés visés par semaine pour un gradé (le surplus va en PS2 / PS3)
         caPerYear: 27,                      // droit annuel de congés (remis à zéro au 1er janvier)
       },
       order: { A: [], B: [] },
@@ -451,8 +452,17 @@
         return short;
       };
       // gradés : CPM / CPAM + les PS réservés aux gradés (PS1, PS4…) ; les autres PS sont tenus par deux agents
-      const gShort = pick(grades, d => restricted(d).length + gpsSlots(d).length, d => restricted(d).length);
-      pick(agents, d => 2 * psSlots(d).length - gpsSlots(d).length + others(d).length + DISPO_CODES.length + Math.min(gShort[d], gpsSlots(d).length));
+      //          un gradé travaille ses jours habituels (gradeDays) : les jours en plus, il tient un PS2 / PS3 à la place d'un agent
+      const gNeed = d => restricted(d).length + gpsSlots(d).length;
+      const gDays = Math.max(0, +(st.gradeDays != null ? st.gradeDays : 4));
+      // jours que chaque gradé peut encore faire cette semaine (maladie, congés, verrous et repos minimum déduits)
+      const want = grades.reduce((t, id) => t + Math.min(gDays, Math.max(0, grid[id].filter(c => c === null).length - Math.max(0, st.restDays - grid[id].filter(c => REST_CODES.has(c)).length))), 0);
+      const gExtra = [0, 0, 0, 0, 0, 0, 0];
+      let ex = Math.max(0, want - [0, 1, 2, 3, 4, 5, 6].reduce((t, d) => t + gNeed(d), 0)), more = true;
+      while (ex > 0 && more) { more = false; for (let k = 0; k < 7 && ex > 0; k++) { const d = mod(k + wi * 5, 7); if (gExtra[d] < psSlots(d).length - gpsSlots(d).length) { gExtra[d]++; ex--; more = true; } } }
+      const gShort = pick(grades, d => gNeed(d) + gExtra[d], d => restricted(d).length);
+      const gOnPS = d => Math.max(0, gNeed(d) + gExtra[d] - gShort[d] - restricted(d).length);
+      pick(agents, d => 2 * psSlots(d).length - Math.min(gOnPS(d), psSlots(d).length) + others(d).length + DISPO_CODES.length);
       order.forEach(id => grid[id].forEach((c, d) => { if (c === null) grid[id][d] = 'R'; }));
 
       // 3. Attribution journalière : ancienneté (+ bonus gradé) avec une part d'aléatoire
