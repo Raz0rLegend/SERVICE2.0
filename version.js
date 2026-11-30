@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.0.27';
+window.APP_VERSION = '1.2.8';
 window.CHANGELOG = [
+  {
+    v: '1.2.8', date: '2026-11-30',
+    items: [
+      'Bouton « 4 semaines » (protégé par le cadenas) à côté de « Régénérer » : génère la semaine affichée et les 3 suivantes ; aussi proposé quand une semaine n\'est pas encore générée',
+      'ACPM / ACPAM : tout le monde y tourne, 2 au maximum par semaine et par agent (ceux qui en ont fait le moins récemment passent d\'abord)',
+    ],
+  },
   {
     v: '1.0.27', date: '2026-11-30',
     items: [

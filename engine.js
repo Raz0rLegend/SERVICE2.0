@@ -112,6 +112,7 @@
         fixed: { A1: { code: 'CS', start: '09:00', end: '17:00', off: [2, 3] } },
         gradePS: GRADE_PS.slice(),          // PS tenus par un gradé
         minFemPS: 1,                        // filles au minimum dans les 4 PS de chaque créneau (si possible)
+        acpMax: 2,                          // ACPM / ACPAM au maximum par semaine et par agent
         gradeDays: 4,                       // jours travaillés visés par semaine pour un gradé (le surplus va en PS2 / PS3)
         caPerYear: 27,                      // droit annuel de congés (remis à zéro au 1er janvier)
       },
@@ -504,6 +505,15 @@
         // secteurs (SBM, MV, WURT d'un même horaire) : pas que des filles, pas que des juniors
         const sector = v => { const m = /^(SBM|MV|WURT)\d/.exec(v); return m ? m[1] + '|' + (vacOf(s, v) || {}).block : null; };
         const psOfShift = daySlots[d].filter(x => PS.has(x));
+        // ACPM / ACPAM : tout le monde y tourne, 2 au maximum par semaine et par agent
+        const ACP = /^ACP/;
+        const acpPen = (id, v) => {
+          if (!ACP.test(v)) return 0;
+          const wkN = grid[id].filter(c => ACP.test(c || '')).length;
+          if (wkN >= (st.acpMax != null ? +st.acpMax : 2)) return 20;
+          let past = 0; for (let k = 1; k <= 3; k++) { const pw = s.weeks[addDays(W, -7 * k)]; if (pw && pw.cells[id]) past += pw.cells[id].filter(c => ACP.test(c || '')).length; }
+          return wkN * 2 + past * 0.5;
+        };
         // un titulaire par secteur d'abord (le moins ancien des titulaires dispo, pour ne pas priver les plus anciens des meilleures vacations)
         const seenSec = new Set();
         for (const v of agentSlots) {
@@ -534,7 +544,7 @@
             const nF = psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
             const needF = PS.has(v) && nF < (st.minFemPS != null ? +st.minFemPS : 1);
             const agentMate = PS.has(v) && crew.length && crew.every(x => !isGrade(s, x));
-            const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0)
+            const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0) + acpPen(id, v)
               + (PS.has(v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
               + (lastOfSec && isF(s, id) && peerIds.every(x => isF(s, x)) ? 3 : 0)
               + (sec && isJr(s, id) && !peerIds.some(x => !isJr(s, x)) && cands.some(x => !isJr(s, x)) ? 3 : 0)

@@ -348,7 +348,7 @@ $('#lockForm').addEventListener('submit', async e => {
 
 function notGenerated() {
   return `<div class="card empty">Cette semaine n'est pas encore générée.${isGrade()
-    ? '<br><button class="btn primary" data-act="gen">Générer le planning</button>' : ''}</div>`;
+    ? '<br><button class="btn primary" data-act="gen">Générer la semaine</button> <button class="btn" data-act="gen4">Générer 4 semaines</button>' : ''}</div>`;
 }
 
 function legend() {
@@ -443,7 +443,7 @@ function viewOps() {
       <div class="actions"><button class="tb" data-act="gapshow">Voir dans le tableau</button></div></div>`;
   }
   h += legend() + `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}</div>`;
-  if (isGrade()) h += `<div class="toolbar">${nU ? '<button class="tb blue" data-act="fillgaps"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Compléter</span></button>' : ''}${guardBtn('gen', 'Régénérer')}${guardBtn('delweek', 'Supprimer')}</div>`;
+  if (isGrade()) h += `<div class="toolbar">${nU ? '<button class="tb blue" data-act="fillgaps"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Compléter</span></button>' : ''}${guardBtn('gen', 'Régénérer')}${guardBtn('gen4', '4 semaines')}${guardBtn('delweek', 'Supprimer')}</div>`;
   h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Vacation</th>';
   for (let d = 0; d < 7; d++) {
     const c = cov[d];
@@ -827,6 +827,11 @@ function viewReglages() {
           `<option value="${v}" ${+s.jitter === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="f">Bonus gradé (places)<input type="number" min="0" max="60" id="stBoost" value="${s.gradeBoost}"></label>
     </div>
+    <div class="row">
+      <label class="f">Filles minimum dans les PS (par créneau)<input type="number" min="0" max="4" id="stFem" value="${s.minFemPS != null ? s.minFemPS : 1}"></label>
+      <label class="f">Jours travaillés par gradé / semaine<input type="number" min="1" max="6" step="0.5" id="stGDays" value="${s.gradeDays != null ? s.gradeDays : 4}"></label>
+    </div>
+    <p class="hint">Filles : au moins ce nombre dans les 4 PS du matin et dans les 4 PS de l'après-midi, chaque jour quand l'effectif le permet (jamais deux dans le même PS). Gradés : les jours en plus de CPM / CPAM, PS1 et PS4, ils tiennent un PS2 / PS3.</p>
     <div class="actions"><button class="btn primary" data-act="savesettings">Enregistrer</button></div>`);
 
   let pv = '';
@@ -1227,6 +1232,13 @@ const ACTIONS = {
     await Sync.refresh(true);
     E.generateWeek(state, W, by()); commit(`${state.weeks[W] ? 'Génération' : 'Génération'} semaine du ${W}`); render(); toast('Planning généré');
   },
+  async gen4(el, guarded) {
+    const Ws = [0, 1, 2, 3].map(w => E.addDays(ui.week, 7 * w)), ex = Ws.filter(W => state.weeks[W]);
+    if (ex.length && !guarded && !confirm(`Générer 4 semaines à partir du ${dmy(ui.week)} ? ${ex.length} semaine(s) déjà générée(s) seront régénérées (modifications manuelles non verrouillées perdues).`)) return;
+    await Sync.refresh(true);
+    Ws.forEach(W => E.generateWeek(state, W, by()));
+    commit(`Génération de 4 semaines à partir du ${ui.week}`); render(); toast(`4 semaines générées (du ${dm(Ws[0])} au ${dm(E.addDays(Ws[3], 6))})`);
+  },
   async fillgaps() {
     await Sync.refresh(true);
     const r = E.fillGaps(state, ui.week, by());
@@ -1518,8 +1530,10 @@ const ACTIONS = {
     s.restDays = Math.max(0, Math.min(5, +$('#stRest').value || 0));
     s.jitter = +$('#stJitter').value;
     s.gradeBoost = Math.max(0, +$('#stBoost').value || 0);
+    s.minFemPS = Math.max(0, Math.min(4, Math.round(+$('#stFem').value || 0)));
+    s.gradeDays = Math.max(1, Math.min(6, +$('#stGDays').value || 4));
     E.ensureAgents(state);
-    E.log(state, by(), 'Réglages', `Cycle ${s.cycleStart}, repos min ${s.restDays}, A=${s.grades.A}+${s.sizes.A} B=${s.grades.B}+${s.sizes.B}`);
+    E.log(state, by(), 'Réglages', `Cycle ${s.cycleStart}, repos min ${s.restDays}, filles PS ${s.minFemPS}, jours gradé ${s.gradeDays}, A=${s.grades.A}+${s.sizes.A} B=${s.grades.B}+${s.sizes.B}`);
     commit('Réglages'); render(); toast('Réglages enregistrés');
   },
   saveorder(el) {
