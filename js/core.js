@@ -1,0 +1,324 @@
+/* SERVICE 2.0 — cœur de l'interface : données, chiffrement, synchronisation, outils communs.
+   Les autres fichiers (ui, gestion, acces, demandes, generation, equite, bourse, campagnes, main) s'appuient sur ce
+   qui est déclaré ici et s'enregistrent dans les registres PAGES / ACTIONS / HOOKS (fin du fichier). */
+'use strict';
+const E = window.Engine;
+const SEEN_KEY = 'planningOp.seen';
+const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev', SVC_KEY = 'planningOp.svc', MEAT_KEY = 'planningOp.meAt';
+const DEV_HASH = '315399aff3f26ac0bb6579885196ea65d69980950d40ed03f6f086e5e03a5c35';
+const VERSION = window.APP_VERSION || '?';
+const REPO = { owner: 'Raz0rLegend', repo: 'SERVICE2.0', branch: 'data', path: 'planning.json' };
+
+let state = load();
+const ui = { page: null, view: 'ops', week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || '', icsAbs: true };
+let session = ssGet(SS_KEY);
+let devMode = ssGet(DEV_KEY) === '1';
+
+// ---------- Stockage local ----------
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+function ssSet(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }
+function load() {
+  try { const raw = lsGet(LS_KEY); if (raw) return E.migrate(JSON.parse(raw)); } catch (e) {}
+  return E.defaultState();
+}
+function save() { if (!lsSet(LS_KEY, JSON.stringify(state))) toast('Enregistrement impossible sur cet appareil'); }
+
+// ---------- Partage via GitHub (branche "data" du dépôt) ----------
+const b64enc = str => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+const b64dec = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
+
+// Chiffrement des données partagées : AES-GCM 256, clé dérivée du code service (PBKDF2, 150 000 itérations)
+const bytesToB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+const Crypt = {
+  code: lsGet(SVC_KEY) || '', key: null,
+  async derive(code) {
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('SERVICE2.0|planning|v1'), iterations: 150000, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  },
+  async getKey() { if (!this.key && this.code) this.key = await this.derive(this.code); return this.key; },
+  async set(code) { this.code = code; this.key = code ? await this.derive(code) : null; lsSet(SVC_KEY, code || null); },
+  async encrypt(obj) {
+    const key = await this.getKey(); if (!key) throw new Error('code service manquant');
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+    return { enc: 'AES-GCM', v: 1, iv: bytesToB64(iv), ct: bytesToB64(new Uint8Array(ct)) };
+  },
+  async decrypt(doc) {
+    if (!doc || !doc.enc) return doc;                       // ancien format non chiffré
+    const key = await this.getKey(); if (!key) { const e = new Error('code service requis'); e.code = 'NEEDKEY'; throw e; }
+    try {
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv) }, key, b64ToBytes(doc.ct));
+      return JSON.parse(new TextDecoder().decode(pt));
+    } catch (err) { const e = new Error('code service incorrect'); e.code = 'BADKEY'; throw e; }
+  },
+};
+
+const Sync = {
+  token: lsGet(TK_KEY) || '',
+  tk() { return this.token || (state.cfg && state.cfg.tk) || ''; },
+  sha: null, busy: false, queued: null, branchOk: false, status: 'local', at: null, pending: [], timer: null,
+  base: null,   // dernière version partagée connue (sert à fusionner si un autre gradé enregistre en même temps)
+  lastBy: '',   // auteur de la dernière modification partagée (affiché dans le bandeau)
+  // adopte la version partagée telle quelle
+  adopt(rem) { state = E.migrate(rem.state); this.sha = rem.sha; this.base = JSON.stringify(state); this.lastBy = lastAuthor(state); save(); },
+  api(path, opt) {
+    opt = opt || {};
+    const headers = Object.assign({ Accept: 'application/vnd.github+json' }, this.tk() ? { Authorization: 'Bearer ' + this.tk() } : {}, opt.headers || {});
+    return fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}${path ? '/' + path : ''}`, Object.assign({}, opt, { headers, cache: 'no-store' }));
+  },
+  async pull() {
+    if (this.tk()) {
+      const r = await this.api(`contents/${REPO.path}?ref=${REPO.branch}`);
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      return { state: await Crypt.decrypt(JSON.parse(b64dec(j.content))), sha: j.sha };
+    }
+    const r = await fetch(`https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/${REPO.path}?t=${Date.now()}`, { cache: 'no-store' });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return { state: await Crypt.decrypt(JSON.parse(await r.text())), sha: null };
+  },
+  async ensureBranch() {
+    if (this.branchOk) return;
+    let r = await this.api(`git/ref/heads/${REPO.branch}`);
+    if (r.status === 404) {
+      const m = await this.api('git/ref/heads/main');
+      if (!m.ok) throw new Error('Branche main introuvable');
+      const sha = (await m.json()).object.sha;
+      r = await this.api('git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${REPO.branch}`, sha }) });
+      if (!r.ok) throw new Error('Création de la branche impossible (HTTP ' + r.status + ')');
+    } else if (!r.ok) throw new Error('HTTP ' + r.status);
+    this.branchOk = true;
+  },
+  // regroupe les modifications rapprochées en un seul commit
+  queue(desc) {
+    if (!this.tk()) return;
+    this.pending.push(desc);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      const list = this.pending.splice(0);
+      const msg = (list.length === 1 ? list[0] : `${list[0]} (+${list.length - 1})`) + ` — ${by()}`;
+      this.push(msg);
+    }, 1500);
+  },
+  async push(msg) {
+    if (this.busy) { this.queued = msg; return; }
+    this.busy = true; this.setStatus('envoi');
+    try {
+      await this.ensureBranch();
+      const body = { message: msg, content: b64enc(JSON.stringify(await Crypt.encrypt(state))), branch: REPO.branch };
+      if (this.sha) body.sha = this.sha;
+      const r = await this.api(`contents/${REPO.path}`, { method: 'PUT', body: JSON.stringify(body) });
+      if (r.ok) { this.sha = (await r.json()).content.sha; this.base = JSON.stringify(state); this.lastBy = by(); this.setStatus('ok'); }
+      else if (r.status === 409 || r.status === 422) {
+        // quelqu'un a enregistré entre-temps : on fusionne ses changements et les nôtres au lieu d'écraser
+        const rem = await this.pull();
+        if (rem) {
+          const base = this.base ? JSON.parse(this.base) : rem.state, conf = [];
+          const merged = merge3(base, JSON.parse(JSON.stringify(state)), rem.state, '', conf);
+          const who = othersSince(base, rem.state);
+          state = E.migrate(merged); this.sha = rem.sha; this.base = JSON.stringify(E.migrate(rem.state)); save(); render();
+          alertMerge(who, conf);
+          this.busy = false; return this.push(msg + ' (fusion)');
+        }
+        this.setStatus('ok');
+      } else if (r.status === 401 || r.status === 403) this.setStatus('err', 'jeton refusé');
+      else this.setStatus('err', 'HTTP ' + r.status);
+    } catch (e) { this.setStatus('err', e.message); if (e.code) showLock(e.code); }
+    this.busy = false;
+    if (this.queued) { const m = this.queued; this.queued = null; this.push(m); }
+  },
+  async refresh(silent) {
+    if (this.busy || this.pending.length || !$('#modal').classList.contains('hidden')) return;
+    try {
+      const rem = await this.pull();
+      if (rem) {
+        const changed = this.tk() ? rem.sha !== this.sha : JSON.stringify(rem.state) !== JSON.stringify(state);
+        if (changed) {
+          const who = this.base ? othersSince(JSON.parse(this.base), rem.state) : [];
+          this.adopt(rem); render();
+          if (!silent || (isGrade() && who.length)) toast(who.length ? `Planning mis à jour par ${who.join(', ')}` : 'Planning mis à jour');
+        }
+      }
+      this.setStatus(this.tk() ? 'ok' : rem ? 'read' : 'local');
+    } catch (e) { this.setStatus('err', e.message); if (e.code) showLock(e.code); }
+  },
+  setStatus(st, detail) {
+    this.status = st; this.at = new Date();
+    const b = $('#banner'); if (!b) return;
+    const t = this.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    b.className = 'banner' + (st === 'ok' || st === 'read' ? ' ok' : st === 'err' ? ' err' : '');
+    b.textContent = {
+      ok: `🔒 Données partagées chiffrées · à jour à ${t}${this.lastBy ? ' · dernière modif. ' + this.lastBy : ''}`,
+      read: `🔒 Données partagées chiffrées · à jour à ${t}${isGrade() ? ' — jeton GitHub à ajouter (menu ☰ → Réglages) pour enregistrer' : ''}`,
+      envoi: 'Enregistrement en cours…',
+      err: `Synchronisation impossible (${detail || 'erreur'}) — modifications gardées sur cet appareil`,
+      local: 'Mode local — données sur cet appareil uniquement',
+    }[st];
+  },
+};
+
+// Enregistre localement puis envoie au dépôt partagé
+function commit(desc) { save(); Sync.queue(desc); }
+
+// ---------- Utilitaires ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDT = iso => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+const dm = date => { const d = E.parse(date); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
+const dmy = date => `${dm(date)}/${date.slice(0, 4)}`;
+const dayLabel = (W, d) => `${E.DAYS[d]} ${dm(E.addDays(W, d))}`;
+const currentUser = () => (session ? state.users.find(u => u.login === session) : null);
+const isGrade = () => !!currentUser();
+const isAdmin = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
+const by = () => { const u = currentUser(); return u ? (u.name || u.login) : (ui.me || '?'); };
+const codeLabel = c => (c === 'DISPO' ? 'DISP' : c === 'DISPO2' ? 'DIS2' : E.OCC[c] ? E.OCC[c].name : c || '');
+// famille de couleur d'une position (PS, CP, MV, SBM, SR, JE, WURT, dispo, urgence, CHPG, provisoire, absences)
+const famOf = c => {
+  if (!c) return '';
+  if (E.OCC[c]) return 'H';
+  if (E.DISPO_CODES.includes(c)) return 'DI';
+  const v = E.vacOf(state, c);
+  if (!v) return c;
+  if (v.block === 'U') return 'U';
+  if (v.block === 'X') return 'X';
+  const m = /^(PS|ACP|CP|MV|SBM|SR|JE|WURT)/.exec(c);
+  return m ? (m[1] === 'ACP' ? 'CP' : m[1]) : 'X';
+};
+const catClass = c => (c ? 'v-' + famOf(c) : '');
+// postes non pourvus dans les semaines déjà générées, à partir d'aujourd'hui
+function gapsAhead() {
+  const today = E.todayISO(), from = E.mondayOf(today), out = [];
+  Object.keys(state.weeks).filter(W => W >= from).sort().forEach(W => {
+    const days = [];
+    E.coverage(state, W).forEach((c, d) => { if (c.unfilled.length && E.addDays(W, d) >= today) days.push({ d, list: c.unfilled }); });
+    const n = days.reduce((a, x) => a + x.list.length, 0);
+    if (n) out.push({ W, n, days });
+  });
+  return out;
+}
+const vacLabel = c => { const v = E.vacOf(state, c); return v ? v.label : (E.SPECIALS[c] ? E.SPECIALS[c].label : c); };
+const normId = E.normId;
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3500);
+}
+function openModal(html) { $('#sheet').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function closeModal() { $('#modal').classList.add('hidden'); $('#sheet').innerHTML = ''; }
+function download(name, content, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+async function hashCode(login, code) {
+  const txt = `${login.toLowerCase()}|${code}|planning-op`;
+  if (window.crypto && crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  let h = 2166136261; for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return 'f' + (h >>> 0).toString(16);
+}
+
+
+// ---------- Enregistrements simultanés : fusion à trois voies ----------
+// base = dernière version partagée connue, local = la mienne, remote = celle qu'un autre vient d'enregistrer.
+// Ce que chacun a changé est gardé ; si les deux ont changé la même chose (ex. la même ligne d'un agent la même semaine),
+// la version déjà enregistrée par l'autre est gardée et c'est signalé.
+const MERGE_KEYS = {   // listes dont les éléments ont un identifiant : fusion élément par élément
+  requests: x => x.id, campaigns: x => x.id, campReports: x => x.id, offers: x => x.id, extraVacs: x => x.id,
+  users: x => x.login, sick: x => `${x.id}|${x.code || 'M'}|${x.from}`, urgents: x => `${x.code}|${x.from}`,
+  forces: x => `${x.id}|${x.code}|${x.from}`, removed: x => `${x.code}|${x.from}`, renames: x => `${x.a}|${x.b}|${x.at}`,
+};
+const jeq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
+function merge3(b, l, r, path, conf) {
+  if (jeq(l, b)) return r;
+  if (jeq(r, b) || jeq(l, r)) return l;
+  const key = path.split('.').pop();
+  if (key === 'log' && Array.isArray(l) && Array.isArray(r)) {
+    const k = x => `${x.at}|${x.by}|${x.action}|${x.detail}`, seen = new Set(), out = [];
+    r.concat(l).forEach(x => { if (!seen.has(k(x))) { seen.add(k(x)); out.push(x); } });
+    return out.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)).slice(-2000);
+  }
+  if (MERGE_KEYS[key] && Array.isArray(l) && Array.isArray(r)) {
+    const kf = MERGE_KEYS[key], bm = new Map((Array.isArray(b) ? b : []).map(x => [kf(x), x]));
+    const lm = new Map(l.map(x => [kf(x), x])), rm = new Map(r.map(x => [kf(x), x])), out = [];
+    r.forEach(x => {
+      const k = kf(x);
+      if (!lm.has(k)) { if (!bm.has(k) || !jeq(bm.get(k), x)) out.push(x); return; }   // supprimé chez moi, gardé s'il a changé chez l'autre
+      out.push(merge3(bm.get(k), lm.get(k), x, path + '.' + k, conf));
+    });
+    l.forEach(x => { const k = kf(x); if (!rm.has(k) && !bm.has(k)) out.push(x); });   // ajouts de mon côté
+    return out;
+  }
+  if (isObj(b) && isObj(l) && isObj(r)) {
+    const out = {};
+    new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => {
+      const inL = k in l, inR = k in r, inB = k in b;
+      if (inL && inR) out[k] = merge3(inB ? b[k] : undefined, l[k], r[k], path ? path + '.' + k : k, conf);
+      else if (inR) { if (!inB || !jeq(b[k], r[k])) out[k] = r[k]; }   // supprimé chez moi : on suit, sauf s'il a changé chez l'autre
+      else if (!inB || !jeq(b[k], l[k])) out[k] = l[k];                 // ajouté chez moi (ou supprimé chez l'autre mais changé chez moi)
+    });
+    return out;
+  }
+  conf.push(path);
+  return r;
+}
+// qui d'autre a enregistré depuis la version de référence (d'après l'historique)
+function othersSince(base, remote) {
+  const seen = new Set((base.log || []).map(x => `${x.at}|${x.by}|${x.detail}`)), me = by();
+  return [...new Set((remote.log || []).filter(x => !seen.has(`${x.at}|${x.by}|${x.detail}`) && x.by !== me).map(x => x.by))];
+}
+const lastAuthor = s => { const l = (s.log || [])[s.log.length - 1]; return l ? l.by : ''; };
+// libellé lisible d'un conflit (ex. weeks.2026-12-07.cells.A29 → « A29, semaine du 07/12 »)
+function conflictLabel(p) {
+  const m = /^weeks\.(\d{4}-\d{2}-\d{2})\.cells\.([^.]+)/.exec(p);
+  if (m) return `${m[2]}, semaine du ${dm(m[1])}`;
+  if (p.startsWith('settings')) return 'réglages';
+  if (p.startsWith('locks.')) return 'verrou ' + p.slice(6).replace('|', ' ');
+  return p.split('.')[0];
+}
+function alertMerge(who, conf) {
+  const qui = who.length ? who.join(', ') : 'un autre gradé';
+  if (!conf.length) return toast(`⚠ ${qui} a enregistré en même temps que toi : vos deux modifications sont conservées.`);
+  const list = [...new Set(conf.map(conflictLabel))];
+  openModal(`<h3>⚠ Modification simultanée</h3>
+    <p>${esc(qui)} a enregistré le planning en même temps que toi. Vos modifications ont été fusionnées.</p>
+    <p class="hint">Vous avez tous les deux modifié ${list.length > 1 ? 'les mêmes éléments' : 'le même élément'} ci-dessous : c'est la version de ${esc(qui)}, enregistrée en premier, qui est gardée. Vérifie et refais ta modification si besoin.</p>
+    <ul class="list">${list.slice(0, 20).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>
+    <div class="actions"><button class="btn primary" data-act="close">Compris</button></div>`);
+}
+
+// feuille de style propre à une rubrique
+function addCss(css) { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }
+
+// ---------- Registres partagés entre les fichiers ----------
+const PAGES = {}, ACTIONS = {};
+const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies et accidents du travail', conges: 'Congés annuels (CA)', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
+// pages réservées aux gradés (le mode dev, lui, est protégé par son propre code)
+const GRADE_PAGES = ['urgence', 'maladie', 'conges', 'reglages', 'demandes', 'histo', 'svc'];
+// points d'extension : chaque fichier y ajoute ses éléments (menu, cloche, page des notifications)
+const HOOKS = {
+  drawerGestion: [],   // f(go) → html : entrées du menu, section Gestion (gradés)
+  drawerAll: [],       // f(go) → html : entrées du menu pour tout le monde
+  notifCount: [],      // f() → nombre à ajouter à la cloche
+  seen: [],            // f() : la page des notifications vient d'être lue
+  notifTop: [],        // f() → html en haut de la page des notifications
+  afterPage: [],       // f(page) : juste après l'affichage d'une page
+};
+// bloc repliable : une ligne avec une flèche, ouvert à la demande (l'état ouvert/fermé est gardé)
+const folds = {};
+const fold = (k, title, body, badge) => `<details class="card fold" data-fold="${k}" ${folds[k] ? 'open' : ''}><summary><h2>${title}</h2>${badge ? `<span class="tagv">${badge}</span>` : ''}</summary>${body}</details>`;
+document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.fold) folds[d.dataset.fold] = d.open; }, true);
