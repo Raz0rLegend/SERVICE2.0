@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.7.0';
+window.APP_VERSION = '1.7.1';
 window.CHANGELOG = [
+  {
+    v: '1.7.1', date: '2026-12-01',
+    items: [
+      'Repos : plus personne à 4 repos tant qu\'un agent n\'en a que 2, même d\'un groupe à l\'autre — quand un créneau est plus fourni que l\'autre, celui qui a 4 repos vient tenir une vacation dans l\'autre créneau un de ses jours de repos (repos minimum entre vacations et règles des PS respectés) ; même chose entre gradés',
+      'Brouillon : la répartition des repos est affichée séparément pour les agents du matin, ceux de l\'après-midi et les gradés',
+    ],
+  },
   {
     v: '1.7.0', date: '2026-12-01',
     items: [
