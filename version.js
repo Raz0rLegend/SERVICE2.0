@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.6.4';
+window.APP_VERSION = '1.6.5';
 window.CHANGELOG = [
+  {
+    v: '1.6.5', date: '2026-12-01',
+    items: [
+      'CPM / CPAM ne restent plus vacantes : un gradé habilité CP est toujours pris en premier ; s\'il n\'y en a aucun de service ce jour-là, un autre gradé tient le poste en dépannage (le gradé en PS1 / PS4 n\'est pas obligatoire, ces PS passent alors à deux agents)',
+    ],
+  },
   {
     v: '1.6.4', date: '2026-12-01',
     items: [
