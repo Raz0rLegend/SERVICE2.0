@@ -543,6 +543,17 @@
           if (n >= (st.jrPsMax != null ? +st.jrPsMax : 3)) return 20;
           return n === 0 ? 0 : 3 + n * 2;
         };
+        // PS : les plus anciens passent d'abord, mais chaque PS déjà fait cette semaine (la moitié pour la semaine passée)
+        // fait passer devant un collègue moins ancien : rotation qui reste à l'avantage de l'ancienneté.
+        // Agents de confiance (réglages) : légère priorité, comme s'ils étaient mieux placés dans le tableau.
+        const trusted = new Set(st.trusted || []);
+        const aRank = {}; order.filter(id => !isGrade(s, id)).forEach((id, i, a) => { aRank[id] = i / Math.max(1, a.length - 1); });
+        const psPen = (id, v) => {
+          if (!PS.has(v)) return 0;
+          const done = grid[id].filter(isPSc).length + 0.5 * (prevWk && prevWk.cells[id] ? prevWk.cells[id].filter(isPSc).length : 0);
+          return 1.5 * (aRank[id] || 0) + done - (trusted.has(id) ? 0.6 : 0);
+        };
+        const best = (list, v, extra) => { let c = null, b = Infinity; for (const id of list) { const p = psPen(id, v) + jrPsPen(id, v) + (extra ? extra(id) : 0); if (p < b) { b = p; c = id; } } return c; };
         const acpPen = (id, v) => {
           if (!ACP.test(v)) return 0;
           const wkN = grid[id].filter(c => ACP.test(c || '')).length;
@@ -567,21 +578,21 @@
         while (fInPS() < minFd) {
           const ps = agentSlots.filter(x => PS.has(x) && free(x) > 0 && !(holders[x] || []).some(y => y !== '?' && isF(s, y)));
           const crewOf = x => (holders[x] || []).filter(y => y !== '?');
-          let best = null;
-          for (const id of aW.slice().reverse()) {
+          let pickF = null;
+          for (const id of aW) {
             if (grid[id][d] !== 'W' || !isF(s, id)) continue;
             // de préférence un PS où elle n'est pas avec un autre junior
             const v = ps.find(x => !(isJr(s, id) && crewOf(x).some(y => isJr(s, y)))) || (isJr(s, id) ? null : ps[0]);
-            if (v && (!best || jrPsPen(id, v) < jrPsPen(best[0], best[1]))) best = [id, v];
+            if (v && (!pickF || psPen(id, v) + jrPsPen(id, v) < psPen(pickF[0], pickF[1]) + jrPsPen(pickF[0], pickF[1]))) pickF = [id, v];
           }
-          if (!best) break;
-          put(best[0], best[1]);
+          if (!pickF) break;
+          put(pickF[0], pickF[1]);
         }
         // PS tenu par deux agents : un titulaire d'abord (jamais deux juniors)
         for (const v of agentSlots.filter(x => PS.has(x))) {
           const crew = (holders[v] || []).filter(x => x !== '?');
           if (free(v) <= 0 || crew.some(x => isGrade(s, x) || !isJr(s, x)) || !aW.some(id => grid[id][d] === 'W' && isJr(s, id))) continue;
-          const t = aW.slice().reverse().find(id => grid[id][d] === 'W' && !isJr(s, id) && !(isF(s, id) && crew.some(x => isF(s, x))));
+          const t = best(aW.filter(id => grid[id][d] === 'W' && !isJr(s, id) && !(isF(s, id) && crew.some(x => isF(s, x)))), v);
           if (t) put(t, v);
         }
         // WURT3 / JE3 / SR3 : légère priorité aux titulaires (le moins ancien des titulaires libres, environ 2 fois sur 3 :
@@ -603,17 +614,15 @@
             const lastOfSec = sec && peers.every(x => free(x) <= 0) && free(v) === 1 && peerIds.length > 0;
             const nF = psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
             const needF = PS.has(v) && nF < (st.minFemPS != null ? +st.minFemPS : 1);
-            const agentMate = PS.has(v) && crew.length && crew.every(x => !isGrade(s, x));
-            const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0) + acpPen(id, v) + jrPsPen(id, v)
+            const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0) + acpPen(id, v) + jrPsPen(id, v) + psPen(id, v)
               + (TIT3.test(v) && isJr(s, id) && cands.some(x => !isJr(s, x)) ? 0.5 : 0)
               + (PS.has(v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
               + (lastOfSec && isF(s, id) && peerIds.every(x => isF(s, x)) ? 3 : 0)
               + (sec && isJr(s, id) && !peerIds.some(x => !isJr(s, x)) && cands.some(x => !isJr(s, x)) ? 3 : 0)
               + (needF && !isF(s, id) && cands.some(x => isF(s, x)) ? 8 : 0);
-            // PS entre deux agents : le plus grand écart d'ancienneté possible (le moins ancien rejoint le plus ancien)
-            const ord = agentMate ? cands.slice().reverse() : cands;
-            let c = ord[0], best = pen(c);
-            for (const id of ord) { const p = pen(id); if (p < best) { best = p; c = id; } }
+            // PS entre deux agents : plus d'écart d'ancienneté imposé, c'est la rotation des PS qui décide
+            let c = cands[0], bp = pen(c);
+            for (const id of cands) { const p = pen(id); if (p < bp) { bp = p; c = id; } }
             put(c, v);
           }
         }
@@ -944,6 +953,7 @@
     if (s.settings.shiftLock) s.settings.shiftLock = rk(s.settings.shiftLock);
     if (s.settings.fixed) s.settings.fixed = rk(s.settings.fixed);
     if (s.settings.restFixed) s.settings.restFixed = rk(s.settings.restFixed);
+    if (s.settings.trusted) s.settings.trusted = s.settings.trusted.map(m);
     s.balances = rk(s.balances);
     (s.users || []).forEach(u => { const n = normId(u.login); if (n === a || n === b) { const t = m(n); if (u.name === u.login) u.name = t; u.login = t; } });
     s.renames = (s.renames || []).concat([{ a, b, at: new Date().toISOString(), by }]).slice(-200);
