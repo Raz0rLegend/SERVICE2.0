@@ -66,7 +66,7 @@ window.Camp = (() => {
     list.forEach(c => { h += isGrade() ? cardGrade(c) : cardAgent(c); });
     return h;
   }
-  const head = c => `<div class="cphead"><b>${esc(c.title)}</b><span class="cpst cpst-${status(c).replace(/\W/g, '')}">${status(c)}</span></div>
+  const head = (c, plus) => `<div class="cphead"><b>${esc(c.title)}</b><span class="cpst cpst-${status(c).replace(/\W/g, '')}">${status(c)}</span>${plus || ''}</div>
     <div class="hint" style="margin:2px 0 6px">du ${dmy(c.from)} au ${dmy(c.to)} · lancée par ${esc(c.by)}</div>
     <div class="cpchips">${c.places.map(p => `<span>📍 ${esc(p)}</span>`).join('')}${c.infr.map(i => `<span class="cpinf">${esc(i.label)}</span>`).join('')}</div>
     <div class="hint">${c.agents && c.agents.length ? 'Agents : ' + c.agents.join(', ') : 'Ouverte à tous les agents'}</div>`;
@@ -76,8 +76,7 @@ window.Camp = (() => {
   function cardAgent(c) {
     const mine = reps().filter(r => r.camp === c.id && crew(r).includes(ui.me)).sort((a, b) => b.date.localeCompare(a.date));
     const canSend = !!Sync.tk() && !!Crypt.code;
-    return `<div class="card">${head(c)}
-      ${active(c) ? `<button class="btn primary wide" data-act="cppart" data-c="${c.id}" ${canSend ? '' : 'disabled'}>＋ Ma participation</button>` : ''}
+    return `<div class="card">${head(c, active(c) ? `<button class="cpplus" data-act="cppart" data-c="${c.id}" ${canSend ? '' : 'disabled'} aria-label="Déclarer ma participation" title="Déclarer ma participation">＋</button>` : '')}
       ${canSend ? '' : '<p class="hint" style="color:var(--danger)">Envoi impossible sur ce téléphone (enregistrement partagé non activé).</p>'}
       ${mine.length ? `<h3 class="sub">Mes participations</h3><ul class="list">${mine.map(r => `<li><span><b>${E.DAYS[(E.parse(r.date).getUTCDay() + 6) % 7]} ${dm(r.date)}</b>${r.with && r.with.length ? ' · avec ' + r.with.join(', ') : ''}${r.by !== ui.me ? ` · déclarée par ${r.by}` : ''}
         <br><small>${countsTxt(c, r.counts)}</small><br><small>${repStatus(r)}</small></span>
@@ -225,7 +224,9 @@ window.Camp = (() => {
     .cpstep input { width: 70px; text-align: center; padding: 8px; } .cpstep .btn { width: 40px; font-size: 17px; }
     html.jour .cpchips .cpinf { color: #a3160d; } html.jour .cptot .all { background: #000; color: #eee; } html.jour .cptot .all small { color: #ccc; }
     html.jour .cpst-venir { color: #1d4fb8; }
-    .card .actions { flex-wrap: wrap; }`;
+    .card .actions { flex-wrap: wrap; }
+    .cpplus { flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--chrome); color: #111; font-size: 24px; font-weight: 700; line-height: 1; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+    .cpplus:disabled { opacity: .4; } html.jour .cpplus { background: #000; color: #eee; }`;
   document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); });
 
   // ---------- branchement sur l'appli ----------

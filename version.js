@@ -1,6 +1,14 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.6.0';
+window.APP_VERSION = '1.6.1';
 window.CHANGELOG = [
+  {
+    v: '1.6.1', date: '2026-12-01',
+    items: [
+      'Notifications plus lisibles : « Changements en attente » en gros avec un compteur, chaque demande dans une grande carte (type, qui ⇄ qui, jour, ce qui change, motif) avec deux gros boutons Valider / Refuser',
+      'Les réponses passées sont rangées dans une tuile « Archives » fermable, avec un statut clair (validée / refusée / en attente)',
+      'Campagnes : le bouton « Ma participation » devient un simple ＋ rond à droite du titre de la campagne',
+    ],
+  },
   {
     v: '1.6.0', date: '2026-12-01',
     items: [
