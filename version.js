@@ -1,6 +1,14 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.5.1';
+window.APP_VERSION = '1.6.0';
 window.CHANGELOG = [
+  {
+    v: '1.6.0', date: '2026-12-01',
+    items: [
+      'Nouvelle rubrique « Campagnes » (menu ☰) : un gradé lance une campagne (ex. stationnement gênant secteur Grimaldi) avec ses dates, un ou plusieurs lieux, une ou plusieurs infractions, et les agents concernés (ou tous)',
+      'Agents : « ＋ Ma participation » sur une campagne en cours — jour, équipier(s), nombre de verbalisations par infraction (boutons − / ＋), remarque ; envoyé aux gradés, réponse dans la 🔔',
+      'Gradés : déclarations à valider ou refuser (alerte si un membre de l\'équipage a déjà déclaré ce jour-là), compteurs validés par infraction, archive réservée aux gradés (qui a verbalisé, combien, combien de jours) et export .csv ; clôturer ou supprimer une campagne',
+    ],
+  },
   {
     v: '1.5.1', date: '2026-12-01',
     items: [
