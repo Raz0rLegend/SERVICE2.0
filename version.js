@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.6.2';
+window.APP_VERSION = '1.6.3';
 window.CHANGELOG = [
+  {
+    v: '1.6.3', date: '2026-12-01',
+    items: [
+      'Mode dev : il s\'ouvre avec le code dev sans avoir à se connecter en gradé (menu ☰ → Mode dev)',
+      'Mode dev : « Code oublié » réinitialise le code personnel de n\'importe quel fonctionnaire, agents compris (liste par groupe, « pas encore de code » indiqué) ; il en choisit un nouveau à sa prochaine ouverture',
+    ],
+  },
   {
     v: '1.6.2', date: '2026-12-01',
     items: [
