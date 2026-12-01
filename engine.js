@@ -429,7 +429,7 @@
       const inPool = id => !fixed[id];
       const grades = order.filter(id => inPool(id) && isGrade(s, id)), agents = order.filter(id => inPool(id) && !isGrade(s, id));
       const idx = {}; order.forEach((id, i) => { idx[id] = i; });
-      const pick = (pool, needOf, cpNeedOf) => {
+      const pick = (pool, needOf, cpNeedOf, fNeedOf) => {
         const added = {}, maxAdd = {};
         pool.forEach(id => {
           const row = grid[id];
@@ -468,6 +468,11 @@
             let cpNeed = cpNeedOf(d) - pool.filter(id => isWork(grid[id][d]) && isCp(s, id)).length;
             for (const id of cands) { if (cpNeed <= 0 || need <= 0) break; if (isCp(s, id) && grid[id][d] === null) { take(id); cpNeed--; } }
           }
+          // filles : au moins le minimum demandé au travail ce jour-là (pour pouvoir en mettre dans les PS)
+          if (fNeedOf) {
+            let fNeed = fNeedOf(d) - order.filter(id => isF(s, id) && grid[id][d] === 'W').length;
+            for (const id of cands) { if (fNeed <= 0 || need <= 0) break; if (isF(s, id) && grid[id][d] === null) { take(id); fNeed--; } }
+          }
           for (const id of cands) { if (need <= 0) break; if (grid[id][d] === null) take(id); }
           short[d] = Math.max(0, raw[d] - lvl[d] + need);
         }
@@ -484,7 +489,8 @@
       while (ex > 0 && more) { more = false; for (let k = 0; k < 7 && ex > 0; k++) { const d = mod(k + wi * 5, 7); if (gExtra[d] < psSlots(d).length - gpsSlots(d).length) { gExtra[d]++; ex--; more = true; } } }
       const gShort = pick(grades, d => gNeed(d) + gExtra[d], d => restricted(d).length);
       const gOnPS = d => Math.max(0, gNeed(d) + gExtra[d] - gShort[d] - restricted(d).length);
-      pick(agents, d => 2 * psSlots(d).length - Math.min(gOnPS(d), psSlots(d).length) + others(d).length + DISPO_CODES.length);
+      const minF = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
+      pick(agents, d => 2 * psSlots(d).length - Math.min(gOnPS(d), psSlots(d).length) + others(d).length + DISPO_CODES.length, null, d => psSlots(d).length ? minF : 0);
       order.forEach(id => grid[id].forEach((c, d) => { if (c === null) grid[id][d] = 'R'; }));
 
       // 3. Attribution journalière : ancienneté (+ bonus gradé) avec une part d'aléatoire
@@ -554,6 +560,22 @@
             || aW.slice().reverse().find(id => grid[id][d] === 'W' && !isJr(s, id));
           const slot = slots.find(x => free(x) > 0);
           if (t && slot && aW.some(id => grid[id][d] === 'W' && isJr(s, id))) put(t, slot);
+        }
+        // filles dans les PS du créneau : le minimum demandé passe avant tout le reste (si une fille travaille ce jour-là)
+        const fInPS = () => psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
+        const minFd = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
+        while (fInPS() < minFd) {
+          const ps = agentSlots.filter(x => PS.has(x) && free(x) > 0 && !(holders[x] || []).some(y => y !== '?' && isF(s, y)));
+          const crewOf = x => (holders[x] || []).filter(y => y !== '?');
+          let best = null;
+          for (const id of aW.slice().reverse()) {
+            if (grid[id][d] !== 'W' || !isF(s, id)) continue;
+            // de préférence un PS où elle n'est pas avec un autre junior
+            const v = ps.find(x => !(isJr(s, id) && crewOf(x).some(y => isJr(s, y)))) || (isJr(s, id) ? null : ps[0]);
+            if (v && (!best || jrPsPen(id, v) < jrPsPen(best[0], best[1]))) best = [id, v];
+          }
+          if (!best) break;
+          put(best[0], best[1]);
         }
         // PS tenu par deux agents : un titulaire d'abord (jamais deux juniors)
         for (const v of agentSlots.filter(x => PS.has(x))) {
