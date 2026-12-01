@@ -1,6 +1,17 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.6.7';
+window.APP_VERSION = '1.7.0';
 window.CHANGELOG = [
+  {
+    v: '1.7.0', date: '2026-12-01',
+    items: [
+      'Brouillon avant publication : « Régénérer » et « 4 semaines » préparent d\'abord un brouillon (tableau, postes non pourvus, règles, et pour une régénération ce qui change pour chacun : PS, repos, week-ends) ; rien n\'est visible des agents avant « Publier » ; « Nouveau tirage » ou « Abandonner » possibles',
+      'Nouvelle page « Équité » (gradés, menu ☰) : pour chaque agent sur 4 à 26 semaines, jours travaillés, PS, week-ends, repos, ACPM, SBM·MV, dispo et soirées ; écarts nets surlignés, tri par colonne, export .csv',
+      'Nouvelle « Bourse aux échanges » (menu ☰) : un agent met un de ses jours en bourse, un collègue intéressé appuie sur « Je prends » et la demande d\'échange part au gradé ; règles vérifiées avant (petit saut, PS…) ; un refus remet le jour en bourse ; le proposant est prévenu par la 🔔',
+      'Repos minimum entre deux vacations réglable (Réglages → Cycle et règles, 9 h par défaut) : remplace la règle fixe 21h → 6h ; respecté à la génération, par « Compléter », les services d\'urgence et les échanges',
+      'Deux gradés qui enregistrent en même temps : les modifications des deux sont fusionnées au lieu que la dernière écrase l\'autre ; si vous avez touché la même ligne, la version enregistrée en premier est gardée et c\'est signalé ; le bandeau indique qui a fait la dernière modification',
+      'Code remis au propre : l\'interface est découpée par rubrique (cœur, affichage, gestion, accès, demandes, génération, équité, bourse, campagnes) au lieu d\'un gros fichier et de modules greffés par-dessus',
+    ],
+  },
   {
     v: '1.6.7', date: '2026-12-01',
     items: [
