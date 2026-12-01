@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.6.1';
+window.APP_VERSION = '1.6.2';
 window.CHANGELOG = [
+  {
+    v: '1.6.2', date: '2026-12-01',
+    items: [
+      'Correction génération : il y a de nouveau au moins une fille dans les 4 PS du matin et dans ceux de l\'après-midi dès qu\'une fille travaille (la règle passait après « un titulaire dans chaque PS » et se retrouvait sans place) ; les jours de repos sont aussi choisis pour garder une fille de service chaque jour quand c\'est possible',
+    ],
+  },
   {
     v: '1.6.1', date: '2026-12-01',
     items: [
