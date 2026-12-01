@@ -320,7 +320,7 @@
   function canHold(s, id, code) {
     const v = vacOf(s, code);
     if (!v || v.block === 'H' || v.block === 'U') return true;
-    if (isRestricted(s, code)) return isGrade(s, id) && isCp(s, id);
+    if (isRestricted(s, code)) return isGrade(s, id);   // habilité CP en priorité, un autre gradé en dépannage
     if (isGrade(s, id)) return PS.has(code);
     return true;
   }
@@ -464,9 +464,13 @@
           const key = id => [-urg(id), d > 0 && grid[id][d - 1] === 'W' ? 0 : 1, rot(id)];
           cands.sort((x, y) => { const a = key(x), b = key(y); return (a[0] - b[0]) || a[1] - b[1] || a[2] - b[2]; });
           const take = id => { grid[id][d] = 'W'; added[id]++; need--; };
+          // CPM / CPAM : indispensables, un gradé habilité est pris d'abord, même si le gradé de PS1 / PS4 doit sauter ce jour-là
           if (cpNeedOf) {
             let cpNeed = cpNeedOf(d) - pool.filter(id => isWork(grid[id][d]) && isCp(s, id)).length;
-            for (const id of cands) { if (cpNeed <= 0 || need <= 0) break; if (isCp(s, id) && grid[id][d] === null) { take(id); cpNeed--; } }
+            for (const id of cands) { if (cpNeed <= 0) break; if (isCp(s, id) && grid[id][d] === null) { take(id); cpNeed--; } }
+            // pas assez de gradés habilités CP ce jour-là : un autre gradé viendra tenir le poste (dépannage)
+            cpNeed = cpNeedOf(d) - pool.filter(id => isWork(grid[id][d])).length;
+            for (const id of cands) { if (cpNeed <= 0) break; if (grid[id][d] === null) { take(id); cpNeed--; } }
           }
           // filles : au moins le minimum demandé au travail ce jour-là (pour pouvoir en mettre dans les PS)
           if (fNeedOf) {
@@ -514,6 +518,10 @@
         const cpOrder = gW.filter(id => s.info[id] && s.info[id].chef).concat(gW.filter(id => !(s.info[id] && s.info[id].chef)));
         for (const v of slotsByPrio.filter(v => isRestricted(s, v))) {
           while (free(v) > 0) { const c = cpOrder.find(id => grid[id][d] === 'W' && isCp(s, id)); if (!c) break; put(c, v); }
+        }
+        // dépannage : aucun gradé CP de service, un autre gradé tient CPM / CPAM (le gradé de PS1 / PS4 n'est pas obligatoire)
+        for (const v of slotsByPrio.filter(v => isRestricted(s, v))) {
+          while (free(v) > 0) { const c = cpOrder.find(id => grid[id][d] === 'W'); if (!c) break; put(c, v); }
         }
         // b) un gradé par PS réservé (PS1, PS4…) dans l'ordre de priorité ; un gradé en trop va dans un autre PS
         const gPSd = slotsByPrio.filter(v => PS.has(v) && gPS.includes(v)).concat(slotsByPrio.filter(v => PS.has(v) && !gPS.includes(v)));

@@ -1,5 +1,5 @@
 // Cache de l'application pour l'ouvrir hors ligne. Les données du planning (GitHub, chiffrées) ne passent pas ici.
-const CACHE = 'service-v11';
+const CACHE = 'service-v12';
 const ASSETS = ['./', './index.html', './app.js', './dev.js', './confiance.js', './notifs.js', './campagnes.js', './engine.js', './version.js', './styles.css', './desktop.css', './theme.js', './manifest.webmanifest', './assets/logo.svg'];
 
 self.addEventListener('install', e => {
