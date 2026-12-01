@@ -449,9 +449,10 @@
         }
         const total = lvl.reduce((a, b) => a + b, 0);
         const rot = id => mod(idx[id] + wi * 13, n);
-        // quota de jours équitable : chacun reçoit la même part (± 1 jour, qui tourne chaque semaine)
+        // quota de jours équitable : chacun reçoit la même part (± 1 jour). Agents : le jour en plus va aux moins anciens
+        // (les plus anciens gardent le repos en plus) ; gradés : il tourne chaque semaine.
         const quota = {};
-        const byRot = pool.slice().sort((x, y) => rot(x) - rot(y));
+        const byRot = pool === agents ? pool.slice().sort((x, y) => idx[y] - idx[x]) : pool.slice().sort((x, y) => rot(x) - rot(y));
         const base = pool.length ? Math.floor(total / pool.length) : 0;
         let extra = total - base * pool.length;
         byRot.forEach(id => { quota[id] = Math.min(maxAdd[id], base + (extra > 0 ? 1 : 0)); if (extra > 0) extra--; });
@@ -474,10 +475,13 @@
           }
           // filles : au moins le minimum demandé au travail ce jour-là (pour pouvoir en mettre dans les PS)
           if (fNeedOf) {
-            let fNeed = fNeedOf(d) - order.filter(id => isF(s, id) && grid[id][d] === 'W').length;
+            let fNeed = fNeedOf(d) - pool.filter(id => isF(s, id) && grid[id][d] === 'W').length;   // une gradée part souvent en CPM : on compte les filles agents
             for (const id of cands) { if (fNeed <= 0 || need <= 0) break; if (isF(s, id) && grid[id][d] === null) { take(id); fNeed--; } }
           }
-          for (const id of cands) { if (need <= 0) break; if (grid[id][d] === null) take(id); }
+          // d'abord ceux qui n'ont pas encore leur part, puis seulement s'il le faut quelqu'un au-delà (le moins ancien d'abord)
+          for (const id of cands) { if (need <= 0) break; if (grid[id][d] === null && added[id] < quota[id]) take(id); }
+          const over = cands.filter(id => grid[id][d] === null).sort((x, y) => (added[x] - quota[x]) - (added[y] - quota[y]) || idx[y] - idx[x]);
+          for (const id of over) { if (need <= 0) break; take(id); }
           short[d] = Math.max(0, raw[d] - lvl[d] + need);
         }
         return short;
