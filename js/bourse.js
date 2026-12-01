@@ -1,0 +1,125 @@
+/* SERVICE 2.0 — bourse aux échanges : un agent propose un de ses jours, un collègue intéressé se porte volontaire ;
+   cela crée une demande d'échange que le gradé valide comme d'habitude (règles vérifiées : petit saut, PS…).
+   Données : state.offers = [{ id, by, date, note, at, taker, req, cancel }]. L'état se déduit de la demande liée. */
+'use strict';
+PAGE_TITLES.bourse = 'Bourse aux échanges';
+const offers = () => (state.offers = state.offers || []);
+const offerReq = o => o.req ? (state.requests || []).find(r => r.id === o.req) : null;
+// open : disponible · taken : un collègue l'a pris, en attente du gradé · done : échange validé · cancel : retiré
+function offerState(o) {
+  if (o.cancel) return 'cancel';
+  const r = offerReq(o);
+  if (!r || r.status === 'no') return 'open';
+  return r.status === 'ok' ? 'done' : 'taken';
+}
+const cellOn = (id, date) => { const W = E.mondayOf(date), wk = state.weeks[W]; return wk && wk.cells[id] ? wk.cells[id][Math.round((E.parse(date) - E.parse(W)) / 864e5)] : null; };
+const posTxt = (id, date) => { const c = cellOn(id, date), h = c ? E.hoursFor(state, id, E.mondayOf(date), c) : null;
+  return c ? `<span class="pill ${catClass(c)}">${esc(codeLabel(c))}</span>${h ? ` <small>${h.start}–${h.end}</small>` : ''}` : '<small>non publié</small>'; };
+const dayTxt = date => `${E.DAYS[(E.parse(date).getUTCDay() + 6) % 7]} ${dmy(date)}`;
+const canTrade = id => !!id && !(state.info[id] || {}).grade && !(state.settings.fixed || {})[id];
+// ce qui empêche (ou fait réfléchir) : null si l'échange est possible
+function takeCheck(o, me) {
+  const a = cellOn(o.by, o.date), b = cellOn(me, o.date);
+  if (a == null || b == null) return { no: 'planning pas encore publié pour ce jour' };
+  if (a === b) return { no: 'vous avez la même position ce jour-là' };
+  if (['CA', 'M', 'AT'].includes(b)) return { no: `tu es en ${b} ce jour-là` };
+  const why = E.swapSaut(state, o.by, me, o.date); if (why) return { no: why };
+  // aperçu des règles du jour après l'échange
+  const W = E.mondayOf(o.date), d = Math.round((E.parse(o.date) - E.parse(W)) / 864e5), wk = state.weeks[W];
+  wk.cells[o.by][d] = b; wk.cells[me][d] = a;
+  const warn = E.checkDay(state, W, d).filter(m => m.includes(o.by) || m.includes(me));
+  wk.cells[o.by][d] = a; wk.cells[me][d] = b;
+  return { warn };
+}
+const openFor = me => offers().filter(o => o.by !== me && o.date >= E.todayISO() && offerState(o) === 'open');
+
+function viewBourse() {
+  const me = ui.me, today = E.todayISO(), canSend = !!Sync.tk() && !!Crypt.code;
+  let h = '';
+  if (canTrade(me)) {
+    const t = E.addDays(today, 1);
+    h += `<div class="card"><h2>Proposer un de mes jours</h2>
+      ${canSend ? '' : '<p class="hint" style="color:var(--danger)">Envoi impossible sur ce téléphone (enregistrement partagé non activé).</p>'}
+      <label class="f">Jour<input type="date" id="boDate" value="${t}" min="${t}"></label>
+      <div id="boPos" class="rqprev"></div>
+      <label class="f">Mot pour les collègues (facultatif)<input id="boNote" maxlength="100" placeholder="ex. je cherche plutôt un repos"></label>
+      <button class="btn primary wide" data-act="boadd" ${canSend ? '' : 'disabled'}>Mettre en bourse</button>
+      <p class="hint">Tes collègues voient ce jour et ta position. Celui qui le prend échange sa position avec la tienne ce jour-là ; la demande part ensuite au gradé, comme un échange normal.</p></div>`;
+    const list = openFor(me).sort((a, b) => a.date.localeCompare(b.date));
+    h += `<div class="card"><h2>Jours proposés par les collègues (${list.length})</h2><ul class="list">${list.map(o => {
+      const k = takeCheck(o, me);
+      return `<li class="rq"><span><b>${esc(o.by)}</b> · ${dayTxt(o.date)}${o.note ? `<br><small>« ${esc(o.note)} »</small>` : ''}
+        <br><small>Tu prendrais</small> ${posTxt(o.by, o.date)} <small>· tu donnerais</small> ${posTxt(me, o.date)}
+        ${k.no ? `<br><small style="color:var(--danger)">Impossible : ${esc(k.no)}</small>` : k.warn.length ? `<br><small style="color:var(--warn)">⚠ ${esc(k.warn.join(' · '))}</small>` : ''}</span>
+        ${k.no ? '' : `<button class="btn small primary" data-act="botake" data-o="${o.id}" ${canSend ? '' : 'disabled'}>Je prends</button>`}</li>`; }).join('') || '<li><small>Aucun jour proposé pour l\'instant.</small></li>'}</ul></div>`;
+    const mine = offers().filter(o => o.by === me && o.date >= E.addDays(today, -7)).sort((a, b) => a.date.localeCompare(b.date));
+    const label = { open: '🟢 en bourse', taken: '⏳ pris — en attente du gradé', done: '✅ échange validé', cancel: 'retiré' };
+    h += `<div class="card"><h2>Mes propositions</h2><ul class="list">${mine.map(o => { const st = offerState(o), r = offerReq(o);
+      return `<li><span>${dayTxt(o.date)} · ${posTxt(me, o.date)}<br><small>${label[st]}${(st === 'taken' || st === 'done') && r ? ` par ${esc(r.with)}` : ''}</small></span>
+        ${st === 'open' ? `<button class="btn small danger" data-act="bocancel" data-o="${o.id}">Retirer</button>` : ''}</li>`; }).join('') || '<li><small>Aucune proposition.</small></li>'}</ul></div>`;
+  } else if (!me) {
+    return '<div class="card empty">Choisis d\'abord ton indicatif.<br><button class="btn primary" data-act="idpick">Choisir mon indicatif</button></div>';
+  }
+  if (isGrade()) {
+    const all = offers().filter(o => o.date >= today && offerState(o) !== 'cancel').sort((a, b) => a.date.localeCompare(b.date));
+    h += `<div class="card"><h2>Toute la bourse (${all.length})</h2><ul class="list">${all.map(o => { const st = offerState(o), r = offerReq(o);
+      return `<li><span><b>${esc(o.by)}</b> · ${dayTxt(o.date)} · ${posTxt(o.by, o.date)}<br><small>${st === 'open' ? 'en bourse' : st === 'taken' ? `pris par ${esc(r.with)} — à valider dans la 🔔` : `échangé avec ${esc(r.with)}`}</small></span>
+        ${st === 'open' ? `<button class="btn small danger" data-act="bocancel" data-o="${o.id}">Retirer</button>` : ''}</li>`; }).join('') || '<li><small>Rien en bourse.</small></li>'}</ul>
+      <p class="hint">Quand un collègue prend un jour, une demande d'échange arrive dans la 🔔 : tu la valides ou la refuses comme d'habitude (un refus remet le jour en bourse).</p></div>`;
+  }
+  return h;
+}
+PAGES.bourse = viewBourse;
+
+// aperçu de ma position le jour choisi
+function boLive() {
+  const box = $('#boPos'), d = $('#boDate'); if (!box || !d) return;
+  box.innerHTML = d.value ? `<div class="rqline"><span>Ce jour-là</span>${posTxt(ui.me, d.value)}</div>` : '';
+}
+document.addEventListener('change', e => { if (e.target.id === 'boDate') boLive(); });
+
+// menu, cloche
+const BO_SEEN = 'planningOp.boSeen';
+const boSeen = () => { try { return new Set(JSON.parse(lsGet(BO_SEEN) || '[]')); } catch (e) { return new Set(); } };
+const boNews = () => offers().filter(o => o.by === ui.me && ['taken', 'done'].includes(offerState(o)));
+HOOKS.drawerAll.push(go => (ui.me || isGrade()) ? go('bourse', 'refresh', 'Bourse aux échanges', canTrade(ui.me) ? openFor(ui.me).length || '' : '') : '');
+HOOKS.notifCount.push(() => { if (isGrade() || !ui.me) return 0; const s = boSeen(); return boNews().filter(o => !s.has(o.id + ':' + offerState(o))).length; });
+HOOKS.seen.push(() => { if (isGrade() || !ui.me) return; const s = boSeen(); boNews().forEach(o => s.add(o.id + ':' + offerState(o))); lsSet(BO_SEEN, JSON.stringify([...s].slice(-300))); });
+HOOKS.notifTop.push(() => {
+  if (isGrade() || !ui.me) return '';
+  const list = boNews().filter(o => o.date >= E.todayISO());
+  return list.length ? `<div class="card"><h2>🔁 Bourse aux échanges</h2><ul class="list">${list.map(o => { const r = offerReq(o);
+    return `<li><span>${esc(r.with)} prend ton ${dayTxt(o.date)}<br><small>${offerState(o) === 'done' ? '✅ échange validé' : '⏳ en attente du gradé'}</small></span></li>`; }).join('')}</ul></div>` : '';
+});
+
+Object.assign(ACTIONS, {
+  boadd() {
+    const date = $('#boDate').value, me = ui.me;
+    if (!date || date <= E.todayISO()) return toast('Choisis un jour à venir');
+    const c = cellOn(me, date);
+    if (c == null) return toast('Ce jour n\'est pas encore publié');
+    if (['CA', 'M', 'AT'].includes(c)) return toast(`Tu es en ${c} ce jour-là`);
+    if (offers().some(o => o.by === me && o.date === date && ['open', 'taken'].includes(offerState(o)))) return toast('Ce jour est déjà en bourse');
+    offers().push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), by: me, date, note: $('#boNote').value.trim(), at: new Date().toISOString() });
+    E.log(state, me, 'Bourse aux échanges', `${me} propose son ${date} (${c})`);
+    commit(`Bourse : ${me} propose le ${date}`); render(); toast('Jour mis en bourse');
+  },
+  bocancel(el) {
+    const o = offers().find(x => x.id === el.dataset.o); if (!o || offerState(o) !== 'open') return;
+    if (!confirm('Retirer ce jour de la bourse ?')) return;
+    o.cancel = true; E.log(state, by(), 'Bourse aux échanges', `${o.by} : ${o.date} retiré`);
+    commit(`Bourse : ${o.date} retiré`); render();
+  },
+  async botake(el) {
+    await Sync.refresh(true);
+    const o = offers().find(x => x.id === el.dataset.o), me = ui.me;
+    if (!o || offerState(o) !== 'open') { render(); return toast('Ce jour vient d\'être pris par un collègue'); }
+    const k = takeCheck(o, me); if (k.no) return toast(`Impossible : ${k.no}`);
+    if (!confirm(`Prendre le ${dayTxt(o.date)} de ${o.by} (tu lui donnes ta position) ? La demande part au gradé.`)) return;
+    const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type: 'ECH', by: o.by, with: me, from: o.date, to: o.date,
+      motif: `Bourse aux échanges${o.note ? ' — ' + o.note : ''} (pris par ${me})`, at: new Date().toISOString(), status: 'wait', offer: o.id };
+    E.addRequest(state, r); o.req = r.id; o.taker = me;
+    commit(`Bourse : ${me} prend le ${o.date} de ${o.by}`); render(); toast('C\'est noté : la demande d\'échange part au gradé');
+  },
+});
+HOOKS.afterPage.push(p => { if (p === 'bourse') boLive(); });
