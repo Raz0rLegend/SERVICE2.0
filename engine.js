@@ -389,6 +389,13 @@
           grid[id][d] = L ? L.code : sickOn(s, id, date) ? sickCode(s, id, date) : (forcedOn(s, id, date) || null);
         }
       });
+      // 1a. Petit saut : celui qui a fini à 21h passées le dimanche (semaine précédente) est au repos lundi si sa semaine
+      //     commence à l'aube
+      order.forEach(id => {
+        if (grid[id][0] !== null) return;
+        const prevSun = addDays(W, -1);
+        if (lateEnd(hoursAt(s, id, prevSun)) && earlyStart(shift === 'M' ? SHIFT_HOURS.M : SHIFT_HOURS.A)) grid[id][0] = 'R';
+      });
       // 1b. Hors rotation (ex. chef de section) : horaire fixe, jamais dans le tirage général
       const fixed = st.fixed || {};
       order.forEach(id => {
@@ -645,6 +652,59 @@
         }
         aW.forEach(id => { if (grid[id][d] === 'W') grid[id][d] = 'R'; });
       }
+      // 4. Équilibrage des repos : personne à 4 repos (ou plus) tant qu'un collègue n'en a que 2.
+      //    Le plus chargé cède une de ses vacations au moins reposé, un jour où ce dernier est en repos (verrous, repos fixes,
+      //    règles des PS — filles, juniors, gradés — respectés). Les plus anciens gardent leur 4e repos en dernier.
+      {
+        const restN = id => grid[id].filter(c => REST_CODES.has(c)).length;
+        const sautG = (id, d, code) => {   // petit saut avec le planning en cours de génération
+          const h = c => c ? hoursFor(s, id, W, c) : null;
+          const prev = d > 0 ? h(grid[id][d - 1]) : hoursAt(s, id, addDays(W, -1));
+          const next = d < 6 ? h(grid[id][d + 1]) : hoursAt(s, id, addDays(W, 7));
+          return (lateEnd(prev) && earlyStart(h(code))) || (lateEnd(h(code)) && earlyStart(next));
+        };
+        const free_ = (id, d) => grid[id][d] === 'R' && !s.locks[key(id, addDays(W, d))] && !(rf[id] || []).includes(d);
+        const movable = (id, d) => { const c = grid[id][d]; return (vacOf(s, c) || DISPO_CODES.includes(c)) && !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d)); };
+        const minFd = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
+        const okSwap = (hi, lo, d) => {
+          const c = grid[lo][d];
+          if (!canHold(s, hi, c) || sautG(hi, d, c)) return false;
+          if (PS.has(c)) {
+            const crew = order.filter(x => x !== lo && grid[x][d] === c);
+            if (isF(s, hi) && crew.some(x => isF(s, x))) return false;
+            if (isJr(s, hi) && crew.some(x => isJr(s, x))) return false;
+            if (isF(s, lo) && !isF(s, hi)) {   // ne pas retirer la seule fille des PS du créneau
+              const nF = order.filter(x => x !== lo && PS.has(grid[x][d] || '') && isF(s, x)).length;
+              if (nF < minFd) return false;
+            }
+          }
+          return true;
+        };
+        const pool = agents.filter(id => !grid[id].some(c => c === 'CA' || c === 'M' || c === 'AT'));
+        for (let guard = 0; guard < 200; guard++) {
+          const his = pool.filter(id => restN(id) >= 4).sort((x, y) => restN(y) - restN(x) || idx[y] - idx[x]);   // le moins ancien cède d'abord son 4e repos
+          const los = pool.filter(id => restN(id) <= 2).sort((x, y) => restN(x) - restN(y) || idx[y] - idx[x]);
+          if (!his.length || !los.length) break;
+          let done = false;
+          for (const lo of los) {
+            for (const hi of his) {
+              for (let d = 0; d < 7 && !done; d++) if (free_(hi, d) && movable(lo, d) && okSwap(hi, lo, d)) { grid[hi][d] = grid[lo][d]; grid[lo][d] = 'R'; done = true; }
+              if (done) break;
+            }
+            if (done) break;
+          }
+          if (!done) break;
+        }
+        // dimanche fini tard alors que la semaine suivante (déjà publiée) reprend à l'aube : on échange avec un collègue
+        for (const id of order) {
+          const c = grid[id][6];
+          if (!(vacOf(s, c) || DISPO_CODES.includes(c)) || !sautG(id, 6, c) || s.locks[key(id, addDays(W, 6))]) continue;
+          const x = order.find(x => { const cx = grid[x][6];
+            return x !== id && (vacOf(s, cx) || DISPO_CODES.includes(cx)) && !s.locks[key(x, addDays(W, 6))] && isGrade(s, x) === isGrade(s, id)
+              && canHold(s, x, c) && canHold(s, id, cx) && !sautG(id, 6, cx) && !sautG(x, 6, c) && !PS.has(c) && !PS.has(cx); });
+          if (x) { grid[id][6] = grid[x][6]; grid[x][6] = c; }   // sinon : signalé par le contrôle des règles
+        }
+      }
       Object.assign(cells, grid);
     }
 
@@ -681,6 +741,8 @@
       const c = wk.cells[id][d];
       if (vacOf(s, c)) { (by[c] = by[c] || []).push(id); if (!canHold(s, id, c)) out.push(`${id} ne peut pas tenir ${c}`); }
     }
+    const date = addDays(W, d);
+    for (const id in wk.cells) if (sautBefore(s, id, date)) out.push(sautMsg(s, id, date));
     for (const v in by) {
       const crew = by[v];
       if (crew.length > capOf(s, v)) out.push(`${v} : ${crew.length} personnes pour ${capOf(s, v)} place(s)`);
@@ -734,6 +796,28 @@
     return null;
   }
 
+  // ---------- Petit saut : finir tard (21h ou plus) et reprendre tôt le lendemain (6h ou avant) — interdit ----------
+  const SAUT_END = '21:00', SAUT_START = '06:00';
+  const lateEnd = h => !!h && (h.end >= SAUT_END || h.end < h.start);   // fin après minuit comprise
+  const earlyStart = h => !!h && h.start <= SAUT_START;
+  const cellAt = (s, id, date) => { const W = mondayOf(date), wk = s.weeks[W]; return wk && wk.cells[id] ? wk.cells[id][dayIdx(W, date)] : null; };
+  const hoursAt = (s, id, date, code) => { const c = code !== undefined ? code : cellAt(s, id, date); return c ? hoursFor(s, id, mondayOf(date), c) : null; };
+  // petit saut entre la veille et ce jour (code : vacation envisagée ce jour-là, sinon celle du planning)
+  const sautBefore = (s, id, date, code) => lateEnd(hoursAt(s, id, addDays(date, -1))) && earlyStart(hoursAt(s, id, date, code));
+  const sautAfter = (s, id, date, code) => lateEnd(hoursAt(s, id, date, code)) && earlyStart(hoursAt(s, id, addDays(date, 1)));
+  const sautWith = (s, id, date, code) => sautBefore(s, id, date, code) || sautAfter(s, id, date, code);
+  const sautMsg = (s, id, date) => {
+    const a = hoursAt(s, id, addDays(date, -1)), b = hoursAt(s, id, date);
+    return `${id} : petit saut (fin ${a.end.replace(':', 'h')} le ${DAYS[(parse(addDays(date, -1)).getUTCDay() + 6) % 7]}, reprise ${b.start.replace(':', 'h')} le ${DAYS[(parse(date).getUTCDay() + 6) % 7]})`;
+  };
+  // échange : renvoie le motif d'interdiction (petit saut) ou null
+  function swapSaut(s, a, b, date) {
+    const ca = cellAt(s, a, date), cb = cellAt(s, b, date);
+    if (ca == null || cb == null) return null;
+    for (const [id, code] of [[a, cb], [b, ca]]) if (sautWith(s, id, date, code)) return `${id} ferait un petit saut (fin à 21h passées puis reprise à l'aube)`;
+    return null;
+  }
+
   // ---------- Modifications ----------
   function setCell(s, W, id, d, code, by) {
     const wk = s.weeks[W];
@@ -761,7 +845,9 @@
     });
     const L = s.locks[key(id, date)];
     if (L) L.code = code;
-    return { ok: true, changes, warnings: checkDay(s, W, d) };
+    const warnings = checkDay(s, W, d);
+    changes.forEach(([a]) => { if (sautAfter(s, a, date)) warnings.push(sautMsg(s, a, addDays(date, 1))); });
+    return { ok: true, changes, warnings };
   }
 
   function setLock(s, id, date, code, motif, by) {
@@ -794,7 +880,7 @@
         parts.forEach(([lbl, pred, n]) => {
           let need = n - Object.keys(wk.cells).filter(id => wk.cells[id][d] === u.code && pred(id)).length;
           if (need <= 0) return;
-          const cands = Object.keys(wk.cells).filter(id => pred(id) && wk.cells[id][d] === 'R' && !s.locks[key(id, date)] && !fixed[id]
+          const cands = Object.keys(wk.cells).filter(id => pred(id) && wk.cells[id][d] === 'R' && !s.locks[key(id, date)] && !fixed[id] && !sautWith(s, id, date, u.code)
             && (u.shift !== 'M' && u.shift !== 'A' || shiftFor(s, id, W) === u.shift))
             .sort((a, b) => rests(b) - rests(a) || works(a) - works(b));
           for (const id of cands) {
@@ -927,6 +1013,7 @@
   function decideRequest(s, rid, ok, by, note) {
     const r = (s.requests || []).find(x => x.id === rid);
     if (!r || r.status !== 'wait') return { ok: false, msg: 'Demande déjà traitée ou retirée' };
+    if (ok && r.type === 'ECH') for (const date of reqDates(r)) { const why = swapSaut(s, r.by, r.with, date); if (why) return { ok: false, msg: `Échange impossible le ${date} : ${why}. Refuse la demande.` }; }
     r.status = ok ? 'ok' : 'no'; r.dec = { by, at: new Date().toISOString(), note: note || '' };
     const warnings = [];
     if (ok) reqDates(r).forEach(date => {
@@ -996,6 +1083,7 @@
           if (!canHold(s, id, v)) return false;
           if (PS.has(v) && ((isGrade(s, id) && crew.some(x => isGrade(s, x))) || (isF(s, id) && crew.some(x => isF(s, x))))) return false;
           if (c === 'R' && rests(id) <= s.settings.restDays) return false;
+          if (sautWith(s, id, date, v)) return false;
           return true;
         }).sort((a, b) => rank(wk.cells[a][d]) - rank(wk.cells[b][d]) || rests(b) - rests(a));
         const id = cands[0];
@@ -1046,6 +1134,7 @@
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
     sickOn, sickCode, bridgeDays, applyBridge, addSick, endSick, delSick, swapIds,
+    sautWith, swapSaut, cellAt,
     OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd, fillGaps, usedDays, balance, setBalance,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
