@@ -708,6 +708,67 @@
       Object.assign(cells, grid);
     }
 
+    // 5. Équilibrage entre les deux créneaux : personne à 4 repos (ou plus) tant que quelqu'un n'en a que 2, même dans
+    //    l'autre groupe. Celui qui a le plus de repos vient tenir, un de ses jours de repos, une vacation de celui qui
+    //    n'en a que 2 (au besoin dans l'autre créneau). Repos minimum entre vacations, verrous, repos fixes et règles des
+    //    PS respectés ; agents entre eux, gradés entre eux ; les plus anciens gardent leur 4e repos en dernier.
+    {
+      const fixed = st.fixed || {}, rf = st.restFixed || {};
+      const minFd = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
+      const all = Object.keys(cells);
+      const ids = all.filter(id => !fixed[id] && !cells[id].some(c => c === 'CA' || c === 'M' || c === 'AT'));
+      const restN = id => cells[id].filter(c => REST_CODES.has(c)).length;
+      const rank = id => { const o = s.order[groupOf(id, s)] || []; return o.indexOf(id) / Math.max(1, o.length - 1); };
+      const shOf = id => moved[id] || (groupOf(id, s) === morning ? 'M' : 'A');
+      const hAt = (id, d) => d < 0 ? hoursAt(s, id, addDays(W, -1)) : d > 6 ? hoursAt(s, id, addDays(W, 7))
+        : cells[id][d] ? hoursFor(s, id, W, cells[id][d]) : null;
+      const saut = (id, d, code) => { const h = hoursFor(s, id, W, code); return tooShort(s, hAt(id, d - 1), h) || tooShort(s, h, hAt(id, d + 1)); };
+      const free_ = (id, d) => cells[id][d] === 'R' && !s.locks[key(id, addDays(W, d))] && !(rf[id] || []).includes(d);
+      const movable = (id, d, cross) => { const c = cells[id][d];
+        return (vacOf(s, c) || (!cross && DISPO_CODES.includes(c))) && !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d)); };
+      const okSwap = (hi, lo, d) => {
+        const c = cells[lo][d];
+        if (!canHold(s, hi, c) || saut(hi, d, c)) return false;
+        if (PS.has(c)) {
+          const crew = all.filter(x => x !== lo && cells[x][d] === c);
+          if (isF(s, hi) && crew.some(x => isF(s, x))) return false;
+          if (isJr(s, hi) && crew.some(x => isJr(s, x))) return false;
+          if (isGrade(s, hi) && crew.some(x => isGrade(s, x))) return false;
+          if (isF(s, lo) && !isF(s, hi)) {   // ne pas retirer la seule fille des PS du créneau
+            const sh = VACS[c].shift;
+            const nF = all.filter(x => x !== lo && PS.has(cells[x][d] || '') && VACS[cells[x][d]].shift === sh && isF(s, x)).length;
+            if (nF < minFd) return false;
+          }
+        }
+        return true;
+      };
+      for (const gr of [false, true]) {
+        const pool = ids.filter(id => isGrade(s, id) === gr);
+        for (let guard = 0; guard < 400; guard++) {
+          const his = pool.filter(id => restN(id) >= 4).sort((x, y) => restN(y) - restN(x) || rank(y) - rank(x));
+          const los = pool.filter(id => restN(id) <= 2).sort((x, y) => restN(x) - restN(y) || rank(y) - rank(x));
+          if (!his.length || !los.length) break;
+          let done = false;
+          for (const lo of los) {
+            for (const hi of his) {
+              const cross = shOf(hi) !== shOf(lo);
+              for (let d = 0; d < 7 && !done; d++) {
+                if (!free_(hi, d)) continue;
+                if (movable(lo, d, cross) && okSwap(hi, lo, d)) { cells[hi][d] = cells[lo][d]; cells[lo][d] = 'R'; done = true; break; }
+                // l'autre créneau ne peut pas tenir sa DISPO : un collègue de son créneau la reprend et cède sa vacation
+                if (!cross || !DISPO_CODES.includes(cells[lo][d]) || !movable(lo, d, false)) continue;
+                const x = pool.find(x => x !== lo && x !== hi && shOf(x) === shOf(lo) && movable(x, d, true) && okSwap(hi, x, d));
+                if (x) { cells[hi][d] = cells[x][d]; cells[x][d] = cells[lo][d]; cells[lo][d] = 'R'; done = true; }
+              }
+              if (done) break;
+            }
+            if (done) break;
+          }
+          if (!done) break;
+        }
+      }
+    }
+
     // Les modifications manuelles non verrouillées de la semaine sont écrasées
     for (let d = 0; d < 7; d++) {
       const date = addDays(W, d);

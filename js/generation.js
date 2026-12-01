@@ -55,9 +55,15 @@ function viewBrouillon() {
       ${rows.length ? `<div class="cptable"><table class="grid eq"><thead><tr><th class="sticky">Agent</th><th>PS</th><th>Repos</th><th>Week-end</th><th>Cases</th></tr></thead><tbody>
       ${rows.map(r => `<tr><th class="sticky">${r.id}</th><td>${delta(r.a.ps, r.b.ps)}</td><td>${delta(r.a.repos, r.b.repos)}</td><td>${delta(r.a.we, r.b.we)}</td><td>${r.n}</td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">Aucun changement de PS, de repos ni de week-end.</p>'}`, rows.length);
   } else {
-    // nouvelle semaine : répartition des repos
-    const reps = {}; E.allAgents(st).forEach(id => { const b = weekStats(st, W, id); if (b && !b.row.some(c => ['CA', 'M', 'AT'].includes(c))) reps[b.repos] = (reps[b.repos] || 0) + 1; });
-    h += `<div class="card"><h2>Nouvelle semaine du ${dm(W)}</h2><p class="hint">Répartition des repos : ${Object.keys(reps).sort().map(k => `<b>${reps[k]}</b> à ${k} repos`).join(' · ')}</p></div>`;
+    // nouvelle semaine : répartition des repos, agents par créneau puis gradés (absents et hors rotation à part)
+    const m = E.morningGroup(st, W), cats = { M: {}, A: {}, G: {} };
+    E.allAgents(st).forEach(id => { const b = weekStats(st, W, id);
+      if (!b || b.row.some(c => ['CA', 'M', 'AT'].includes(c)) || (st.settings.fixed || {})[id]) return;
+      const k = (st.info[id] || {}).grade ? 'G' : E.shiftFor(st, id, W); cats[k][b.repos] = (cats[k][b.repos] || 0) + 1; });
+    const line = (lbl, r) => Object.keys(r).length ? `<li><span>${lbl}</span><small>${Object.keys(r).sort().map(k => `<b>${r[k]}</b> à ${k}`).join(' · ')}</small></li>` : '';
+    h += `<div class="card"><h2>Nouvelle semaine du ${dm(W)}</h2><p class="hint">Répartition des repos (hors congés, maladies et horaires fixes) :</p><ul class="list">
+      ${line(`Agents du matin (groupe ${m})`, cats.M)}${line(`Agents de l'après-midi (groupe ${m === 'A' ? 'B' : 'A'})`, cats.A)}${line('Gradés', cats.G)}</ul>
+      <p class="hint">Personne à 4 repos tant qu'un agent n'en a que 2 : celui qui a 4 repos vient prendre une vacation, au besoin dans l'autre créneau. S'il reste des agents à 2, c'est que l'effectif ne permet pas mieux.</p></div>`;
   }
   const an = [0, 1, 2, 3, 4, 5, 6].flatMap(d => E.checkDay(st, W, d).map(m => `${E.DAYS[d]} : ${m}`));
   if (an.length) h += `<div class="card"><h2>⚠ À vérifier</h2><ul class="list">${an.slice(0, 30).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul></div>`;
