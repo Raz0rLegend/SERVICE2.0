@@ -112,6 +112,7 @@
         fixed: { A1: { code: 'CS', start: '09:00', end: '17:00', off: [2, 3] } },
         gradePS: GRADE_PS.slice(),          // PS tenus par un gradé
         minFemPS: 1,                        // filles au minimum dans les 4 PS de chaque créneau (si possible)
+        minRestH: 9,                        // repos minimum entre deux vacations (h) : interdit le « petit saut » 21h45 → 5h00
         acpMax: 2,                          // ACPM / ACPAM au maximum par semaine et par agent
         jrPsMax: 3,                         // PS au maximum par junior sur 2 semaines (visé : 1)
         gradeDays: 4,                       // jours travaillés visés par semaine pour un gradé (le surplus va en PS2 / PS3)
@@ -389,12 +390,11 @@
           grid[id][d] = L ? L.code : sickOn(s, id, date) ? sickCode(s, id, date) : (forcedOn(s, id, date) || null);
         }
       });
-      // 1a. Petit saut : celui qui a fini à 21h passées le dimanche (semaine précédente) est au repos lundi si sa semaine
-      //     commence à l'aube
+      // 1a. Petit saut : celui qui a fini tard le dimanche (semaine précédente) est au repos lundi si sa semaine
+      //     reprend trop tôt pour lui laisser le repos minimum
       order.forEach(id => {
         if (grid[id][0] !== null) return;
-        const prevSun = addDays(W, -1);
-        if (lateEnd(hoursAt(s, id, prevSun)) && earlyStart(shift === 'M' ? SHIFT_HOURS.M : SHIFT_HOURS.A)) grid[id][0] = 'R';
+        if (tooShort(s, hoursAt(s, id, addDays(W, -1)), SHIFT_HOURS[shift])) grid[id][0] = 'R';
       });
       // 1b. Hors rotation (ex. chef de section) : horaire fixe, jamais dans le tirage général
       const fixed = st.fixed || {};
@@ -661,7 +661,7 @@
           const h = c => c ? hoursFor(s, id, W, c) : null;
           const prev = d > 0 ? h(grid[id][d - 1]) : hoursAt(s, id, addDays(W, -1));
           const next = d < 6 ? h(grid[id][d + 1]) : hoursAt(s, id, addDays(W, 7));
-          return (lateEnd(prev) && earlyStart(h(code))) || (lateEnd(h(code)) && earlyStart(next));
+          return tooShort(s, prev, h(code)) || tooShort(s, h(code), next);
         };
         const free_ = (id, d) => grid[id][d] === 'R' && !s.locks[key(id, addDays(W, d))] && !(rf[id] || []).includes(d);
         const movable = (id, d) => { const c = grid[id][d]; return (vacOf(s, c) || DISPO_CODES.includes(c)) && !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d)); };
@@ -796,25 +796,31 @@
     return null;
   }
 
-  // ---------- Petit saut : finir tard (21h ou plus) et reprendre tôt le lendemain (6h ou avant) — interdit ----------
-  const SAUT_END = '21:00', SAUT_START = '06:00';
-  const lateEnd = h => !!h && (h.end >= SAUT_END || h.end < h.start);   // fin après minuit comprise
-  const earlyStart = h => !!h && h.start <= SAUT_START;
+  // ---------- Repos minimum entre deux vacations (réglable, 9 h par défaut) — le « petit saut » 21h45 → 5h00 est interdit ----------
+  const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const minRest = s => 60 * (s && s.settings && s.settings.minRestH != null ? +s.settings.minRestH : 9);
+  // repos (en minutes) entre une vacation et celle du lendemain ; null si l'une des deux n'est pas une vacation horaire
+  const gapMin = (h1, h2) => {
+    if (!h1 || !h2) return null;
+    let end = toMin(h1.end); if (end < toMin(h1.start)) end += 1440;   // fin après minuit
+    return 1440 - end + toMin(h2.start);
+  };
+  const tooShort = (s, h1, h2) => { const g = gapMin(h1, h2); return g != null && g < minRest(s); };
   const cellAt = (s, id, date) => { const W = mondayOf(date), wk = s.weeks[W]; return wk && wk.cells[id] ? wk.cells[id][dayIdx(W, date)] : null; };
   const hoursAt = (s, id, date, code) => { const c = code !== undefined ? code : cellAt(s, id, date); return c ? hoursFor(s, id, mondayOf(date), c) : null; };
   // petit saut entre la veille et ce jour (code : vacation envisagée ce jour-là, sinon celle du planning)
-  const sautBefore = (s, id, date, code) => lateEnd(hoursAt(s, id, addDays(date, -1))) && earlyStart(hoursAt(s, id, date, code));
-  const sautAfter = (s, id, date, code) => lateEnd(hoursAt(s, id, date, code)) && earlyStart(hoursAt(s, id, addDays(date, 1)));
+  const sautBefore = (s, id, date, code) => tooShort(s, hoursAt(s, id, addDays(date, -1)), hoursAt(s, id, date, code));
+  const sautAfter = (s, id, date, code) => tooShort(s, hoursAt(s, id, date, code), hoursAt(s, id, addDays(date, 1)));
   const sautWith = (s, id, date, code) => sautBefore(s, id, date, code) || sautAfter(s, id, date, code);
   const sautMsg = (s, id, date) => {
-    const a = hoursAt(s, id, addDays(date, -1)), b = hoursAt(s, id, date);
-    return `${id} : petit saut (fin ${a.end.replace(':', 'h')} le ${DAYS[(parse(addDays(date, -1)).getUTCDay() + 6) % 7]}, reprise ${b.start.replace(':', 'h')} le ${DAYS[(parse(date).getUTCDay() + 6) % 7]})`;
+    const a = hoursAt(s, id, addDays(date, -1)), b = hoursAt(s, id, date), g = gapMin(a, b);
+    return `${id} : petit saut, ${Math.floor(g / 60)}h${String(g % 60).padStart(2, '0')} de repos seulement (fin ${a.end.replace(':', 'h')} le ${DAYS[(parse(addDays(date, -1)).getUTCDay() + 6) % 7]}, reprise ${b.start.replace(':', 'h')} le ${DAYS[(parse(date).getUTCDay() + 6) % 7]} ; minimum ${minRest(s) / 60} h)`;
   };
   // échange : renvoie le motif d'interdiction (petit saut) ou null
   function swapSaut(s, a, b, date) {
     const ca = cellAt(s, a, date), cb = cellAt(s, b, date);
     if (ca == null || cb == null) return null;
-    for (const [id, code] of [[a, cb], [b, ca]]) if (sautWith(s, id, date, code)) return `${id} ferait un petit saut (fin à 21h passées puis reprise à l'aube)`;
+    for (const [id, code] of [[a, cb], [b, ca]]) if (sautWith(s, id, date, code)) return `${id} ferait un petit saut (moins de ${minRest(s) / 60} h de repos entre deux vacations)`;
     return null;
   }
 
