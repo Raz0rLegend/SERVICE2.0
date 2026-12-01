@@ -1,6 +1,15 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.6.6';
+window.APP_VERSION = '1.6.7';
 window.CHANGELOG = [
+  {
+    v: '1.6.7', date: '2026-12-01',
+    items: [
+      'Génération : plus personne à 4 repos tant qu\'un collègue du même créneau n\'en a que 2 — une passe finale fait céder une vacation à celui qui a 4 repos au profit de celui qui n\'en a que 2 (verrous, repos fixes et règles des PS respectés ; les plus anciens gardent leur 4e repos en dernier)',
+      'Seule exception : la seule fille disponible pour les PS du créneau, qu\'on ne retire pas',
+      'Petit saut interdit (finir à 21h45 le dimanche et reprendre à 5h le lundi) : à la génération, celui qui a fini tard le dimanche est mis au repos le lundi ; « Compléter » et les services d\'urgence ne rappellent jamais quelqu\'un dans ce cas',
+      'Échanges : une demande qui entraînerait un petit saut est bloquée dès l\'envoi, et ne peut pas être validée ; en modification manuelle, le gradé est averti',
+    ],
+  },
   {
     v: '1.6.6', date: '2026-12-01',
     items: [
