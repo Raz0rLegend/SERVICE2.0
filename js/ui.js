@@ -1,0 +1,617 @@
+/* SERVICE 2.0 — interface : rendu, menu, tableaux de la semaine, fenêtres, évènements. */
+'use strict';
+// ---------- Rendu principal ----------
+// un gradé a changé l'indicatif de ce téléphone : on suit le changement
+function followRenames() {
+  if (!ui.me) return;
+  const since = lsGet(MEAT_KEY) || '';
+  const list = (state.renames || []).filter(r => r.at > since);
+  if (!list.length) return;
+  const old = ui.me;
+  list.forEach(r => { if (ui.me === r.a) ui.me = r.b; else if (ui.me === r.b) ui.me = r.a; });
+  lsSet(MEAT_KEY, list[list.length - 1].at);
+  if (ui.me !== old) { lsSet(ME_KEY, ui.me); setTimeout(() => toast(`Ton indicatif est maintenant ${ui.me} (changé par un gradé)`), 300); }
+}
+function render() {
+  followRenames();
+  if (!isGrade() && GRADE_PAGES.includes(ui.page)) ui.page = null;
+  if (ui.page === 'dev' && !devMode) ui.page = null;
+  if (ui.view === 'agents' && !isGrade()) ui.view = 'ops';
+  document.querySelector('#tabs [data-view=agents]').hidden = !isGrade();
+  $('#who').textContent = isGrade() ? `${by()} · gradé${isAdmin() ? ' (admin)' : ''}` : (ui.me || 'Consultation');
+  $('#btnUser').classList.toggle('on', isGrade());
+  const nb = notifCount();
+  $('#btnBell').hidden = !isGrade() && !ui.me;
+  $('#btnPlus').hidden = isGrade() || !ui.me;
+  $('#bellN').textContent = nb > 9 ? '9+' : nb; $('#bellN').hidden = !nb;
+  if (ui.bell != null && nb > ui.bell) toast('🔔 Nouvelle notification');
+  ui.bell = nb;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
+  const gaps = isGrade() ? gapsAhead() : [], nGap = gaps.reduce((a, g) => a + g.n, 0), ga = $('#gapAlert');
+  ga.hidden = !nGap;
+  if (nGap) ga.innerHTML = `<b>⚠ ${nGap} poste${nGap > 1 ? 's' : ''} non pourvu${nGap > 1 ? 's' : ''}</b><span>${gaps.slice(0, 4).map(g => `sem. ${dm(g.W)} : ${g.n}`).join(' · ')}${gaps.length > 4 ? ' …' : ''}</span><i>Voir ›</i>`;
+  $('#opsN').textContent = nGap > 99 ? '99+' : nGap; $('#opsN').hidden = !nGap;
+  const W = ui.week, m = E.morningGroup(state, W);
+  $('#weekLabel').textContent = `Semaine du ${dmy(W)}`;
+  $('#weekSub').textContent = `Matin : groupe ${m} · Après-midi : groupe ${m === 'A' ? 'B' : 'A'}`;
+  $('#weeknav').hidden = !['ops', 'agents'].includes(ui.view);
+  // une page (réglages…) recouvre tout l'écran : inutile de reconstruire le tableau dessous (gain net pendant les glisser-déposer)
+  if (!ui.page || !$('#view').innerHTML) $('#view').innerHTML = VIEWS[ui.view]();
+  const pg = $('#page');
+  if (ui.page) {
+    $('#pageTitle').textContent = PAGE_TITLES[ui.page];
+    const y = $('#pageBody').scrollTop, same = pg.dataset.p === ui.page;
+    $('#pageBody').innerHTML = PAGES[ui.page]();
+    if (ui.page === 'notifs') markSeen();
+    if (ui.page === 'newreq') rqLive();
+    HOOKS.afterPage.forEach(f => f(ui.page));
+    if (same) $('#pageBody').scrollTop = y;
+    pg.dataset.p = ui.page; pg.classList.remove('hidden');
+  } else { pg.classList.add('hidden'); pg.dataset.p = ''; }
+  if (!$('#drawer').classList.contains('hidden')) renderDrawer();
+  fitTable();
+}
+
+const ICON = {
+  login: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
+  logout: '<path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 17l5-5-5-5M21 12H9"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  code: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  sick: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>',
+  plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  alert: '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+};
+const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+function renderDrawer() {
+  const it = (act, icon, label, extra, cls) => `<button class="ditem ${cls || ''}" data-act="${act}"${extra || ''}>${ico(icon)}<span>${label}</span></button>`;
+  const go = (p, icon, label, tag) => `<button class="ditem" data-act="go" data-p="${p}">${ico(icon)}<span>${label}</span>${tag ? `<span class="tagv">${tag}</span>` : ''}</button>`;
+  let h = `<div class="dhead"><img src="logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt=""><div><b>SERVICE 2.0</b><small>${isGrade() ? esc(by()) + ' · gradé' + (isAdmin() ? ' (admin)' : '') : 'Consultation'}</small></div></div>`;
+  h += isGrade() ? it('logout', 'logout', 'Déconnexion') : it('user', 'login', 'Connexion gradés');
+  if (isGrade()) {
+    h += '<div class="dsect">Gestion</div>';
+    h += go('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
+    h += go('urgence', 'alert', 'Services d\'urgence / CHPG', (state.urgents || []).filter(u => E.uEnd(u) >= E.todayISO()).length || '');
+    h += go('maladie', 'sick', 'Maladies / AT', (state.sick || []).filter(x => x.code !== 'CA' && (!x.to || x.to >= E.todayISO())).length || '');
+    h += go('conges', 'sun', 'Congés (CA)', (state.sick || []).filter(x => x.code === 'CA' && x.to >= E.todayISO()).length || '');
+    h += go('histo', 'clock', 'Historique des modifications');
+    h += go('reglages', 'gear', 'Réglages');
+    HOOKS.drawerGestion.forEach(f => { h += f(go) || ''; });
+    if (isAdmin()) h += go('svc', 'key', 'Code service', Crypt.code ? 'défini' : 'à définir');
+  }
+  if (isGrade()) h += go('notifs', 'bell', 'Demandes des agents', notifCount() || '');
+  else if (ui.me) { h += go('newreq', 'plus', 'Faire une demande (RC, échange)'); h += go('notifs', 'bell', 'Notifications', notifCount() || ''); }
+  HOOKS.drawerAll.forEach(f => { h += f(go) || ''; });
+  h += '<div class="dsect">Application</div>';
+  h += `<button class="ditem" data-act="theme">${ico('sun')}<span>Affichage jour / nuit</span><span class="tagv">${Theme.label()}</span></button>`;
+  if (ui.me) h += it('mypin', 'key', 'Changer mon code personnel');
+  h += it('checkupd', 'refresh', 'Rechercher une mise à jour');
+  h += go('about', 'info', 'Changelog', 'v' + esc(VERSION));
+  h += devMode ? go('dev', 'code', 'Mode dev', 'actif') : it('devon', 'code', 'Mode dev', '', 'dev');
+  $('#drawerBody').innerHTML = h;
+}
+function openMenu() { renderDrawer(); $('#drawer').classList.remove('hidden'); }
+function closeMenu() { $('#drawer').classList.add('hidden'); }
+
+// Premier lancement : choix de l'indicatif (définitif pour un agent, modifiable par un gradé)
+function showIdPick() {
+  const ids = E.allAgents(state);
+  $('#idSel').innerHTML = '<option value="">— Choisir —</option>' + E.GROUPS.map(g =>
+    `<optgroup label="Groupe ${g}">${state.order[g].slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).map(id => `<option>${id}</option>`).join('')}</optgroup>`).join('');
+  $('#idErr').textContent = '';
+  $('#idpick').classList.toggle('hidden', !ids.length);
+}
+$('#idForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = $('#idSel').value;
+  if (!id) { $('#idErr').textContent = 'Choisis ton indicatif.'; return; }
+  if (!confirm(`Confirmer l'indicatif ${id} ? Il ne pourra être changé que par un gradé.`)) return;
+  ui.me = id; lsSet(ME_KEY, id); lsSet(MEAT_KEY, new Date().toISOString()); $('#idpick').classList.add('hidden');
+  ui.view = 'moi'; render(); toast(`Indicatif ${id} enregistré`);
+  pinGate();
+});
+
+// Écran du code service (données chiffrées)
+function showLock(why) {
+  $('#lockErr').textContent = why === 'BADKEY' ? 'Code service incorrect ou modifié : saisis le code en vigueur.' : '';
+  $('#lock').classList.remove('hidden');
+  setTimeout(() => $('#svcIn').focus(), 80);
+}
+$('#lockForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = $('#svcIn').value.trim();
+  if (!code) return;
+  await Crypt.set(code);
+  try {
+    const rem = await Sync.pull();
+    if (rem) Sync.adopt(rem);
+    $('#lock').classList.add('hidden'); $('#svcIn').value = '';
+    Sync.setStatus(Sync.tk() ? 'ok' : 'read'); render(); toast('Code service enregistré sur ce téléphone');
+    pinGate();
+  } catch (err) {
+    $('#lockErr').textContent = err.code === 'BADKEY' ? 'Code service incorrect.' : 'Connexion impossible : ' + err.message;
+  }
+});
+
+function notGenerated() {
+  return `<div class="card empty">Cette semaine n'est pas encore générée.${isGrade()
+    ? '<br><button class="btn primary" data-act="gen">Générer la semaine</button> <button class="btn" data-act="gen4">Générer 4 semaines</button>' : ''}</div>`;
+}
+
+function legend() {
+  const fams = [['PS', 'PS'], ['CP', 'CPM · ACPM'], ['MV', 'MV'], ['SBM', 'SBM'], ['SR', 'SR'], ['JE', 'JE'], ['WURT', 'WURT'], ['DI', 'Dispo'],
+    ['U', 'Urgence'], ['H', 'CHPG'], ['X', 'Provisoire'], ['CS', 'Chef de section'], ['R', 'Repos'], ['RC', 'RC'], ['CA', 'CA'], ['M', 'Maladie'], ['AT', 'Accident du travail']];
+  return `<details class="legend"><summary>Légende des couleurs</summary><div>${fams.map(([k, l]) => `<span class="v-${k}">${l}</span>`).join('')}
+    <span class="locked">Verrouillé</span><span class="lg-dot">modifié</span></div></details>`;
+}
+
+// le tableau occupe la hauteur restante de l'écran : il défile seul, la page n'a plus besoin de défiler
+const isTyping = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+function fitTable() {
+  const tw = document.querySelector('#view .tablewrap');
+  if (!tw || isTyping()) return;               // clavier ouvert : on ne touche pas à la hauteur
+  const top = tw.getBoundingClientRect().top + window.scrollY;
+  const tabs = $('#tabs').offsetHeight || 0;
+  let h = Math.max(240, Math.floor(window.innerHeight - top - tabs - 10));
+  tw.style.height = h + 'px';
+  const over = (document.scrollingElement || document.documentElement).scrollHeight - window.innerHeight;
+  if (over > 0 && h - over >= 240) tw.style.height = (h - over) + 'px';
+}
+// après la fermeture du clavier : on remet la page en place (le navigateur la laisse parfois décalée) et on recalcule
+let settleT;
+function settle() {
+  clearTimeout(settleT);
+  settleT = setTimeout(() => {
+    if (isTyping() || !document.querySelector('#view .tablewrap')) return;
+    if (window.scrollY) window.scrollTo(0, 0);
+    fitTable();
+  }, 250);
+}
+document.addEventListener('focusout', settle, true);
+// iPhone : le clavier ne réduit pas l'écran, on cale la fenêtre et les pages sur la zone visible pour qu'elles restent au-dessus du clavier
+function fitOverlays() {
+  const vv = window.visualViewport; if (!vv) return;
+  ['#modal', '#page'].forEach(sel => { const m = $(sel); if (!m) return; m.style.top = vv.offsetTop + 'px'; m.style.height = vv.height + 'px'; m.style.bottom = 'auto'; });
+}
+if (window.visualViewport) { window.visualViewport.addEventListener('resize', fitOverlays); window.visualViewport.addEventListener('scroll', fitOverlays); }
+document.addEventListener('focusin', () => { fitOverlays(); setTimeout(fitOverlays, 300); }, true);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', settle);
+document.addEventListener('toggle', fitTable, true);
+window.addEventListener('resize', settle);
+window.addEventListener('orientationchange', () => setTimeout(fitTable, 200));
+
+// texte de l'infobulle : motif du verrou, puis dernière modification
+const lockTip = (L, ed) => [L ? `🔒 ${L.motif ? L.motif : 'Verrouillé (sans motif)'}\npar ${L.by}${L.at ? ' le ' + fmtDT(L.at) : ''}` : '', ed ? `Modifié par ${ed.by} le ${fmtDT(ed.at)}` : ''].filter(Boolean).join('\n');
+// infobulle immédiate au survol de la souris (plus rapide et plus lisible que l'infobulle du navigateur)
+(function () {
+  let tip;
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest && e.target.closest('[data-tip]');
+    if (!el) { if (tip) tip.hidden = true; return; }
+    if (!tip) { tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip); }
+    tip.textContent = el.dataset.tip; tip.hidden = false;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2, y = r.top - h - 8;
+    if (y < 4) y = r.bottom + 8;
+    tip.style.left = Math.max(4, Math.min(innerWidth - w - 4, x)) + 'px'; tip.style.top = y + 'px';
+  });
+  document.addEventListener('scroll', () => { if (tip) tip.hidden = true; }, true);
+})();
+function cellTd(id, W, d, content, extra) {
+  const date = E.addDays(W, d), k = E.key(id, date);
+  const L = state.locks[k], ed = state.edits[k];
+  const tip = lockTip(L, ed);
+  return `<td class="cell ${extra || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(content)}${ed ? '<i class="dot"></i>' : ''}</td>`;
+}
+
+function crewSpan(id, W, d, cls) {
+  const k = E.key(id, E.addDays(W, d)), L = state.locks[k], ed = state.edits[k], inf = state.info[id] || {};
+  const tip = lockTip(L, ed);
+  return `<span class="mate ${cls || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${id}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
+}
+
+// bouton protégé (actions destructrices) : 1er appui le cadenas s'ouvre, 2e il disparaît, 3e l'action est lancée
+const PAD = '<svg class="pad" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path class="shackle" d="M8 11V7.5a4 4 0 0 1 8 0V11"/><rect x="5" y="11" width="14" height="10" rx="2.5"/></svg>';
+const guardBtn = (act, label) => `<button class="tb guard" data-act="guard" data-do="${act}" data-step="0" data-label="${esc(label)}">${PAD}<span>${esc(label)}</span></button>`;
+let guardT;
+function guardReset() { document.querySelectorAll('.guard').forEach(b => { b.dataset.step = '0'; b.querySelector('span').textContent = b.dataset.label; }); }
+
+
+// ---------- Vue opérationnelle (par vacation) ----------
+function viewOps() {
+  const W = ui.week, wk = state.weeks[W];
+  if (!wk) return notGenerated();
+  const morning = E.morningGroup(state, W), aft = morning === 'A' ? 'B' : 'A';
+  const cov = E.coverage(state, W);
+  let h = '';
+  const nU = cov.reduce((a, c) => a + c.unfilled.length, 0);
+  if (isGrade() && nU) {
+    h += `<div class="gapcard"><div class="gh">⚠ ${nU} poste${nU > 1 ? 's' : ''} non pourvu${nU > 1 ? 's' : ''} cette semaine</div>
+      <ul>${cov.map((c, d) => c.unfilled.length ? `<li><b>${dayLabel(W, d)}</b> ${[...new Set(c.unfilled)].map(v => { const k = c.unfilled.filter(x => x === v).length; return `<span>${esc(codeLabel(v))}${k > 1 ? ' ×' + k : ''}</span>`; }).join('')}</li>` : '').join('')}</ul>
+      <div class="actions"><button class="tb" data-act="gapshow">Voir dans le tableau</button></div></div>`;
+  }
+  h += legend() + `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}</div>`;
+  if (isGrade()) h += `<div class="toolbar">${nU ? '<button class="tb blue" data-act="fillgaps"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Compléter</span></button>' : ''}${guardBtn('gen', 'Régénérer')}${guardBtn('gen4', '4 semaines')}${guardBtn('delweek', 'Supprimer')}</div>`;
+  h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Vacation</th>';
+  for (let d = 0; d < 7; d++) {
+    const c = cov[d];
+    h += `<th>${dayLabel(W, d)}<div class="cov ${c.unfilled.length ? 'bad' : 'ok'}">${c.filled}/${c.total}</div></th>`;
+  }
+  h += '</tr></thead><tbody>';
+  const vacRow = (v, cls, activeOn) => {
+    cls = catClass(v);
+    let r = `<tr><th class="sticky ${cls}">${esc(codeLabel(v))}${E.isRestricted(state, v) ? ' <span class="tag">CP</span>' : ''}</th>`;
+    for (let d = 0; d < 7; d++) {
+      if (activeOn && !activeOn(E.addDays(W, d))) { r += '<td class="cell off">·</td>'; continue; }
+      const crew = E.whoAll(wk, v, d), cap = E.capOf(state, v);
+      if (!crew.length && (E.removedOn(state, v, E.addDays(W, d)) || E.droppable(state).includes(v))) { r += '<td class="cell off" title="Vacation retirée">retirée</td>'; continue; }
+      if (!crew.length) { r += `<td class="cell unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`; continue; }
+      if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, crew[0], cls); continue; }
+      r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}">${crew.map(id => crewSpan(id, W, d, cls)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</span>` : ''}</td>`;
+    }
+    return r + '</tr>';
+  };
+  for (const b of E.BLOCKS) {
+    const g = b.shift === 'M' ? morning : aft;
+    h += `<tr class="blockrow"><td colspan="8" class="c-${b.id}"><span class="bl">${b.label} — groupe ${g}</span></td></tr>`;
+    b.vacs.forEach(v => { h += vacRow(v, 'c-' + b.id); });
+  }
+  const extras = state.extraVacs.filter(x => x.from <= E.addDays(W, 6) && x.to >= W);
+  if (extras.length) {
+    h += '<tr class="blockrow"><td colspan="8" class="c-X"><span class="bl">Vacations provisoires</span></td></tr>';
+    extras.forEach(x => { h += vacRow(x.id, 'c-X', date => x.from <= date && date <= x.to); });
+  }
+  const urg = (state.urgents || []).filter(u => u.from <= E.addDays(W, 6) && E.uEnd(u) >= W);
+  if (urg.length) {
+    h += '<tr class="blockrow"><td colspan="8" class="c-U"><span class="bl">Services d\'urgence et CHPG</span></td></tr>';
+    [...new Set(urg.map(u => u.code))].forEach(code => { h += vacRow(code, E.OCC[code] ? 'c-H' : 'c-U', date => urg.some(u => u.code === code && u.from <= date && date <= E.uEnd(u))); });
+  }
+  const fx = Object.keys(state.settings.fixed || {}).filter(id => wk.cells[id]);
+  if (fx.length) {
+    h += '<tr class="blockrow"><td colspan="8" class="c-CS"><span class="bl">Hors rotation</span></td></tr>';
+    fx.forEach(id => {
+      h += `<tr><th class="sticky v-CS">${id}</th>`;
+      for (let d = 0; d < 7; d++) { const c = wk.cells[id][d]; h += cellTd(id, W, d, codeLabel(c), catClass(c)); }
+      h += '</tr>';
+    });
+  }
+  h += '<tr class="blockrow"><td colspan="8"><span class="bl">Effectifs du jour</span></td></tr>';
+  for (const [label, sh] of [['Dispo matin', 'M'], ['Dispo aprèm', 'A']]) {
+    h += `<tr><th class="sticky v-DI">${label}</th>`;
+    for (let d = 0; d < 7; d++) {
+      const n = cov[d].dispo[sh];
+      h += `<td class="cell ${n >= E.DISPO_CODES.length ? '' : 'warn'}" data-act="day" data-d="${d}">${n}</td>`;
+    }
+    h += '</tr>';
+  }
+  for (const [label, codes] of [['Repos', ['R', 'RC']], ['CA / M / AT', ['CA', 'M', 'AT']]]) {
+    h += `<tr><th class="sticky">${label}</th>`;
+    for (let d = 0; d < 7; d++) {
+      const n = Object.keys(wk.cells).filter(id => codes.includes(wk.cells[id][d])).length;
+      h += `<td class="cell" data-act="day" data-d="${d}">${n}</td>`;
+    }
+    h += '</tr>';
+  }
+  h += '</tbody></table></div>';
+  return h;
+}
+
+// ---------- Vue par agent ----------
+function viewAgents() {
+  const W = ui.week, wk = state.weeks[W];
+  let h = `<div class="row">${E.GROUPS.map(g => `<button class="btn ${ui.group === g ? 'on' : ''}" data-act="group" data-g="${g}">Groupe ${g}</button>`).join('')}
+    <span class="hint">★ gradé · CP habilité · F fille · CG chef de groupe · Jr junior</span></div>`;
+  if (!wk) return h + notGenerated();
+  const year = W.slice(0, 4);
+  h += legend() + `<p class="hint" style="margin-top:0">CA · RC = jours restants en ${year} (touche la case pour le détail).</p>`;
+  h += `<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Agent</th><th title="Restants ${year}">CA · RC</th>`;
+  for (let d = 0; d < 7; d++) h += `<th>${dayLabel(W, d)}</th>`;
+  h += '</tr></thead><tbody>';
+  for (const id of state.order[ui.group]) {
+    const inf = state.info[id] || {}, row = wk.cells[id];
+    if (!row) continue;
+    h += `<tr><th class="sticky">${id}${inf.grade ? '<span class="mk">★</span>' : ''}${inf.cp ? '<span class="mk">CP</span>' : ''}${inf.f ? '<span class="mk">F</span>' : ''}${inf.chef ? '<span class="mk">CG</span>' : ''}${inf.jr ? '<span class="mk">Jr</span>' : ''}</th>`;
+    const b = E.balance(state, id, year), neg = v => v < 0 ? ' style="color:var(--danger)"' : '';
+    h += `<td class="cell bal" data-act="bal" data-id="${id}" data-y="${year}"><span${neg(b.ca)}>${b.ca}</span><i>·</i><span${neg(b.rc)}>${b.rc}</span></td>`;
+    for (let d = 0; d < 7; d++) h += cellTd(id, W, d, codeLabel(row[d]), catClass(row[d]));
+    h += '</tr>';
+  }
+  return h + '</tbody></table></div>';
+}
+
+// ---------- Mon planning (consultation) ----------
+function viewMoi() {
+  const ids = E.allAgents(state);
+  let h;
+  if (isGrade()) {
+    if (!ids.includes(ui.me)) ui.me = ids[0] || '';
+    h = `<div class="card"><h2>Mon planning</h2>
+      <label class="f">Indicatif affiché<select data-act="me">${ids.map(id => `<option ${id === ui.me ? 'selected' : ''}>${id}</option>`).join('')}</select></label>
+      <p class="hint">En tant que gradé, tu peux afficher n'importe quel indicatif. Le choix est mémorisé comme indicatif de ce téléphone.</p></div>`;
+  } else {
+    if (!ids.includes(ui.me)) return `<div class="card empty">Aucun indicatif choisi sur ce téléphone.<br><button class="btn primary" data-act="idpick">Choisir mon indicatif</button></div>`;
+    h = `<div class="card"><h2>Mon planning</h2><div class="meid">${esc(ui.me)}</div>
+      <p class="hint">Indicatif de ce téléphone. Pour le modifier, demande à un gradé.</p></div>`;
+  }
+  if (!isGrade()) h += `<div class="card"><h2>Demandes</h2><p class="hint">RC spécial ou échange de vacation avec un collègue : les gradés reçoivent une notification et tu es prévenu dès qu'ils ont répondu.</p><button class="btn primary wide" data-act="go" data-p="newreq">Faire une demande</button></div>`;
+  if (ids.includes(ui.me)) {
+    const y = E.todayISO().slice(0, 4), b = E.balance(state, ui.me, y);
+    h += `<div class="card"><h2>Mes compteurs ${y}</h2><ul class="list">
+      <li><span>CA restants<br><small>${b.caUsed} posé(s) sur ${b.caRight}</small></span><span class="pill v-CA">${b.ca}</span></li>
+      <li><span>RC restants<br><small>${b.rcUsed} posé(s) · crédit ${b.rcCredit}</small></span><span class="pill v-RC">${b.rc}</span></li></ul></div>`;
+  }
+  const start = E.mondayOf(E.todayISO());
+  for (let w = 0; w < 4; w++) {
+    const W = E.addDays(start, 7 * w), wk = state.weeks[W];
+    h += `<div class="card"><h2>Semaine du ${dmy(W)}</h2>`;
+    if (!wk || !wk.cells[ui.me]) { h += '<p class="hint">Pas encore publiée.</p></div>'; continue; }
+    h += '<ul class="list daylist">';
+    for (let d = 0; d < 7; d++) {
+      const date = E.addDays(W, d), c = wk.cells[ui.me][d], hr = E.hoursFor(state, ui.me, W, c);
+      const L = state.locks[E.key(ui.me, date)];
+      h += `<li><span>${dayLabel(W, d)}<br><small>${esc(vacLabel(c))}${hr && !E.vacOf(state, c) ? ` · ${hr.start}–${hr.end}` : ''}</small></span>
+        <span class="code ${catClass(c)} ${L ? 'locked' : ''}">${codeLabel(c)}</span></li>`;
+    }
+    h += '</ul></div>';
+  }
+  h += `<div class="card"><h2>Google Agenda</h2>
+    <label class="chk"><input type="checkbox" data-act="icsabs" ${ui.icsAbs ? 'checked' : ''}> Inclure repos, CA et maladie</label>
+    <button class="btn primary" data-act="ics">Exporter mon planning (.ics)</button>
+    <p class="hint">Sur ordinateur : Google Agenda → Paramètres → Importer. Sur iPhone : ouvrir le fichier l'ajoute au Calendrier.
+    La mise à jour automatique (abonnement) viendra avec l'hébergement sécurisé.</p></div>`;
+  return h;
+}
+
+function buildICS(id, withAbs) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Planning operationnel//FR', 'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH', `X-WR-CALNAME:Service ${id}`, 'X-WR-TIMEZONE:Europe/Monaco'];
+  const from = E.mondayOf(E.todayISO());
+  let n = 0;
+  Object.keys(state.weeks).sort().filter(W => W >= from).forEach(W => {
+    const row = state.weeks[W].cells[id];
+    if (!row) return;
+    row.forEach((c, d) => {
+      const date = E.addDays(W, d), ymd = date.replace(/-/g, '');
+      const hr = E.hoursFor(state, id, W, c);
+      const ev = ['BEGIN:VEVENT', `UID:${id}-${date}@planning-op`, `DTSTAMP:${stamp}`];
+      if (hr) {
+        ev.push(`DTSTART;TZID=Europe/Monaco:${ymd}T${hr.start.replace(':', '')}00`,
+          `DTEND;TZID=Europe/Monaco:${ymd}T${hr.end.replace(':', '')}00`, `SUMMARY:${c === 'DISPO' ? 'Dispo' : c === 'DISPO2' ? 'Dispo 2' : c}`);
+      } else if (withAbs && c) {
+        const nx = E.addDays(date, 1).replace(/-/g, '');
+        ev.push(`DTSTART;VALUE=DATE:${ymd}`, `DTEND;VALUE=DATE:${nx}`, `SUMMARY:${E.SPECIALS[c] ? E.SPECIALS[c].label : c}`, 'TRANSP:TRANSPARENT');
+      } else return;
+      L.push(...ev, 'END:VEVENT'); n++;
+    });
+  });
+  L.push('END:VCALENDAR');
+  return { text: L.join('\r\n'), n };
+}
+
+// ---------- Historique ----------
+function viewHisto() {
+  const items = state.log.slice(-400).reverse();
+  return `<div class="card"><h2>Historique des modifications</h2><ul class="list">${items.map(l =>
+    `<li><span><b>${esc(l.action)}</b> — ${esc(l.detail)}<br><small>${esc(l.by)} · ${fmtDT(l.at)}</small></span></li>`).join('')
+    || '<li><small>Rien pour l\'instant.</small></li>'}</ul></div>`;
+}
+
+function changelogHtml() {
+  return (window.CHANGELOG || []).map(c => `<h4>v${esc(c.v)} <small style="color:#888;font-weight:400">— ${dmy(c.date)}</small></h4>
+    <ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
+}
+
+function viewAbout() {
+  return `<div class="card"><h2>Application</h2><p style="margin:0">SERVICE 2.0 · <b>v${esc(VERSION)}</b></p>
+    <button class="btn primary wide" data-act="checkupd">Rechercher une mise à jour</button></div>
+    <div class="card cl"><h2>Changelog</h2>${changelogHtml()}</div>`;
+}
+
+const VIEWS = { ops: viewOps, agents: viewAgents, moi: viewMoi };
+Object.assign(PAGES, { histo: viewHisto, about: viewAbout });
+
+// ---------- Modales ----------
+function openEdit(id, d) {
+  const W = ui.week, wk = state.weeks[W], date = E.addDays(W, d), k = E.key(id, date);
+  const cur = wk.cells[id][d], L = state.locks[k], ed = state.edits[k];
+  if (!isGrade()) {
+    const hr = E.hoursFor(state, id, W, cur);
+    openModal(`<h3>${id} — ${dayLabel(W, d)}</h3><p><b>${cur}</b>${hr ? ` · ${hr.start}–${hr.end}` : ''}</p>
+      ${L ? `<p class="hint">Demande verrouillée${L.motif ? ' : ' + esc(L.motif) : ''}</p>` : ''}
+      <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
+    return;
+  }
+  const shift = E.shiftFor(state, id, W);
+  const opt = v => { const no = !E.canHold(state, id, v);
+    return `<option value="${v}" ${v === cur ? 'selected' : ''} ${no ? 'disabled' : ''}>${v} · ${esc(vacLabel(v))}${no ? (state.info[id].grade ? ' (gradé : PS / CP)' : ' (gradé habilité)') : ''}</option>`; };
+  const own = E.slotsOn(state, shift, date), other = E.slotsOn(state, shift === 'M' ? 'A' : 'M', date);
+  const hist = state.log.filter(l => l.detail.startsWith(`${id} ${date}`)).slice(-5).reverse();
+  openModal(`<h3>${id} — ${dayLabel(W, d)}</h3>
+    <label class="f">Position<select id="edCode">
+      <optgroup label="Vacations ${shift === 'M' ? 'du matin' : "de l'après-midi"}">${own.map(opt).join('')}</optgroup>
+      <optgroup label="Autres">${Object.keys(E.SPECIALS).map(opt).join('')}${Object.keys(E.OCC).map(opt).join('')}${(state.urgents || []).filter(u => u.from <= date && date <= E.uEnd(u)).map(u => opt(u.code)).join('')}</optgroup>
+      <optgroup label="Autre créneau">${other.map(opt).join('')}</optgroup></select></label>
+    <p class="hint">Si la vacation est déjà complète, tu échanges avec un collègue (gradé avec gradé quand c'est possible). Les règles des PS sont vérifiées après l'enregistrement.</p>
+    <label class="chk"><input type="checkbox" id="edLock" ${L ? 'checked' : ''}> Verrouiller (demande exceptionnelle)</label>
+    <label class="f">Motif<input id="edMotif" value="${esc(L ? L.motif : '')}"></label>
+    ${ed ? `<p class="hint">Dernière modif : ${esc(ed.by)} le ${fmtDT(ed.at)} (${esc(ed.from || '—')} → ${esc(ed.to)})</p>` : ''}
+    ${L ? `<p class="hint">Verrouillé par ${esc(L.by)} le ${fmtDT(L.at)}</p>` : ''}
+    ${hist.length ? `<details><summary>Historique de la case</summary><ul class="list">${hist.map(l => `<li><small>${esc(l.action)} · ${esc(l.detail)} — ${esc(l.by)}, ${fmtDT(l.at)}</small></li>`).join('')}</ul></details>` : ''}
+    <div class="actions"><button class="btn" data-act="close">Annuler</button>
+    <button class="btn primary" data-act="saveedit" data-id="${id}" data-d="${d}">Enregistrer</button></div>`);
+}
+
+function saveEdit(id, d) {
+  const W = ui.week, date = E.addDays(W, d);
+  const code = $('#edCode').value, lock = $('#edLock').checked, motif = $('#edMotif').value.trim();
+  const res = E.setCell(state, W, id, d, code, by());
+  if (!res.ok) { toast(res.msg); return; }
+  const L = state.locks[E.key(id, date)];
+  if (lock && (!L || L.motif !== motif || L.code !== code)) E.setLock(state, id, date, code, motif, by());
+  if (!lock && L) E.removeLock(state, id, date, by());
+  commit(`${id} ${date} : ${code}`); closeModal(); render();
+  if (res.warnings && res.warnings.length) toast('⚠ ' + res.warnings.join(' · '));
+  else if (res.changes.length > 1) toast(`Échange avec ${res.changes[1][0]}`);
+}
+
+function openFill(v, d) {
+  if (!isGrade()) return;
+  const W = ui.week, wk = state.weeks[W], m = E.morningGroup(state, W);
+  const sh = E.vacOf(state, v).shift, g = sh === 'M' ? m : (m === 'A' ? 'B' : 'A');
+  const pool = E.allAgents(state).filter(id => wk.cells[id] && E.shiftFor(state, id, W) === sh);
+  const ok = id => wk.cells[id] && E.canHold(state, id, v);
+  const btn = id => `<button class="btn" data-act="assign" data-id="${id}" data-v="${v}" data-d="${d}">${id}${state.info[id].f ? ' F' : ''}</button>`;
+  const dispo = pool.filter(id => ok(id) && E.DISPO_CODES.includes(wk.cells[id][d]));
+  const repos = pool.filter(id => ok(id) && wk.cells[id][d] === 'R');
+  openModal(`<h3>${v} — ${dayLabel(W, d)} non pourvu</h3>
+    <p class="hint">Groupe ${g}, en dispo ce jour (ordre d'ancienneté) :</p>
+    <div class="row">${dispo.map(btn).join('') || '<span class="hint">Personne.</span>'}</div>
+    <details><summary>Rappeler quelqu'un en repos (${repos.length})</summary><div class="row">${repos.map(btn).join('')}</div></details>
+    <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
+}
+
+function openBal(id, year) {
+  const b = E.balance(state, id, year);
+  openModal(`<h3>${id} — compteurs ${year}</h3>
+    <ul class="list"><li><span>CA posés</span><b>${b.caUsed}</b></li><li><span>CA restants</span><b>${b.ca}</b></li>
+    <li><span>RC posés</span><b>${b.rcUsed}</b></li><li><span>RC restants</span><b>${b.rc}</b></li></ul>
+    <div class="row" style="margin-top:10px">
+      <label class="f">Droit CA de l'année<input type="number" id="balCa" min="0" max="99" value="${b.caRight}"></label>
+      <label class="f">Crédit RC (jours)<input type="number" id="balRc" min="0" max="999" step="0.5" value="${b.rcCredit}"></label>
+    </div>
+    <p class="hint">Les CA et RC posés dans le planning (ou par une demande verrouillée) sont décomptés automatiquement. Le crédit RC se met à jour à la main en attendant la règle de cumul des heures supplémentaires.</p>
+    <div class="actions"><button class="btn" data-act="close">Fermer</button><button class="btn primary" data-act="savebal" data-id="${id}">Enregistrer</button></div>`);
+}
+
+function openDay(d) {
+  const W = ui.week, wk = state.weeks[W];
+  const with_ = code => Object.keys(wk.cells).filter(id => wk.cells[id][d] === code);
+  const line = (lbl, ids) => `<p><b>${lbl} (${ids.length})</b><br><small>${ids.join(', ') || '—'}</small></p>`;
+  openModal(`<h3>${dayLabel(W, d)}</h3>${line('Dispo', with_('DISPO'))}${line('Dispo 2', with_('DISPO2'))}${line('Repos', with_('R'))}${line('Repos compensateur', with_('RC'))}
+    ${line('Congé annuel', with_('CA'))}${line('Maladie', with_('M'))}${line('Accident du travail', with_('AT'))}<div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
+}
+
+// ---------- Événements ----------
+document.addEventListener('click', e => {
+  const nav = e.target.closest('[data-nav]');
+  if (nav) {
+    const n = +nav.dataset.nav;
+    ui.week = n === 0 ? E.mondayOf(E.todayISO()) : E.addDays(ui.week, 7 * n);
+    return render();
+  }
+  const tab = e.target.closest('[data-view]');
+  if (tab) { ui.view = tab.dataset.view; window.scrollTo(0, 0); return render(); }
+  if (e.target.id === 'modal') return closeModal();
+  const el = e.target.closest('[data-act]');
+  if (el && !el.disabled && el.tagName !== 'SELECT' && el.tagName !== 'INPUT' && ACTIONS[el.dataset.act]) ACTIONS[el.dataset.act](el);
+});
+
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'ugType') { const x = el.value === 'X'; $('#ugCustom').hidden = !x; $('#ugChpg').hidden = x; $('#ugFromL').textContent = x ? 'Le' : 'À partir du'; return; }
+  if (el.id === 'skOpen') { $('#skTo').disabled = el.checked; return; }
+  if (el.id === 'rqType') { $('#rqWithL').hidden = el.value !== 'ECH'; rqLive(); return; }
+  if (el.id === 'rqWith' || el.id === 'rqDate') { rqLive(); return; }
+  if (el.dataset.act === 'me') { ui.me = el.value; lsSet(ME_KEY, ui.me); lsSet(MEAT_KEY, new Date().toISOString()); render(); }
+  else if (el.dataset.act === 'icsabs') { ui.icsAbs = el.checked; }
+  else if (el.id === 'importFile' && el.files[0]) {
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const s = E.migrate(JSON.parse(r.result));
+        if (!confirm('Remplacer les données par ce fichier ?')) return;
+        state = s; commit('Import d\'une sauvegarde'); render(); toast('Données importées');
+      } catch (err) { toast('Fichier invalide'); }
+    };
+    r.readAsText(el.files[0]);
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closeMenu(); return; }
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'lgLogin') ACTIONS.lgnext();
+  else if (e.target.id === 'lgCode') ACTIONS.lgok($('[data-act=lgok]'));
+  else if (e.target.id === 'lgC2') ACTIONS.lgcreate($('[data-act=lgcreate]'));
+  else if (e.target.id === 'devCode') ACTIONS.devok();
+});
+
+// ---------- Mise à jour disponible ----------
+async function checkUpdate() {
+  try {
+    const r = await fetch(`version.js?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const m = /APP_VERSION\s*=\s*'([^']+)'/.exec(await r.text());
+    if (!m) return null;
+    if (m[1] !== VERSION) {
+      const b = $('#updBanner');
+      b.textContent = `Nouvelle version v${m[1]} disponible — toucher pour mettre à jour`;
+      b.classList.remove('hidden');
+    }
+    return m[1];
+  } catch (e) { return null; }
+}
+ACTIONS.update = async () => {
+  try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.update())); } catch (e) {}
+  location.replace(location.pathname + '?maj=' + Date.now());
+};
+Object.assign(ACTIONS, {
+  group(el) { ui.group = el.dataset.g; render(); },
+  guard(el) {
+    const step = +el.dataset.step;
+    document.querySelectorAll('.guard').forEach(b => { if (b !== el) { b.dataset.step = '0'; b.querySelector('span').textContent = b.dataset.label; } });
+    clearTimeout(guardT);
+    if (step < 2) {
+      el.dataset.step = step + 1;
+      if (step === 1) el.querySelector('span').textContent = 'Confirmer ?';
+      guardT = setTimeout(guardReset, 4000);           // se referme tout seul après 4 s
+      return;
+    }
+    guardReset();
+    ACTIONS[el.dataset.do](el, true);
+  },
+  theme() { Theme.next(); renderDrawer(); toast(Theme.hint()); },
+  idpick() { showIdPick(); },
+  // logo / titre de l'en-tête : retour à l'accueil (Opérationnel, semaine en cours), comme CIF 2.0
+  home() { closeMenu(); closeModal(); ui.page = null; ui.view = 'ops'; ui.week = E.mondayOf(E.todayISO()); render(); },
+  // cadenas : verrouille tout de suite (code personnel redemandé, mode gradé refermé)
+  lockme() { closeMenu(); closeModal(); ssSet(PIN_OK, null); if (session) { session = null; ssSet(SS_KEY, null); } ui.page = null; render(); pinGate(); },
+  menu() { openMenu(); },
+  menuClose() { closeMenu(); },
+  go(el) { closeMenu(); ui.page = el.dataset.p; render(); },
+  pageBack() { ui.page = null; render(); },
+  user() { closeMenu(); if (isGrade()) { ui.page = 'reglages'; render(); } else openLogin(); },
+  logout() { closeMenu(); session = null; ssSet(SS_KEY, null); ui.page = null; render(); Sync.setStatus(Sync.status); toast('Déconnecté'); },
+  async checkupd() { closeMenu(); const v = await checkUpdate(); toast(v === null ? 'Vérification impossible (hors ligne ?)' : v === VERSION ? `Tu as la dernière version (v${VERSION})` : `Nouvelle version v${v} disponible`); },
+  cell(el) { openEdit(el.dataset.id, +el.dataset.d); },
+  fill(el) { openFill(el.dataset.v, +el.dataset.d); },
+  day(el) { openDay(+el.dataset.d); },
+  bal(el) { if (isGrade()) openBal(el.dataset.id, el.dataset.y); },
+  savebal(el) {
+    const ca = Math.max(0, +$('#balCa').value || 0), rc = Math.max(0, +$('#balRc').value || 0);
+    E.setBalance(state, el.dataset.id, ca, rc, by()); commit(`Compteurs ${el.dataset.id}`); closeModal(); render(); toast('Compteurs enregistrés');
+  },
+  close() { closeModal(); },
+  saveedit(el) { saveEdit(el.dataset.id, +el.dataset.d); },
+  assign(el) {
+    const r = E.setCell(state, ui.week, el.dataset.id, +el.dataset.d, el.dataset.v, by());
+    if (!r.ok) return toast(r.msg);
+    commit(`${el.dataset.v} → ${el.dataset.id}`); closeModal(); render();
+    if (r.warnings && r.warnings.length) toast('⚠ ' + r.warnings.join(' · '));
+  },
+  ics() {
+    const { text, n } = buildICS(ui.me, ui.icsAbs);
+    if (!n) return toast('Aucune semaine publiée à exporter');
+    download(`planning-${ui.me}.ics`, text, 'text/calendar');
+  },
+  bell() { closeMenu(); ui.page = 'notifs'; render(); },
+  plus() { closeMenu(); ui.page = 'newreq'; render(); },
+});
