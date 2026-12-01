@@ -234,7 +234,7 @@ function render() {
   if (ui.page === 'dev' && !devMode) ui.page = null;
   if (ui.view === 'agents' && !isGrade()) ui.view = 'ops';
   document.querySelector('#tabs [data-view=agents]').hidden = !isGrade();
-  $('#who').textContent = isGrade() ? `${by()} · gradé${isAdmin() ? ' (admin)' : ''}` : 'Consultation';
+  $('#who').textContent = isGrade() ? `${by()} · gradé${isAdmin() ? ' (admin)' : ''}` : (ui.me || 'Consultation');
   $('#btnUser').classList.toggle('on', isGrade());
   const nb = notifCount();
   $('#btnBell').hidden = !isGrade() && !ui.me;
@@ -251,7 +251,8 @@ function render() {
   $('#weekLabel').textContent = `Semaine du ${dmy(W)}`;
   $('#weekSub').textContent = `Matin : groupe ${m} · Après-midi : groupe ${m === 'A' ? 'B' : 'A'}`;
   $('#weeknav').hidden = !['ops', 'agents'].includes(ui.view);
-  $('#view').innerHTML = VIEWS[ui.view]();
+  // une page (réglages…) recouvre tout l'écran : inutile de reconstruire le tableau dessous (gain net pendant les glisser-déposer)
+  if (!ui.page || !$('#view').innerHTML) $('#view').innerHTML = VIEWS[ui.view]();
   const pg = $('#page');
   if (ui.page) {
     $('#pageTitle').textContent = PAGE_TITLES[ui.page];
@@ -302,6 +303,8 @@ function renderDrawer() {
   if (isGrade()) h += go('notifs', 'bell', 'Demandes des agents', notifCount() || '');
   else if (ui.me) { h += go('newreq', 'plus', 'Faire une demande (RC, échange)'); h += go('notifs', 'bell', 'Notifications', notifCount() || ''); }
   h += '<div class="dsect">Application</div>';
+  h += `<button class="ditem" data-act="theme">${ico('sun')}<span>Affichage jour / nuit</span><span class="tagv">${Theme.label()}</span></button>`;
+  if (ui.me) h += it('mypin', 'key', 'Changer mon code personnel');
   h += it('checkupd', 'refresh', 'Rechercher une mise à jour');
   h += go('about', 'info', 'Changelog', 'v' + esc(VERSION));
   h += devMode ? go('dev', 'code', 'Mode dev', 'actif') : it('devon', 'code', 'Mode dev', '', 'dev');
@@ -325,6 +328,7 @@ $('#idForm').addEventListener('submit', e => {
   if (!confirm(`Confirmer l'indicatif ${id} ? Il ne pourra être changé que par un gradé.`)) return;
   ui.me = id; lsSet(ME_KEY, id); lsSet(MEAT_KEY, new Date().toISOString()); $('#idpick').classList.add('hidden');
   ui.view = 'moi'; render(); toast(`Indicatif ${id} enregistré`);
+  pinGate();
 });
 
 // Écran du code service (données chiffrées)
@@ -343,6 +347,7 @@ $('#lockForm').addEventListener('submit', async e => {
     if (rem) { state = E.migrate(rem.state); Sync.sha = rem.sha; save(); }
     $('#lock').classList.add('hidden'); $('#svcIn').value = '';
     Sync.setStatus(Sync.tk() ? 'ok' : 'read'); render(); toast('Code service enregistré sur ce téléphone');
+    pinGate();
   } catch (err) {
     $('#lockErr').textContent = err.code === 'BADKEY' ? 'Code service incorrect.' : 'Connexion impossible : ' + err.message;
   }
@@ -650,9 +655,10 @@ function effectifBoard() {
           <button class="tx" data-act="tdel" data-id="${id}" aria-label="Supprimer ${id}">✕</button></div>`; }).join('')}</div>
       <div class="tadd"><input id="nw${g}" placeholder="Nouvel indicatif" autocapitalize="characters" autocomplete="off"><button class="tb blue" data-act="tadd" data-g="${g}">＋ Ajouter</button></div></div>`;
   };
-  return `<div class="card"><h2>Effectif et priorité</h2>
+  const nb = g => state.order[g].length;
+  return fold('eff', 'Effectif et priorité', `
     <p class="hint">Du plus prioritaire (en haut) au moins prioritaire. <b>Glisse une tuile</b> par sa poignée ⠿ pour la classer ou la faire passer dans l'autre groupe. <b>Touche l'indicatif</b> pour le renommer, changer son groupe, son rang ou ses cases (★ gradé, CP, F, chef, junior) et ses jours de repos fixes. <b>✕</b> deux fois pour supprimer. Après un changement de groupe, régénère les semaines à venir.</p>
-    <div class="board">${col('A')}${col('B')}</div></div>`;
+    <div class="board">${col('A')}${col('B')}</div>`, `A ${nb('A')} · B ${nb('B')}`);
 }
 function openTile(id) {
   const inf = state.info[id] || {}, g = E.groupOf(id, state), rf = (state.settings.restFixed || {})[id] || [], cs = ((state.settings.fixed || {})[id] || {}).code === 'CS';
@@ -668,6 +674,8 @@ function openTile(id) {
     <div class="row">${E.DAYS.map((n, d) => `<label class="mini"><input type="checkbox" class="teR" value="${d}" ${rf.includes(d) ? 'checked' : ''}>${n}</label>`).join('')}</div>
     <p class="hint">Ex. samedi + dimanche : ces jours sont toujours en repos à la génération (ils comptent dans les 2 repos minimum). Laisser vide = repos tirés normalement.</p>
     <p class="hint">Nouvel indicatif déjà pris : les deux fonctionnaires échangent leurs indicatifs. Planning, verrous, maladies, demandes et droits suivent la personne ; son téléphone bascule tout seul.</p>
+    <h3 class="sub">Code personnel</h3><p class="hint">${pinHash(id) ? 'Code créé.' : 'Pas encore de code (il le choisira à sa prochaine ouverture).'}</p>
+    ${pinHash(id) ? `<div class="actions" style="justify-content:flex-start;margin-top:0"><button class="btn small danger" data-act="pinreset" data-id="${esc(id)}">Réinitialiser son code</button></div>` : ''}
     <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="tsave" data-id="${esc(id)}">Enregistrer</button></div>`);
 }
 let delArm = null, delT;
@@ -709,7 +717,10 @@ let delArm = null, delT;
     }
     // emplacement = avant la première tuile dont le milieu est sous le pointeur (les interstices et l'emplacement lui-même ne renvoient plus en bas de liste)
     const tiles = [...box.querySelectorAll('.tile:not(.ph):not(.lift)')];
-    const next = tiles.find(t => { const r = t.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    // (marche en liste simple comme en grille à plusieurs colonnes : on lit les tuiles ligne par ligne)
+    const multi = tiles.length > 1 && Math.abs(tiles[0].getBoundingClientRect().top - tiles[1].getBoundingClientRect().top) < 4;
+    const next = tiles.find(t => { const r = t.getBoundingClientRect();
+      return multi ? e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left + r.width / 2) : e.clientY < r.top + r.height / 2; });
     if (next) { if (drag.ph.nextElementSibling !== next) next.before(drag.ph); }
     else if (box.lastElementChild !== drag.ph) box.appendChild(drag.ph);
   }, { passive: false });
@@ -992,7 +1003,6 @@ function rqPreview(r) {
 function viewNotifs() {
   let h = '';
   const reqs = state.requests || [];
-  const canSend = !!Sync.tk() && !!Crypt.code;
   if (isGrade()) {
     const p = pendingForMe();
     h += `<div class="card"><h2>🔔 À valider (${p.length})</h2><ul class="list">${p.map(r => `<li class="rq"><span>${rqTitle(r)}
@@ -1133,7 +1143,8 @@ function viewConges() {
   const span = x => `du ${dmy(x.from)} au ${dmy(x.to)} · ${nDays(x)} j`;
   const rest = id => { const b = E.balance(state, id, y); return `<small${b.ca < 0 ? ' style="color:var(--danger)"' : ''}>${b.ca} CA restant(s) en ${y}</small>`; };
   let h = `<div class="card"><h2>Poser des congés</h2>
-    <label class="f">Fonctionnaire<select id="caId">${ids.map(id => `<option>${id}</option>`).join('')}</select></label>
+    <div id="caIds"><label class="f">Fonctionnaire<span class="carow"><select class="caSel">${ids.map(id => `<option>${id}</option>`).join('')}</select></span></label></div>
+    <button class="tb blue caplus" data-act="caplus">＋ Autre fonctionnaire sur la même période</button>
     <div class="row">
       <label class="f">Du<input type="date" id="caFrom" value="${today}"></label>
       <label class="f">Au<input type="date" id="caTo" value="${today}"></label>
@@ -1150,16 +1161,6 @@ function viewConges() {
 }
 
 const PAGES = { conges: viewConges, urgence: viewUrgence, newreq: viewNewreq, maladie: viewMaladie, notifs: viewNotifs, reglages: viewReglages, demandes: viewDemandes, histo: viewHisto, about: viewAbout, dev: viewDev, svc: viewSvc };
-
-function moveAgent(g, id, to) {
-  const o = state.order[g], i = o.indexOf(id);
-  to = Math.max(0, Math.min(o.length - 1, to));
-  if (i < 0 || i === to) return render();
-  o.splice(i, 1); o.splice(to, 0, id);
-  E.log(state, by(), 'Priorité agents', `${id} → rang ${to + 1} (groupe ${g})`);
-  commit(`Priorité agents groupe ${g}`);
-  const y = window.scrollY; render(); window.scrollTo(0, y);
-}
 
 // ---------- Modales ----------
 function openEdit(id, d) {
@@ -1265,13 +1266,81 @@ function openLogin(step, login) {
   setTimeout(() => { const i = $('#lgC1') || $('#lgCode'); if (i) i.focus(); }, 50);
 }
 
+// ---------- Code personnel (à chaque ouverture ; pour un gradé, même code que le mode gradé) ----------
+// Empreinte SHA-256 du code dans les données partagées chiffrées (state.pins, ou users[].hash pour un gradé),
+// copie locale tant que l'enregistrement partagé n'est pas actif. Verrouillage après 10 min en arrière-plan.
+const PIN_OK = 'planningOp.pinOk', PIN_LOC = 'planningOp.pinLocal', PIN_IDLE = 10 * 60 * 1000;
+const pin = { mode: 'check', fails: 0, waitUntil: 0, hiddenAt: 0 };
+const gradeUser = id => state.users.find(u => normId(u.login) === id);
+const localPins = () => { try { return JSON.parse(lsGet(PIN_LOC) || '{}'); } catch (e) { return {}; } };
+const pinLogin = id => { const u = gradeUser(id); return u ? u.login : id; };
+function pinHash(id) { const u = gradeUser(id); return (u ? u.hash : (state.pins || {})[id]) || localPins()[id] || null; }
+const pinOpen = () => !!ui.me && ssGet(PIN_OK) === ui.me;
+async function savePin(id, code) {
+  const h = await hashCode(pinLogin(id), code), u = gradeUser(id);
+  if (u) u.hash = h; else state.pins = Object.assign({}, state.pins, { [id]: h });
+  const l = localPins(); l[id] = h; lsSet(PIN_LOC, JSON.stringify(l));
+  E.log(state, id, 'Accès', `Code personnel ${id} créé / modifié`);
+  commit(`Code personnel ${id}`);
+}
+async function pinGate() {
+  const g = $('#pin');
+  if (!ui.me || pinOpen() || !$('#idpick').classList.contains('hidden') || !$('#lock').classList.contains('hidden')) { g.classList.add('hidden'); return; }
+  if (!pinHash(ui.me)) { await Sync.refresh(true); if (pinOpen()) return; }      // le code a peut-être été créé sur un autre téléphone
+  const gr = !!gradeUser(ui.me);
+  pin.mode = pinHash(ui.me) ? 'check' : 'create';
+  $('#pinWho').textContent = ui.me;
+  $('#pinInfo').textContent = pin.mode === 'create'
+    ? `Choisis ton code personnel (4 chiffres minimum). Il te sera demandé à chaque ouverture de l'appli.${gr ? ' C\'est aussi ton code du mode gradé.' : ''}`
+    : `Saisis ton code personnel.${gr ? ' Il ouvre aussi le mode gradé.' : ''}`;
+  $('#pinIn2').hidden = pin.mode !== 'create';
+  $('#pinBtn').textContent = pin.mode === 'create' ? 'Créer mon code' : 'Valider';
+  $('#pinErr').textContent = ''; $('#pinIn').value = ''; $('#pinIn2').value = '';
+  g.classList.remove('hidden');
+  setTimeout(() => $('#pinIn').focus(), 80);
+}
+function pinOpened() {
+  ssSet(PIN_OK, ui.me); pin.fails = 0;
+  const u = gradeUser(ui.me);
+  if (u && u.hash) { session = u.login; ssSet(SS_KEY, session); }
+  $('#pin').classList.add('hidden'); render();
+  toast(u ? `Bonjour ${u.name || u.login} — mode gradé` : `Bonjour ${ui.me}`);
+}
+$('#pinForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const a = $('#pinIn').value.trim(), err = $('#pinErr');
+  if (Date.now() < pin.waitUntil) { err.textContent = `Trop d'essais : réessaie dans ${Math.ceil((pin.waitUntil - Date.now()) / 1000)} s.`; return; }
+  if (pin.mode === 'create') {
+    if (!/^\d{4,}$/.test(a)) { err.textContent = '4 chiffres minimum.'; return; }
+    if (a !== $('#pinIn2').value.trim()) { err.textContent = 'Les deux codes sont différents.'; return; }
+    await savePin(ui.me, a);
+    if (!Sync.tk()) toast('Code enregistré sur ce téléphone (enregistrement partagé non activé)');
+    return pinOpened();
+  }
+  if (await hashCode(pinLogin(ui.me), a) === pinHash(ui.me)) return pinOpened();
+  pin.fails++; $('#pinIn').value = '';
+  if (pin.fails >= 5) { pin.waitUntil = Date.now() + 30000; pin.fails = 0; err.textContent = 'Code incorrect. Trop d\'essais : patiente 30 s.'; }
+  else err.textContent = 'Code incorrect.';
+});
+$('#pinHelp').addEventListener('click', () => {
+  $('#pinErr').textContent = 'Code oublié : demande à un gradé de le réinitialiser (Réglages → Effectif → touche ton indicatif). Tu en choisiras un nouveau.';
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pin.hiddenAt = Date.now(); return; }
+  if (pin.hiddenAt && Date.now() - pin.hiddenAt > PIN_IDLE && pinOpen()) {
+    ssSet(PIN_OK, null); if (session) { session = null; ssSet(SS_KEY, null); }
+    render(); pinGate();
+  }
+  pin.hiddenAt = 0;
+});
+
 // ---------- Actions ----------
 const ACTIONS = {
   async gen(el, guarded) {
     const W = ui.week;
     if (state.weeks[W] && !guarded && !confirm('Régénérer la semaine ? Les modifications manuelles non verrouillées seront perdues.')) return;
     await Sync.refresh(true);
-    E.generateWeek(state, W, by()); commit(`${state.weeks[W] ? 'Génération' : 'Génération'} semaine du ${W}`); render(); toast('Planning généré');
+    E.generateWeek(state, W, by()); commit(`Génération semaine du ${W}`); render(); toast('Planning généré');
   },
   async gen4(el, guarded) {
     const Ws = [0, 1, 2, 3].map(w => E.addDays(ui.week, 7 * w)), ex = Ws.filter(W => state.weeks[W]);
@@ -1301,21 +1370,32 @@ const ACTIONS = {
     guardReset();
     ACTIONS[el.dataset.do](el, true);
   },
-  addagent() {
-    const id = normId($('#naId').value);
-    if (!id) return toast('Saisis l\'indicatif');
-    const r = E.addAgent(state, id, { grade: $('#naG').checked, cp: $('#naCp').checked, f: $('#naF').checked }, by());
-    if (!r.ok) return toast(r.msg);
-    commit(`Création ${r.id}`); render(); toast(`${r.id} créé — régénère ou complète les semaines pour l'employer`);
-  },
-  delagent() {
-    const id = $('#daId').value; if (!id) return;
-    if (session && normId(session) === id) return toast('Tu ne peux pas supprimer ton propre indicatif');
-    const r = E.delAgent(state, id, by());
-    if (!r.ok) return toast(r.msg);
-    commit(`Suppression ${id}`); render(); toast(r.freed.length ? `${id} supprimé — ${r.freed.length} poste(s) à pourvoir` : `${id} supprimé`);
-  },
   tedit(el) { openTile(el.dataset.id); },
+  pinreset(el) {
+    const id = el.dataset.id;
+    if (!confirm(`Réinitialiser le code personnel de ${id} ? Il en choisira un nouveau à sa prochaine ouverture.`)) return;
+    const u = gradeUser(id); if (u) u.hash = null;
+    if (state.pins) delete state.pins[id];
+    const l = localPins(); delete l[id]; lsSet(PIN_LOC, JSON.stringify(l));
+    E.log(state, by(), 'Accès', `Code personnel réinitialisé : ${id}`); commit(`Code ${id} réinitialisé`); closeModal(); render(); toast(`Code de ${id} réinitialisé`);
+  },
+  theme() { Theme.next(); renderDrawer(); toast(Theme.hint()); },
+  mypin() {
+    closeMenu();
+    openModal(`<h3>Mon code personnel — ${esc(ui.me)}</h3>
+      <label class="f">Code actuel<input type="password" id="mpOld" inputmode="numeric" autocomplete="current-password"></label>
+      <label class="f">Nouveau code (4 chiffres minimum)<input type="password" id="mpNew" inputmode="numeric" autocomplete="new-password"></label>
+      <label class="f">Confirmer<input type="password" id="mpNew2" inputmode="numeric" autocomplete="new-password"></label>
+      ${gradeUser(ui.me) ? '<p class="hint">C\'est aussi ton code du mode gradé.</p>' : ''}
+      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="mypinsave">Enregistrer</button></div>`);
+  },
+  async mypinsave() {
+    const h = pinHash(ui.me), a = $('#mpNew').value.trim();
+    if (h && await hashCode(pinLogin(ui.me), $('#mpOld').value.trim()) !== h) return toast('Code actuel incorrect');
+    if (!/^\d{4,}$/.test(a)) return toast('4 chiffres minimum');
+    if (a !== $('#mpNew2').value.trim()) return toast('Les deux codes sont différents');
+    await savePin(ui.me, a); closeModal(); render(); toast('Code personnel modifié');
+  },
   addrf() {
     const id = $('#rfId').value, days = [...document.querySelectorAll('.rfDay:checked')].map(c => +c.value);
     if (!id) return; if (!days.length) return toast('Coche au moins un jour');
@@ -1362,6 +1442,7 @@ const ACTIONS = {
       const swap = E.allAgents(state).includes(nid);
       const r = E.swapIds(state, id, nid, by());
       if (!r.ok) return toast(r.msg);
+      if (state.pins) { const pa = state.pins[id], pb = state.pins[nid]; delete state.pins[id]; delete state.pins[nid]; if (pa) state.pins[nid] = pa; if (pb) state.pins[id] = pb; }   // le code suit la personne
       if (session && [id, nid].includes(normId(session))) { session = normId(session) === id ? nid : id; ssSet(SS_KEY, session); }
       msgs.push(swap ? `${id} ⇄ ${nid}` : `${id} → ${nid}`); id = nid;
     }
@@ -1409,6 +1490,10 @@ const ACTIONS = {
     el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   },
   idpick() { showIdPick(); },
+  // logo / titre de l'en-tête : retour à l'accueil (Opérationnel, semaine en cours), comme CIF 2.0
+  home() { closeMenu(); closeModal(); ui.page = null; ui.view = 'ops'; ui.week = E.mondayOf(E.todayISO()); render(); },
+  // cadenas : verrouille tout de suite (code personnel redemandé, mode gradé refermé)
+  lockme() { closeMenu(); closeModal(); ssSet(PIN_OK, null); if (session) { session = null; ssSet(SS_KEY, null); } ui.page = null; render(); pinGate(); },
   menu() { openMenu(); },
   menuClose() { closeMenu(); },
   go(el) { closeMenu(); ui.page = el.dataset.p; render(); },
@@ -1506,7 +1591,6 @@ const ACTIONS = {
     E.log(state, by(), 'Priorité vacations', `${v} → rang ${k + +el.dataset.dir + 1} (${sh === 'M' ? 'matin' : 'après-midi'})`);
     commit('Priorité des vacations'); const y = window.scrollY; render(); window.scrollTo(0, y);
   },
-  aprio(el) { moveAgent(el.dataset.g, el.dataset.id, state.order[el.dataset.g].indexOf(el.dataset.id) + +el.dataset.dir); },
   addextra() {
     const id = $('#xvId').value.trim().toUpperCase(), shift = $('#xvShift').value;
     const start = $('#xvStart').value, end = $('#xvEnd').value;
@@ -1578,16 +1662,6 @@ const ACTIONS = {
     E.ensureAgents(state);
     E.log(state, by(), 'Réglages', `Cycle ${s.cycleStart}, repos min ${s.restDays}, filles PS ${s.minFemPS}, jours gradé ${s.gradeDays}, A=${s.grades.A}+${s.sizes.A} B=${s.grades.B}+${s.sizes.B}`);
     commit('Réglages'); render(); toast('Réglages enregistrés');
-  },
-  saveorder(el) {
-    const g = el.dataset.g, valid = new Set(state.order[g]);
-    const list = [];
-    $('#ord' + g).value.split(/[\s,;]+/).map(normId).filter(Boolean).forEach(id => { if (valid.has(id) && !list.includes(id)) list.push(id); });
-    const added = state.order[g].filter(id => !list.includes(id));
-    state.order[g] = list.concat(added);
-    E.log(state, by(), 'Ancienneté', `Groupe ${g} : ${state.order[g].slice(0, 5).join(', ')}…`);
-    commit(`Ancienneté groupe ${g}`); render();
-    toast(added.length ? `Ordre enregistré (${added.length} ajouté(s) en fin de liste)` : 'Ordre enregistré');
   },
   chgcode() {
     openModal(`<h3>Changer mon code</h3>
@@ -1731,16 +1805,31 @@ const ACTIONS = {
     commit(`Maladie ${id}`); render();
     toast(freed.length ? `${id} en ${code === 'AT' ? 'accident du travail' : 'maladie'} — à pourvoir : ${freed.slice(0, 3).join(', ')}${freed.length > 3 ? '…' : ''}` : `${id} en ${code === 'AT' ? 'accident du travail' : 'maladie'}`);
   },
+  caplus() {
+    // ajoute une ligne « Fonctionnaire » (même période) ; ✕ pour la retirer
+    const first = document.querySelector('#caIds .caSel'); if (!first) return;
+    const lab = document.createElement('label'); lab.className = 'f';
+    lab.innerHTML = `Fonctionnaire<span class="carow"><select class="caSel">${first.innerHTML}</select><button class="btn small danger" data-act="caminus" aria-label="Retirer">✕</button></span>`;
+    const taken = [...document.querySelectorAll('#caIds .caSel')].map(x => x.value), sel = lab.querySelector('select');
+    sel.value = [...first.options].map(o => o.value).find(v => !taken.includes(v)) || first.value;
+    $('#caIds').appendChild(lab); sel.focus();
+  },
+  caminus(el) { el.closest('label').remove(); },
   addca() {
-    const id = $('#caId').value; let from = $('#caFrom').value, to = $('#caTo').value;
-    if (!id || !from || !to) return toast('Fonctionnaire ou dates manquants');
+    const ids = [...new Set([...document.querySelectorAll('#caIds .caSel')].map(x => x.value).filter(Boolean))];
+    let from = $('#caFrom').value, to = $('#caTo').value;
+    if (!ids.length || !from || !to) return toast('Fonctionnaire ou dates manquants');
     if (to < from) [from, to] = [to, from];
-    if ((state.sick || []).some(x => x.id === id && x.code === 'CA' && x.from <= to && from <= x.to)) return toast(`${id} a déjà des congés sur cette période`);
-    const freed = E.addSick(state, { id, from, to, code: 'CA', motif: $('#caMotif').value.trim(), by: by(), at: new Date().toISOString() }, by());
-    const rc = E.applyBridge(state, id, by());
-    commit(`Congés ${id}`); render();
-    const b = E.balance(state, id, from.slice(0, 4));
-    toast(`${id} en congés du ${dm(from)} au ${dm(to)} — ${b.ca} CA restant(s)${rc.length ? ` · RC collés : ${rc.map(dm).join(', ')}` : ''}${freed.length ? ` · à pourvoir : ${freed.slice(0, 3).join(', ')}${freed.length > 3 ? '…' : ''}` : ''}`);
+    const dup = ids.filter(id => (state.sick || []).some(x => x.id === id && x.code === 'CA' && x.from <= to && from <= x.to));
+    if (dup.length) return toast(`${dup.join(', ')} : déjà des congés sur cette période`);
+    const motif = $('#caMotif').value.trim(), at = new Date().toISOString(), freed = [], rcs = [];
+    ids.forEach(id => {
+      freed.push(...E.addSick(state, { id, from, to, code: 'CA', motif, by: by(), at }, by()));
+      const rc = E.applyBridge(state, id, by()); if (rc.length) rcs.push(`${id} ${rc.map(dm).join(', ')}`);
+    });
+    commit(`Congés ${ids.join(', ')}`); render();
+    const y = from.slice(0, 4), bal = ids.map(id => `${id} ${E.balance(state, id, y).ca} CA`).join(' · ');
+    toast(`${ids.length > 1 ? ids.length + ' fonctionnaires' : ids[0]} en congés du ${dm(from)} au ${dm(to)} — restants : ${bal}${rcs.length ? ` · RC collés : ${rcs.join(' ; ')}` : ''}${freed.length ? ` · à pourvoir : ${freed.slice(0, 3).join(', ')}${freed.length > 3 ? '…' : ''}` : ''}`);
   },
   caend(el) {
     const x = state.sick[+el.dataset.i], end = $('#caEnd' + el.dataset.i).value; if (!x || !end) return toast('Date de fin manquante');
@@ -1761,15 +1850,6 @@ const ACTIONS = {
   sickdel(el) {
     if (!confirm('Supprimer cet arrêt maladie ?')) return;
     E.delSick(state, +el.dataset.i, by()); commit('Arrêt maladie supprimé'); render();
-  },
-  rename() {
-    const a = $('#rnFrom').value, b = normId($('#rnTo').value);
-    if (!b) return toast('Saisis le nouvel indicatif');
-    if (!confirm(`${a} devient ${b}${E.allAgents(state).includes(b) ? ` et ${b} devient ${a}` : ''} : confirmer ?`)) return;
-    const r = E.swapIds(state, a, b, by());
-    if (!r.ok) return toast(r.msg);
-    if (session && [a, b].includes(normId(session))) { session = normId(session) === a ? b : a; ssSet(SS_KEY, session); }
-    commit(`Indicatif ${a} ⇄ ${b}`); render(); toast(`${a} ⇄ ${b} : fait`);
   },
   tkdel() { Sync.token = ''; Sync.sha = null; lsSet(TK_KEY, null); Sync.refresh(true); render(); },
   resetcode(el) {
@@ -1836,12 +1916,7 @@ document.addEventListener('change', e => {
   if (el.id === 'rqWith' || el.id === 'rqDate') { rqLive(); return; }
   if (el.dataset.act === 'me') { ui.me = el.value; lsSet(ME_KEY, ui.me); lsSet(MEAT_KEY, new Date().toISOString()); render(); }
   else if (el.dataset.act === 'icsabs') { ui.icsAbs = el.checked; }
-  else if (el.dataset.act === 'rank') { moveAgent(el.dataset.g, el.dataset.id, (+el.value || 1) - 1); }
-  else if (el.dataset.act === 'info') {
-    state.info[el.dataset.id][el.dataset.f] = el.checked;
-    E.log(state, by(), 'Agent', `${el.dataset.id} : ${{ cp: 'habilité CP', grade: 'gradé', f: 'fille', chef: 'chef de groupe' }[el.dataset.f]} = ${el.checked ? 'oui' : 'non'}`);
-    commit(`Agent ${el.dataset.id}`);
-  } else if (el.id === 'importFile' && el.files[0]) {
+  else if (el.id === 'importFile' && el.files[0]) {
     const r = new FileReader();
     r.onload = () => {
       try {
@@ -1886,7 +1961,8 @@ ACTIONS.update = async () => {
 // ---------- Démarrage ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
-if (!ui.me && !isGrade()) showIdPick();
+if (!ui.me) showIdPick();
+pinGate();
 checkUpdate();
 setInterval(() => { if (document.visibilityState === 'visible') checkUpdate(); }, 300000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
