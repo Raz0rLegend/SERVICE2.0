@@ -1,6 +1,13 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.6.5';
+window.APP_VERSION = '1.6.6';
 window.CHANGELOG = [
+  {
+    v: '1.6.6', date: '2026-12-01',
+    items: [
+      'Repos plus justes : dans une même semaine, plus de jeunes à 4 repos pendant que d\'autres sont à 2 — chacun reçoit la même part (3 repos le plus souvent) ; quand il reste des repos en plus, ce sont les plus anciens qui en prennent 4, et quand il en manque, ce sont les moins anciens qui passent à 2',
+      'Les jours de travail ne dépassent plus la part de chacun tant que d\'autres n\'ont pas eu la leur',
+    ],
+  },
   {
     v: '1.6.5', date: '2026-12-01',
     items: [
