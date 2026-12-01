@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.5.0';
+window.APP_VERSION = '1.5.1';
 window.CHANGELOG = [
+  {
+    v: '1.5.1', date: '2026-12-01',
+    items: [
+      'Menu ☰ : petite frise en bas (soleil · auto · lune) pour bloquer l\'affichage en clair, en sombre, ou le laisser automatique ; les horaires de bascule du jour sont affichés dessous',
+    ],
+  },
   {
     v: '1.5.0', date: '2026-12-01',
     items: [

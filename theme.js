@@ -1,6 +1,6 @@
 /* SERVICE 2.0 — affichage jour / nuit (repris de CIF 2.0).
    Auto : clair le jour, sombre la nuit ; bascule à l'aube et au crépuscule (soleil à 6° sous l'horizon),
-   heures calculées sur l'appareil pour Monaco, sans connexion. Réglage : Auto / Jour / Nuit (menu ☰ → Affichage). */
+   heures calculées sur l'appareil pour Monaco, sans connexion. Réglage : frise soleil / auto / lune en bas du menu ☰. */
 'use strict';
 window.Theme = (() => {
   const LAT = 43.7333, LNG = 7.4167, KEY = 'planningOp.theme';
@@ -32,6 +32,43 @@ window.Theme = (() => {
     const m = mode(), s = sun(new Date());
     return m === 'auto' ? `Auto : clair de ${hm(s.aube)} à ${hm(s.crep)}, sombre ensuite (Monaco)` : m === 'jour' ? 'Toujours clair' : 'Toujours sombre';
   }
+  // Menu ☰ : petite frise discrète en bas — soleil (toujours clair), auto, lune (toujours sombre)
+  const ICO = {
+    jour: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    auto: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>',
+    nuit: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  };
+  const TITLES = { jour: 'Toujours clair', auto: 'Automatique (jour / nuit)', nuit: 'Toujours sombre' };
+  function seg() {
+    const m = mode();
+    return `<div class="tseg" role="group" aria-label="Affichage jour / nuit">${['jour', 'auto', 'nuit'].map(k =>
+      `<button type="button" data-tm="${k}" class="${k === m ? 'on' : ''}" title="${TITLES[k]}" aria-label="${TITLES[k]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</svg></button>`).join('')}</div>`;
+  }
+  const CSS = `#drawer aside { display: flex; flex-direction: column; }
+    .ditem[data-act="theme"] { display: none !important; }
+    .tseg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); }
+    .tseg button { width: 40px; height: 30px; border: 0; border-radius: 999px; background: none; color: var(--muted); display: grid; place-items: center; }
+    .tseg button svg { width: 17px; height: 17px; }
+    .tseg button.on { background: var(--chrome, #ddd); color: #111; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+    html.jour .tseg button.on { background: #000; color: #eee; }
+    .tseg-wrap { margin-top: auto; padding: 18px 0 2px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .tseg-wrap small { font-size: 11px; color: var(--muted); }`;
+  function mountSeg() {
+    const body = document.getElementById('drawerBody');
+    if (!body || body.querySelector('.tseg')) return;
+    body.insertAdjacentHTML('beforeend', `<div class="tseg-wrap">${seg()}<small>${hint()}</small></div>`);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    const body = document.getElementById('drawerBody');
+    if (body) new MutationObserver(mountSeg).observe(body, { childList: true });
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.tseg [data-tm]'); if (!b) return;
+    set(b.dataset.tm);
+    const w = b.closest('.tseg-wrap'); if (w) w.outerHTML = `<div class="tseg-wrap">${seg()}<small>${hint()}</small></div>`;
+  });
+
   apply();
   setInterval(apply, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) apply(); });
