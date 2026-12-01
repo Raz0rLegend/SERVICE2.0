@@ -1,6 +1,14 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.6.3';
+window.APP_VERSION = '1.6.4';
 window.CHANGELOG = [
+  {
+    v: '1.6.4', date: '2026-12-01',
+    items: [
+      'Génération des PS revue : les plus anciens passent d\'abord, mais chaque PS déjà fait dans la semaine (et la moitié de ceux de la semaine passée) fait passer un collègue moins ancien devant — fini les 4 premiers du tableau en PS tous les jours pendant que les suivants n\'en font presque jamais',
+      'Règle « plus grand écart d\'ancienneté dans un PS » supprimée : c\'est cette rotation qui choisit l\'équipier (toujours un titulaire avec un junior, jamais deux filles ni deux gradés)',
+      'Réglages → nouveau bloc « Agents de confiance » : légère priorité en PS pour valoriser un fonctionnaire loin dans le tableau mais intéressé ; liste vide = aucun effet',
+    ],
+  },
   {
     v: '1.6.3', date: '2026-12-01',
     items: [
