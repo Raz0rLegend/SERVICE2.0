@@ -1,6 +1,20 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.3.4';
+window.APP_VERSION = '1.5.0';
 window.CHANGELOG = [
+  {
+    v: '1.5.0', date: '2026-12-01',
+    items: [
+      'Révision complète du code : anciennes fonctions inutilisées retirées, code personnel et habillage intégrés au cœur de l\'appli (un seul fichier de styles au lieu de couches qui se recouvraient), cache hors ligne mis à jour',
+      'Plus rapide : le tableau de la semaine n\'est plus reconstruit en arrière-plan quand une page (réglages, congés…) est ouverte — glisser-déposer et saisies plus fluides',
+      'En-tête : toucher le badge Police (ou le titre) ramène à l\'accueil (Opérationnel, semaine en cours) ; nouveau cadenas pour verrouiller l\'appli tout de suite',
+      'Code personnel : chacun choisit son code (4 chiffres minimum) à la première ouverture, puis le saisit à chaque lancement et après 10 min en arrière-plan ; pour un gradé c\'est le même code que le mode gradé, qui s\'ouvre directement ; code oublié : un gradé le réinitialise depuis la tuile ; « Changer mon code personnel » dans le menu ☰',
+      'Nouvel habillage comme CIF 2.0 : noir et argent chromé, liseré rouge et blanc sous l\'en-tête, badge Police en haut à gauche, dans le menu et en filigrane (le logo SERVICE reste pour l\'icône et les écrans de code)',
+      'Mode jour / nuit : automatique (clair de l\'aube au crépuscule à Monaco), ou toujours clair / toujours sombre (menu ☰ → Affichage jour / nuit)',
+      'Réglages : « Effectif et priorité » devient un bloc repliable comme les autres (fermé par défaut, A xx · B xx affiché sur la ligne)',
+      'Congés : bouton « ＋ Autre fonctionnaire sur la même période » pour poser les mêmes CA à plusieurs fonctionnaires d\'un coup (✕ pour retirer une ligne)',
+      'Grand écran : une fois ouvert, l\'effectif prend toute la largeur et les tuiles sont rangées en grille (lecture ligne par ligne, rang affiché) au lieu d\'une longue liste ; poignée et ✕ discrets, visibles au survol',
+    ],
+  },
   {
     v: '1.3.4', date: '2026-11-30',
     items: [

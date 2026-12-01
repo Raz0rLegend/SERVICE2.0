@@ -13,8 +13,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="IMG_3731.png">
 <link rel="icon" href="IMG_3732.png" type="image/png">
-<link rel="stylesheet" href="styles.css?v=1.3.4">
-<link rel="stylesheet" href="desktop.css?v=1.3.4">
+<link rel="stylesheet" href="styles.css?v=1.5.0">
+<link rel="stylesheet" href="desktop.css?v=1.5.0">
+<script src="theme.js?v=1.5.0"></script>
 <title>SERVICE 2.0</title>
 </head>
 <body>
@@ -45,12 +46,28 @@
   </form>
 </div>
 
+<!-- Code personnel (à chaque ouverture) -->
+<div id="pin" class="gate hidden">
+  <form class="box" id="pinForm" autocomplete="off">
+    <img class="biglogo" src="IMG_3730.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="">
+    <div class="app">SERVICE 2.0</div>
+    <div id="pinWho"></div>
+    <p class="pinfo" id="pinInfo"></p>
+    <input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Code personnel" aria-label="Code personnel">
+    <input id="pinIn2" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Confirmer le code" aria-label="Confirmer le code" hidden>
+    <div id="pinErr"></div>
+    <button class="btn" type="submit" id="pinBtn">Valider</button>
+    <button class="link" type="button" id="pinHelp">Code oublié ?</button>
+  </form>
+</div>
+
 <header>
   <button class="ib" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h11M4 18h7"/></svg></button>
-  <img class="hlogo" src="IMG_3730.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="">
-  <div class="htitle"><h1>SERVICE 2.0</h1><span id="who">Consultation</span></div>
+  <img class="hlogo" src="IMG_3730.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="Accueil" data-act="home">
+  <div class="htitle" data-act="home"><h1>SERVICE 2.0</h1><span id="who">Consultation</span></div>
   <button class="ib" id="btnPlus" data-act="plus" aria-label="Faire une demande" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button>
   <button class="ib bell" id="btnBell" data-act="bell" aria-label="Notifications" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span id="bellN" class="badge" hidden></span></button>
+  <button class="ib" data-act="lockme" aria-label="Verrouiller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
   <button class="ib" id="btnUser" data-act="user" aria-label="Connexion gradés"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
 </header>
 <div id="banner" class="banner">Chargement…</div>
@@ -89,8 +106,8 @@
 <button id="updBanner" class="hidden" data-act="update"></button>
 <div id="toast"></div>
 
-<script src="version.js?v=1.3.4"></script>
-<script src="engine.js?v=1.3.4"></script>
-<script src="app.js?v=1.3.4"></script>
+<script src="version.js?v=1.5.0"></script>
+<script src="engine.js?v=1.5.0"></script>
+<script src="app.js?v=1.5.0"></script>
 </body>
 </html>
