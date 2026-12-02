@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.7.2';
+window.APP_VERSION = '1.7.3';
 window.CHANGELOG = [
+  {
+    v: '1.7.3', date: '2026-12-03',
+    items: [
+      'Souhaits de repos : calendrier du mois ; on touche plusieurs jours à la suite (2 par semaine au plus), puis « Enregistrer ». Les semaines déjà publiées sont verrouillées et montrent si le souhait a été tenu (✓) ou non (✗)',
+    ],
+  },
   {
     v: '1.7.2', date: '2026-12-02',
     items: [
