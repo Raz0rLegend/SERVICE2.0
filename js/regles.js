@@ -1,0 +1,58 @@
+/* SERVICE 2.0 — Réglages → « Règles du planning » : toutes les règles mises en place, en clair.
+   Bloc en lecture seule, inséré dans la page Réglages juste avant « Priorité des vacations ». */
+'use strict';
+function rulesFold(s) {
+  const v = (x, d) => (x != null ? x : d), drop = E.droppable(state).join(', ');
+  const R = [
+    ['Créneaux et rotation', [
+      'Groupes A et B alternent chaque semaine : matin (05h00–13h00) et après-midi (13h00–20h00), selon le lundi de référence du cycle.',
+      'Chaque jour et pour chaque créneau : 1 DISPO et 1 DISPO2 ; tous les autres non employés sont en repos.',
+      `Toutes les vacations permanentes sont pourvues ; quand l'effectif ne suffit pas, ${esc(drop)} sont retirées en premier.`,
+      'Créneau imposé, vacation imposée, horaire fixe (hors rotation, ex. chef de section CS 09h–17h) et repos fixes sont posés avant le tirage.',
+    ]],
+    ['Repos', [
+      `Au moins ${v(s.restDays, 2)} repos par semaine ; 3 le plus souvent, chacun reçoit la même part.`,
+      'Personne à 4 repos tant qu\'un autre n\'en a que 2, même d\'un groupe à l\'autre (celui qui a 4 repos vient tenir une vacation dans l\'autre créneau). Mêmes règles entre gradés.',
+      'Quand il reste des repos en plus, ce sont les plus anciens qui en prennent 4 ; quand il en manque, ce sont les moins anciens qui passent à 2.',
+      `Repos minimum de ${v(s.minRestH, 9)} h entre deux vacations : pas de « petit saut » (21h45 → 05h00). Respecté à la génération, par « Compléter », les urgences et les échanges.`,
+      'Week-ends tournants : ceux qui ont le moins eu de week-ends de repos sur les 8 semaines précédentes passent en priorité.',
+    ]],
+    ['Patrouilles (PS)', [
+      'PS1 à PS4 (PS11 à PS14 l\'après-midi) : équipages de 2. Jamais deux gradés, jamais deux filles, jamais deux juniors dans un même PS ; toujours un titulaire.',
+      `Au moins ${v(s.minFemPS, 1)} fille dans les 4 PS du matin et dans ceux de l'après-midi, dès qu'une fille travaille.`,
+      'Rotation : les plus anciens passent d\'abord, mais chaque PS déjà fait dans la semaine (et la moitié de ceux de la semaine passée) fait passer un collègue moins ancien devant.',
+      `Juniors : 1 PS toutes les 2 semaines en principe, ${v(s.jrPsMax, 3)} au maximum sur 2 semaines.`,
+      'Agents de confiance : légère priorité en PS (liste réglable, vide = aucun effet).',
+    ]],
+    ['Gradés', [
+      'CPM / CPAM jamais vacants : un gradé habilité CP d\'abord (chef de groupe en priorité), sinon un autre gradé en dépannage.',
+      'Gradés en PS1 et PS4 (PS11 et PS14) en priorité ; PS2 / PS3 seulement les jours où ils sont en plus des besoins.',
+      `Environ ${v(s.gradeDays, 4)} jours travaillés par semaine, présents chaque jour week-end compris ; jamais en DISPO (un gradé non employé est au repos).`,
+    ]],
+    ['Autres vacations', [
+      `ACPM / ACPAM : tout le monde y tourne, ${v(s.acpMax, 2)} au maximum par semaine et par agent.`,
+      'SBM, MV et WURT : un titulaire dans chaque secteur (pas que des juniors, pas que des filles) ; pas SBM ou MV deux jours d\'affilée si l\'effectif le permet.',
+      'WURT3, JE3 et SR3 : légère priorité aux titulaires.',
+      'CHPG (transfèrement) et missions express : agents en repos, jamais de gradé en CHPG.',
+    ]],
+    ['Congés, maladies, demandes', [
+      `Congés : ${v(s.caPerYear, 27)} CA par an, décomptés ; l'appli colle si possible les week-ends et lundi-mardi autour (en RC ou en repos), seulement si l'effectif le permet.`,
+      'Maladie et AT : les jours passent en M / AT dans toutes les semaines concernées.',
+      'Demandes (RC, échange) : un jour par demande, validées par un gradé du groupe ; une fois validées, elles sont verrouillées et survivent aux régénérations.',
+      'Échange ou bourse : bloqué si un petit saut ou une règle des PS serait enfreinte.',
+      `Souhaits de repos : ${typeof WISH_MAX !== 'undefined' ? WISH_MAX : 2} jours par semaine au plus, respectés si possible, jamais avant les règles, l'effectif ou l'équité des repos.`,
+    ]],
+    ['Publication', [
+      'Toute génération passe par un brouillon : rien n\'est visible des agents avant « Publier ».',
+      'Deux gradés qui enregistrent en même temps : les modifications sont fusionnées ; sur la même ligne, la première enregistrée est gardée.',
+      'Données chiffrées avec le code service ; chacun a son code personnel.',
+    ]],
+  ];
+  return fold('regles', 'Règles du planning', `<p class="hint">Les règles appliquées par la génération et les contrôles. Les chiffres viennent des réglages ci-dessus (« Cycle et règles ») et changent avec eux.</p>` +
+    R.map(([t, l]) => `<h3 class="sub">${t}</h3><ul class="rules">${l.map(x => `<li>${x}</li>`).join('')}</ul>`).join(''));
+}
+addCss(`ul.rules { margin: 4px 0 10px; padding-left: 18px; } ul.rules li { margin: 4px 0; line-height: 1.4; font-size: 14px; }`);
+
+{ const base = PAGES.reglages;
+  PAGES.reglages = (...a) => { const h = base(...a), f = rulesFold(state.settings), at = h.indexOf('<details class="card fold" data-fold="prio"');
+    return at < 0 ? h + f : h.slice(0, at) + f + h.slice(at); }; }

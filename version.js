@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.7.3';
+window.APP_VERSION = '1.7.4';
 window.CHANGELOG = [
+  {
+    v: '1.7.4', date: '2026-12-03',
+    items: [
+      'Réglages → nouveau bloc « Règles du planning » : toutes les règles mises en place (créneaux, repos, PS, gradés, autres vacations, congés et demandes, publication), avec les chiffres réglés en direct',
+    ],
+  },
   {
     v: '1.7.3', date: '2026-12-03',
     items: [
