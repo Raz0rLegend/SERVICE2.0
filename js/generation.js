@@ -65,6 +65,9 @@ function viewBrouillon() {
       ${line(`Agents du matin (groupe ${m})`, cats.M)}${line(`Agents de l'après-midi (groupe ${m === 'A' ? 'B' : 'A'})`, cats.A)}${line('Gradés', cats.G)}</ul>
       <p class="hint">Personne à 4 repos tant qu'un agent n'en a que 2 : celui qui a 4 repos vient prendre une vacation, au besoin dans l'autre créneau. S'il reste des agents à 2, c'est que l'effectif ne permet pas mieux.</p></div>`;
   }
+  // souhaits de repos de la semaine affichée
+  const ws = E.wishStats(st, W);
+  if (ws.asked) h += `<div class="card"><h2>Souhaits de repos</h2><p class="hint"><b>${ws.kept}</b> tenu${ws.kept > 1 ? 's' : ''} sur ${ws.asked}${ws.missed.length ? ' — pas tenus : ' + ws.missed.map(x => `${esc(x.who)} ${E.DAYS[(E.parse(x.date).getUTCDay() + 6) % 7].toLowerCase()}. (${esc(x.code)})`).join(' · ') : ''}</p></div>`;
   const an = [0, 1, 2, 3, 4, 5, 6].flatMap(d => E.checkDay(st, W, d).map(m => `${E.DAYS[d]} : ${m}`));
   if (an.length) h += `<div class="card"><h2>⚠ À vérifier</h2><ul class="list">${an.slice(0, 30).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul></div>`;
 

@@ -1,6 +1,15 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.7.1';
+window.APP_VERSION = '1.7.2';
 window.CHANGELOG = [
+  {
+    v: '1.7.2', date: '2026-12-02',
+    items: [
+      'Souhaits de repos (menu ☰) : chaque agent coche jusqu\'à 2 jours par semaine où il aimerait être au repos ; la génération essaie de les respecter, sans garantie (règles, effectif et équité des repos d\'abord) ; le brouillon indique combien sont tenus et lesquels ne le sont pas',
+      'Week-ends tournants : la génération regarde les week-ends travaillés des 8 semaines précédentes et donne les week-ends de repos en priorité à ceux qui en ont eu le moins (écart entre agents divisé par deux environ)',
+      'Feuille de service du jour (menu ☰) : une page propre par jour, matin et après-midi, qui tient quoi, dispo, urgences, absents ; bouton « Imprimer / PDF »',
+      'Mode dev : « Simulation 12 semaines » génère 12 semaines sur une copie des vraies données (rien n\'est publié) et fait le bilan des règles (postes non pourvus, CPM / CPAM, petits sauts, filles en PS, repos 2 et 4, PS selon l\'ancienneté, week-ends, souhaits) ; « Copier le rapport » pour me l\'envoyer',
+    ],
+  },
   {
     v: '1.7.1', date: '2026-12-01',
     items: [
