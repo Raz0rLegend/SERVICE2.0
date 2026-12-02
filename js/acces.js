@@ -24,6 +24,7 @@ function viewDev() {
     <div class="actions"><button class="btn danger" data-act="devpinreset">Réinitialiser le code</button></div>
     <div class="row" style="margin-top:8px">
       <button class="btn" data-act="devtest">Auto-test semaine</button>
+      <button class="btn" data-act="devsim">Simulation 12 semaines</button>
       <button class="btn" data-act="devgen4">Générer 4 semaines</button>
       <button class="btn" data-act="devsync">Forcer la synchro</button>
       <button class="btn" data-act="devjson">Voir les données</button>

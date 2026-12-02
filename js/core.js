@@ -239,7 +239,7 @@ async function hashCode(login, code) {
 const MERGE_KEYS = {   // listes dont les éléments ont un identifiant : fusion élément par élément
   requests: x => x.id, campaigns: x => x.id, campReports: x => x.id, offers: x => x.id, extraVacs: x => x.id,
   users: x => x.login, sick: x => `${x.id}|${x.code || 'M'}|${x.from}`, urgents: x => `${x.code}|${x.from}`,
-  forces: x => `${x.id}|${x.code}|${x.from}`, removed: x => `${x.code}|${x.from}`, renames: x => `${x.a}|${x.b}|${x.at}`,
+  wishes: x => x.id, forces: x => `${x.id}|${x.code}|${x.from}`, removed: x => `${x.code}|${x.from}`, renames: x => `${x.a}|${x.b}|${x.at}`,
 };
 const jeq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
