@@ -128,6 +128,7 @@
       forces: [],     // vacations imposées : { id, code, from, to }
       urgents: [],    // services d'urgence / CHPG : { code, name, from, to, start, end, n, shift }
       removed: [],    // vacations retirées : { code, from, to }
+      wishes: [],     // souhaits de repos des agents : { id, who, date, at } (2 par semaine au plus)
       balances: {},   // compteurs par fonctionnaire : { id: { ca: droit de l'année, rc: crédit RC } }
     };
     ensureAgents(s);
@@ -166,6 +167,7 @@
     if (!Array.isArray(s.forces)) s.forces = [];
     if (!Array.isArray(s.urgents)) s.urgents = [];
     if (!Array.isArray(s.removed)) s.removed = [];
+    if (!Array.isArray(s.wishes)) s.wishes = [];
     if (!s.balances || typeof s.balances !== 'object') s.balances = {};
     const v5 = (s.v || 1) < 5;
     if (v5) GROUPS.forEach(g => { if (+s.settings.sizes[g] === 60) s.settings.sizes[g] = 45; });
@@ -262,6 +264,7 @@
     Object.keys(s.locks).forEach(k => { const [x, d] = k.split('|'); if (x === id && d >= today) delete s.locks[k]; });
     s.sick = (s.sick || []).filter(x => x.id !== id);
     s.forces = (s.forces || []).filter(x => x.id !== id);
+    s.wishes = (s.wishes || []).filter(x => x.who !== id);
     s.requests = (s.requests || []).filter(r => !(r.status === 'wait' && (r.by === id || r.with === id)));
     if (s.settings.shiftLock) delete s.settings.shiftLock[id];
     if (s.settings.fixed) delete s.settings.fixed[id];
@@ -345,6 +348,18 @@
   const shiftFor = (s, id, W) => { const wk = s.weeks[W]; return (wk && wk.moved && wk.moved[id]) || ((s.settings.shiftLock || {})[id]) || shiftOf(s, groupOf(id, s), W); };
   // vacation imposée (droits particuliers) pour un jour donné
   const forcedOn = (s, id, date) => { const f = (s.forces || []).find(x => x.id === id && x.from <= date && date <= x.to); return f ? f.code : null; };
+  // souhait de repos (préférence souple, jamais garantie)
+  const wishOn = (s, who, date) => (s.wishes || []).some(x => x.who === who && x.date === date);
+  // bilan des souhaits d'une semaine : tenus (repos ce jour-là) ou non
+  function wishStats(s, W) {
+    const wk = s.weeks[W], end = addDays(W, 6), out = { asked: 0, kept: 0, missed: [] };
+    if (!wk) return out;
+    (s.wishes || []).filter(x => x.date >= W && x.date <= end && wk.cells[x.who]).forEach(x => {
+      const c = wk.cells[x.who][dayIdx(W, x.date)]; out.asked++;
+      if (ABSENT.has(c)) out.kept++; else out.missed.push({ who: x.who, date: x.date, code: c });
+    });
+    return out;
+  }
   const prioritySorted = (s, ids) => {
     const p = s.settings.priority;
     const rank = v => { const i = p.indexOf(v); return i < 0 ? 1e6 : i; };
@@ -456,6 +471,9 @@
         }
         const total = lvl.reduce((a, b) => a + b, 0);
         const rot = id => mod(idx[id] + wi * 13, n);
+        // week-ends tournants : jours de week-end travaillés sur les 8 semaines précédentes (publiées ou en cours de génération)
+        const weH = {};
+        pool.forEach(id => { let t = 0; for (let k = 1; k <= 8; k++) { const pw = s.weeks[addDays(W, -7 * k)], r = pw && pw.cells[id]; if (r) t += [5, 6].filter(x => isWork(r[x])).length; } weH[id] = t; });
         // quota de jours équitable : chacun reçoit la même part (± 1 jour). Agents : le jour en plus va aux moins anciens
         // (les plus anciens gardent le repos en plus) ; gradés : il tourne chaque semaine.
         const quota = {};
@@ -469,8 +487,10 @@
           const cands = pool.filter(id => grid[id][d] === null && added[id] < maxAdd[id]);
           // le plus en retard sur son quota passe d'abord (jours restants comptés), puis blocs de jours consécutifs
           const urg = id => { let free = 0; for (let k = d; k < 7; k++) if (grid[id][k] === null) free++; return (quota[id] - added[id]) / Math.max(1, free); };
-          const key = id => [-urg(id), d > 0 && grid[id][d - 1] === 'W' ? 0 : 1, rot(id)];
-          cands.sort((x, y) => { const a = key(x), b = key(y); return (a[0] - b[0]) || a[1] - b[1] || a[2] - b[2]; });
+          // à urgence égale : le week-end, ceux qui en ont le moins travaillé ; en semaine, ceux qui en ont le plus (ils finissent leur part avant)
+          const wish = id => wishOn(s, id, addDays(W, d)) && urg(id) < 1 ? 1 : 0;   // souhait de repos : passe en dernier s'il peut encore faire sa part
+          const key = id => [wish(id), -urg(id), d >= 5 ? weH[id] : 0, d > 0 && grid[id][d - 1] === 'W' ? 0 : 1, d < 5 ? -weH[id] : 0, rot(id)];
+          cands.sort((x, y) => { const a = key(x), b = key(y); for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; });
           const take = id => { grid[id][d] = 'W'; added[id]++; need--; };
           // CPM / CPAM : indispensables, un gradé habilité est pris d'abord, même si le gradé de PS1 / PS4 doit sauter ce jour-là
           if (cpNeedOf) {
@@ -663,7 +683,7 @@
           const next = d < 6 ? h(grid[id][d + 1]) : hoursAt(s, id, addDays(W, 7));
           return tooShort(s, prev, h(code)) || tooShort(s, h(code), next);
         };
-        const free_ = (id, d) => grid[id][d] === 'R' && !s.locks[key(id, addDays(W, d))] && !(rf[id] || []).includes(d);
+        const free_ = (id, d) => grid[id][d] === 'R' && !s.locks[key(id, addDays(W, d))] && !(rf[id] || []).includes(d) && !wishOn(s, id, addDays(W, d));
         const movable = (id, d) => { const c = grid[id][d]; return (vacOf(s, c) || DISPO_CODES.includes(c)) && !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d)); };
         const minFd = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
         const okSwap = (hi, lo, d) => {
@@ -723,7 +743,7 @@
       const hAt = (id, d) => d < 0 ? hoursAt(s, id, addDays(W, -1)) : d > 6 ? hoursAt(s, id, addDays(W, 7))
         : cells[id][d] ? hoursFor(s, id, W, cells[id][d]) : null;
       const saut = (id, d, code) => { const h = hoursFor(s, id, W, code); return tooShort(s, hAt(id, d - 1), h) || tooShort(s, h, hAt(id, d + 1)); };
-      const free_ = (id, d) => cells[id][d] === 'R' && !s.locks[key(id, addDays(W, d))] && !(rf[id] || []).includes(d);
+      const free_ = (id, d) => cells[id][d] === 'R' && !s.locks[key(id, addDays(W, d))] && !(rf[id] || []).includes(d) && !wishOn(s, id, addDays(W, d));
       const movable = (id, d, cross) => { const c = cells[id][d];
         return (vacOf(s, c) || (!cross && DISPO_CODES.includes(c))) && !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d)); };
       const okSwap = (hi, lo, d) => {
@@ -1115,6 +1135,7 @@
     Object.values(s.weeks).forEach(wk => { wk.cells = rk(wk.cells); if (wk.moved) wk.moved = rk(wk.moved); });
     (s.sick || []).forEach(x => { x.id = m(x.id); });
     (s.forces || []).forEach(x => { x.id = m(x.id); });
+    (s.wishes || []).forEach(x => { x.who = m(x.who); });
     (s.requests || []).forEach(r => { r.by = m(r.by); if (r.with) r.with = m(r.with); });
     if (s.settings.shiftLock) s.settings.shiftLock = rk(s.settings.shiftLock);
     if (s.settings.fixed) s.settings.fixed = rk(s.settings.fixed);
@@ -1201,7 +1222,7 @@
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
     sickOn, sickCode, bridgeDays, applyBridge, addSick, endSick, delSick, swapIds,
-    sautWith, swapSaut, cellAt,
+    sautWith, swapSaut, cellAt, wishOn, wishStats,
     OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd, fillGaps, usedDays, balance, setBalance,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
