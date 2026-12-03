@@ -1,6 +1,14 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.7.9', date: '2026-12-03',
+    items: [
+      'Archives des demandes et des échanges plus discrètes : un simple lien « ▸ Archives » en bas de page, déplié à la demande (notifications et bourse aux échanges)',
+      'Bourse : « Mes propositions » ne montre plus que ce qui est en cours ; l\'historique (validés, retirés, passés) est replié dessous ; côté gradés, les échanges conclus aussi',
+      'Équité (gradés) : nouvelle colonne « Éch. » = nombre d\'échanges validés par agent sur la période (demandes et bourse), triable et exportée dans le .csv',
+    ],
+  },
+  {
     v: '1.7.8', date: '2026-12-03',
     items: [
       'Bourse aux échanges : en proposant un jour, on choisit ce qu\'on veut en retour (un matin, un après-midi, un repos ou peu importe) ; la vacation du jour est affichée automatiquement',
