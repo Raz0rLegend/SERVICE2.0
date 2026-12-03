@@ -1,6 +1,12 @@
 /* Version et changelog — à mettre à jour à chaque publication */
-window.APP_VERSION = '1.7.4';
+window.APP_VERSION = '1.7.5';
 window.CHANGELOG = [
+  {
+    v: '1.7.5', date: '2026-12-03',
+    items: [
+      'Souhaits de repos : plus de limite de jours, on peut en cocher autant que nécessaire (toujours sans garantie)',
+    ],
+  },
   {
     v: '1.7.4', date: '2026-12-03',
     items: [

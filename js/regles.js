@@ -40,7 +40,7 @@ function rulesFold(s) {
       'Maladie et AT : les jours passent en M / AT dans toutes les semaines concernées.',
       'Demandes (RC, échange) : un jour par demande, validées par un gradé du groupe ; une fois validées, elles sont verrouillées et survivent aux régénérations.',
       'Échange ou bourse : bloqué si un petit saut ou une règle des PS serait enfreinte.',
-      `Souhaits de repos : ${typeof WISH_MAX !== 'undefined' ? WISH_MAX : 2} jours par semaine au plus, respectés si possible, jamais avant les règles, l'effectif ou l'équité des repos.`,
+      'Souhaits de repos : autant de jours que voulu, respectés si possible, jamais avant les règles, l\'effectif ou l\'équité des repos.',
     ]],
     ['Publication', [
       'Toute génération passe par un brouillon : rien n\'est visible des agents avant « Publier ».',

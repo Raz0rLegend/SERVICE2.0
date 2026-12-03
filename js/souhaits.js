@@ -1,9 +1,8 @@
-/* SERVICE 2.0 — souhaits de repos : chaque agent coche jusqu'à 2 jours par semaine où il aimerait être au repos.
+/* SERVICE 2.0 — souhaits de repos : chaque agent coche les jours où il aimerait être au repos (sans limite).
    La génération essaie de les respecter (préférence souple : jamais avant les règles, l'effectif ou l'équité des repos).
    Données : state.wishes = [{ id, who, date, at }]. */
 'use strict';
 PAGE_TITLES.souhaits = 'Souhaits de repos';
-const WISH_MAX = 2;
 const wishes = () => (state.wishes = state.wishes || []);
 const myWishes = () => wishes().filter(x => x.who === ui.me && x.date >= E.todayISO()).sort((a, b) => a.date.localeCompare(b.date));
 const wDay = date => `${E.DAYS[(E.parse(date).getUTCDay() + 6) % 7]} ${dmy(date)}`;
@@ -18,7 +17,6 @@ const MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août'
 // sélection en cours (pas encore enregistrée) : { date: true (ajout) | false (retrait) }
 const wiSel = () => (ui.wiSel = ui.wiSel || {});
 const wiHas = date => { const p = wiSel()[date]; return p !== undefined ? p : wishes().some(x => x.who === ui.me && x.date === date); };
-const wiWeekCount = W => { let n = 0; for (let k = 0; k < 7; k++) if (wiHas(E.addDays(W, k))) n++; return n; };
 
 // calendrier du mois : toucher les jours voulus (plusieurs à la suite), puis « Enregistrer »
 function wiCalendar(canSend) {
@@ -53,7 +51,7 @@ function viewSouhaits() {
   const canSend = !!Sync.tk() && !!Crypt.code, mine = myWishes();
   let h = `<div class="card"><h2>Mes souhaits de repos — ${esc(ui.me)}</h2>
     ${canSend ? '' : '<p class="hint" style="color:var(--danger)">Envoi impossible sur ce téléphone (enregistrement partagé non activé).</p>'}
-    <p class="hint">Touche les jours où tu aimerais être au repos (jusqu'à ${WISH_MAX} par semaine), puis « Enregistrer ». La génération essaie de les respecter, sans garantie : les règles, l'effectif et l'équité des repos passent avant. Pour un repos certain, fais une demande de RC.</p>
+    <p class="hint">Touche tous les jours où tu aimerais être au repos, puis « Enregistrer ». La génération essaie de les respecter, sans garantie : les règles, l'effectif et l'équité des repos passent avant. Pour un repos certain, fais une demande de RC.</p>
     ${wiCalendar(canSend)}</div>`;
   const missed = mine.filter(x => { const c = cellOn(x.who, x.date); return c != null && !E.ABSENT.has(c); });
   if (missed.length) h += `<div class="card"><h2>Pas tenus (${missed.length})</h2><ul class="list">${missed.map(x => `<li><span><b>${wDay(x.date)}</b><br><small class="wi-no">${wishState(x).txt}</small></span></li>`).join('')}</ul></div>`;
@@ -85,7 +83,6 @@ Object.assign(ACTIONS, {
   wimonth(el) { ui.wiMonth = el.dataset.m; render(); },
   witog(el) {
     const d = el.dataset.d, sel = wiSel(), saved = wishes().some(x => x.who === ui.me && x.date === d), want = !wiHas(d);
-    if (want && wiWeekCount(E.mondayOf(d)) >= WISH_MAX) return toast(`Déjà ${WISH_MAX} souhaits cette semaine-là`);
     if (want === saved) delete sel[d]; else sel[d] = want;
     render();
   },
