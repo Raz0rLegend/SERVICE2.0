@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.8.3', date: '2026-12-03',
+    items: [
+      'Notifications : retrait de la carte « Nouveau dans SERVICE 2.0 » ; la 🔔 ne signale plus que la publication d\'un nouveau service (et les demandes)',
+    ],
+  },
+  {
     v: '1.8.2', date: '2026-12-03',
     items: [
       'Choix de l\'indicatif à la première connexion : la liste suit maintenant l\'effectif à jour (Réglages → Effectif) et se met à jour toute seule à chaque synchronisation — nouveaux arrivants créés, juniors renommés A/B, indicatifs supprimés',
