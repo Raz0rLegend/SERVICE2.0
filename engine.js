@@ -1141,7 +1141,7 @@
     if (s.settings.fixed) s.settings.fixed = rk(s.settings.fixed);
     if (s.settings.restFixed) s.settings.restFixed = rk(s.settings.restFixed);
     if (s.settings.trusted) s.settings.trusted = s.settings.trusted.map(m);
-    s.balances = rk(s.balances);
+    s.balances = rk(s.balances); if (s.archUsed) s.archUsed = rk(s.archUsed);
     (s.users || []).forEach(u => { const n = normId(u.login); if (n === a || n === b) { const t = m(n); if (u.name === u.login) u.name = t; u.login = t; } });
     s.renames = (s.renames || []).concat([{ a, b, at: new Date().toISOString(), by }]).slice(-200);
     log(s, by, 'Indicatif', valid.has(b) ? `${a} ⇄ ${b}` : `${a} → ${b}`);
@@ -1189,19 +1189,54 @@
   // ---------- Compteurs CA / RC ----------
   // jours posés dans l'année (planning publié, sinon demandes verrouillées des semaines pas encore générées)
   function usedDays(s, id, year) {
-    const out = { CA: 0, RC: 0 }, seen = new Set();
+    const out = { CA: 0, RC: 0 }, seen = new Set(), ab = s.archBefore || '';
+    // jours archivés (plus de 6 mois) : leurs CA / RC ont été comptés au moment de l'archivage
+    const au = ((s.archUsed || {})[id] || {})[year]; if (au) { out.CA += au.CA || 0; out.RC += au.RC || 0; }
     Object.keys(s.weeks).forEach(W => {
       const row = s.weeks[W].cells[id]; if (!row) return;
-      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (date.slice(0, 4) !== String(year)) continue; seen.add(date); if (out[row[d]] != null) out[row[d]]++; }
+      for (let d = 0; d < 7; d++) { const date = addDays(W, d); if (date.slice(0, 4) !== String(year) || date < ab) continue; seen.add(date); if (out[row[d]] != null) out[row[d]]++; }
     });
     Object.keys(s.locks).forEach(k => { const i = k.indexOf('|'), lid = k.slice(0, i), date = k.slice(i + 1), c = s.locks[k].code;
-      if (lid === id && date.slice(0, 4) === String(year) && !seen.has(date) && out[c] != null) { out[c]++; seen.add(date); } });
+      if (lid === id && date >= ab && date.slice(0, 4) === String(year) && !seen.has(date) && out[c] != null) { out[c]++; seen.add(date); } });
     // congés saisis (menu Congés) sur des semaines pas encore générées
     (s.sick || []).filter(x => x.id === id && x.code === 'CA' && x.to).forEach(x => {
-      for (let d = x.from; d <= x.to; d = addDays(d, 1)) if (d.slice(0, 4) === String(year) && !seen.has(d)) { out.CA++; seen.add(d); }
+      for (let d = x.from > ab ? x.from : ab || x.from; d <= x.to; d = addDays(d, 1)) if (d.slice(0, 4) === String(year) && !seen.has(d)) { out.CA++; seen.add(d); }
     });
     return out;
   }
+  // ----- Archivage : les semaines de plus de 6 mois sortent du fichier partagé (elles restent consultables dans les archives) -----
+  const ARCH_KEEP = 26;   // semaines gardées avant la semaine en cours (page Équité : 26 semaines au plus)
+  const archCutoff = today => addDays(mondayOf(today || todayISO()), -7 * ARCH_KEEP);
+  // ce qui part aux archives, rangé par année (année du lundi de la semaine)
+  function archiveSlice(s, cutoff) {
+    const out = {};
+    const yr = W => (out[W.slice(0, 4)] = out[W.slice(0, 4)] || { weeks: {}, locks: {}, edits: {} });
+    Object.keys(s.weeks).filter(W => W < cutoff).forEach(W => { yr(W).weeks[W] = s.weeks[W]; });
+    ['locks', 'edits'].forEach(k => Object.keys(s[k] || {}).forEach(key => { const d = key.slice(key.indexOf('|') + 1); if (d < cutoff) yr(mondayOf(d))[k][key] = s[k][key]; }));
+    return out;
+  }
+  // retire du planning ce qui a été archivé, en gardant les compteurs CA / RC de l'année
+  function archiveApply(s, cutoff) {
+    if (!(cutoff > (s.archBefore || ''))) return 0;
+    s.archUsed = s.archUsed || {};
+    const years = new Set(); for (let d = (s.archBefore || Object.keys(s.weeks).sort()[0] || cutoff); d < cutoff; d = addDays(d, 1)) years.add(d.slice(0, 4));
+    const ids = new Set(allAgents(s)); Object.values(s.weeks).forEach(wk => Object.keys(wk.cells).forEach(id => ids.add(id)));
+    // compteurs de la partie archivée = compteurs avant moins compteurs après
+    const before = {}; ids.forEach(id => years.forEach(y => { before[id + '|' + y] = usedDays(s, id, y); }));
+    const n = Object.keys(s.weeks).filter(W => W < cutoff).length;
+    Object.keys(s.weeks).forEach(W => { if (W < cutoff) delete s.weeks[W]; });
+    ['locks', 'edits'].forEach(k => Object.keys(s[k] || {}).forEach(key => { if (key.slice(key.indexOf('|') + 1) < cutoff) delete s[k][key]; }));
+    s.wishes = (s.wishes || []).filter(x => x.date >= cutoff);
+    s.archBefore = cutoff;
+    ids.forEach(id => years.forEach(y => {
+      const b = before[id + '|' + y], a = usedDays(s, id, y), au = ((s.archUsed[id] = s.archUsed[id] || {})[y] = s.archUsed[id][y] || { CA: 0, RC: 0 });
+      au.CA += b.CA - a.CA; au.RC += b.RC - a.RC;
+      if (!au.CA && !au.RC) delete s.archUsed[id][y];
+    }));
+    Object.keys(s.archUsed).forEach(id => { if (!Object.keys(s.archUsed[id]).length) delete s.archUsed[id]; });
+    return n;
+  }
+
   function balance(s, id, year) {
     const b = (s.balances || {})[id] || {}, u = usedDays(s, id, year);
     const caRight = b.ca != null ? +b.ca : +(s.settings.caPerYear || 27), rcCredit = +(b.rc || 0);
@@ -1224,6 +1259,7 @@
     sickOn, sickCode, bridgeDays, applyBridge, addSick, endSick, delSick, swapIds,
     sautWith, swapSaut, cellAt, wishOn, wishStats,
     OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd, fillGaps, usedDays, balance, setBalance,
+    ARCH_KEEP, archCutoff, archiveSlice, archiveApply,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;
   else window.Engine = Engine;
