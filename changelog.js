@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.8.1', date: '2026-12-03',
+    items: [
+      'Nouveau service publié : quand un gradé publie (ou republie) une semaine où tu figures, une notification arrive dans ta 🔔, avec « Voir » vers Mon planning',
+    ],
+  },
+  {
     v: '1.8.0', date: '2026-12-03',
     items: [
       'Annonces : quand une nouveauté sort, une notification arrive dans la 🔔 de tout le monde, avec un bouton « Voir » pour chaque nouveauté (affichée en haut des notifications pendant 14 jours)',
