@@ -39,7 +39,7 @@ function rulesFold(s) {
       `Congés : ${v(s.caPerYear, 27)} CA par an, décomptés ; l'appli colle si possible les week-ends et lundi-mardi autour (en RC ou en repos), seulement si l'effectif le permet.`,
       'Maladie et AT : les jours passent en M / AT dans toutes les semaines concernées.',
       'Demandes (RC, échange) : un jour par demande, validées par un gradé du groupe ; une fois validées, elles sont verrouillées et survivent aux régénérations.',
-      'Échange ou bourse : bloqué si un petit saut ou une règle des PS serait enfreinte.',
+      'Échange ou bourse : bloqué si un petit saut ou une règle des PS serait enfreinte. En bourse, chacun dit ce qu\'il veut en retour (matin, après-midi, repos ou peu importe) : seuls ceux dont la position convient peuvent prendre le jour.',
       'Souhaits de repos : autant de jours que voulu, respectés si possible, jamais avant les règles, l\'effectif ou l\'équité des repos.',
     ]],
     ['Publication', [

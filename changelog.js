@@ -1,6 +1,14 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.7.8', date: '2026-12-03',
+    items: [
+      'Bourse aux échanges : en proposant un jour, on choisit ce qu\'on veut en retour (un matin, un après-midi, un repos ou peu importe) ; la vacation du jour est affichée automatiquement',
+      'Si un collègue propose déjà ce jour-là un échange qui colle dans les deux sens, l\'appli le montre tout de suite avec un bouton « Échanger » : la demande part directement au gradé, sans passer par la bourse',
+      'Dans les jours proposés, ceux qui te correspondent passent en premier (« ✓ ça te correspond ») ; les autres sont grisés avec la raison',
+    ],
+  },
+  {
     v: '1.7.7', date: '2026-12-03',
     items: [
       'Archives : les semaines de plus de 6 mois sortent automatiquement du planning partagé (environ une fois par mois, depuis le téléphone d\'un gradé) pour qu\'il reste léger ; elles restent consultables en lecture seule dans le menu ☰ → Archives (par année et par semaine, « Seulement moi » possible). Les compteurs CA / RC de l\'année ne changent pas',
