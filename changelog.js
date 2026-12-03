@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.8.0', date: '2026-12-03',
+    items: [
+      'Annonces : quand une nouveauté sort, une notification arrive dans la 🔔 de tout le monde, avec un bouton « Voir » pour chaque nouveauté (affichée en haut des notifications pendant 14 jours)',
+      'Première annonce : bourse aux échanges « contre un matin / après-midi / repos », souhaits de repos en calendrier, feuille de service imprimable, archives',
+    ],
+  },
+  {
     v: '1.7.9', date: '2026-12-03',
     items: [
       'Archives des demandes et des échanges plus discrètes : un simple lien « ▸ Archives » en bas de page, déplié à la demande (notifications et bourse aux échanges)',
