@@ -46,6 +46,7 @@ function rulesFold(s) {
       'Toute génération passe par un brouillon : rien n\'est visible des agents avant « Publier ».',
       'Deux gradés qui enregistrent en même temps : les modifications sont fusionnées ; sur la même ligne, la première enregistrée est gardée.',
       'Données chiffrées avec le code service ; chacun a son code personnel.',
+      'Archives : les semaines de plus de 6 mois sortent du planning partagé (environ une fois par mois) et restent consultables dans « Archives » ; les compteurs CA / RC de l\'année en tiennent compte.',
     ]],
   ];
   return fold('regles', 'Règles du planning', `<p class="hint">Les règles appliquées par la génération et les contrôles. Les chiffres viennent des réglages ci-dessus (« Cycle et règles ») et changent avec eux.</p>` +
