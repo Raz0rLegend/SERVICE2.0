@@ -14,6 +14,8 @@ function followRenames() {
 }
 function render() {
   followRenames();
+  if (!ui.me && !$('#idpick').classList.contains('hidden')) idPickList();
+  else if (!ui.me && $('#idpick').classList.contains('hidden') && E.allAgents(state).length && ui.idAuto !== false) { ui.idAuto = false; showIdPick(); }
   if (!isGrade() && GRADE_PAGES.includes(ui.page)) ui.page = null;
   if (ui.page === 'dev' && !devMode) ui.page = null;
   if (ui.view === 'agents' && !isGrade()) ui.view = 'ops';
@@ -101,10 +103,20 @@ function openMenu() { renderDrawer(); $('#drawer').classList.remove('hidden'); }
 function closeMenu() { $('#drawer').classList.add('hidden'); }
 
 // Premier lancement : choix de l'indicatif (définitif pour un agent, modifiable par un gradé)
+// La liste suit toujours l'effectif à jour (Réglages → Effectif) : elle est reconstruite à chaque
+// synchronisation tant que l'écran est ouvert (nouveaux arrivants, juniors renommés A/B, suppressions).
+function idPickList() {
+  const sel = $('#idSel'), keep = sel.value;
+  const key = JSON.stringify(state.order);
+  if (sel.dataset.k === key) return;
+  sel.dataset.k = key;
+  sel.innerHTML = '<option value="">— Choisir —</option>' + E.GROUPS.map(g =>
+    `<optgroup label="Groupe ${g}">${(state.order[g] || []).slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).map(id => `<option${id === keep ? ' selected' : ''}>${id}</option>`).join('')}</optgroup>`).join('');
+}
 function showIdPick() {
   const ids = E.allAgents(state);
-  $('#idSel').innerHTML = '<option value="">— Choisir —</option>' + E.GROUPS.map(g =>
-    `<optgroup label="Groupe ${g}">${state.order[g].slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).map(id => `<option>${id}</option>`).join('')}</optgroup>`).join('');
+  $('#idSel').dataset.k = '';
+  idPickList();
   $('#idErr').textContent = '';
   $('#idpick').classList.toggle('hidden', !ids.length);
 }
@@ -112,6 +124,7 @@ $('#idForm').addEventListener('submit', e => {
   e.preventDefault();
   const id = $('#idSel').value;
   if (!id) { $('#idErr').textContent = 'Choisis ton indicatif.'; return; }
+  if (!E.allAgents(state).includes(id)) { idPickList(); $('#idErr').textContent = 'Cet indicatif n\'existe plus (liste mise à jour) : choisis à nouveau.'; return; }
   if (!confirm(`Confirmer l'indicatif ${id} ? Il ne pourra être changé que par un gradé.`)) return;
   ui.me = id; lsSet(ME_KEY, id); lsSet(MEAT_KEY, new Date().toISOString()); $('#idpick').classList.add('hidden');
   ui.view = 'moi'; render(); toast(`Indicatif ${id} enregistré`);
