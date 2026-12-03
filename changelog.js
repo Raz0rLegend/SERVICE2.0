@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.8.2', date: '2026-12-03',
+    items: [
+      'Choix de l\'indicatif à la première connexion : la liste suit maintenant l\'effectif à jour (Réglages → Effectif) et se met à jour toute seule à chaque synchronisation — nouveaux arrivants créés, juniors renommés A/B, indicatifs supprimés',
+      'Si l\'indicatif choisi vient d\'être renommé ou supprimé, l\'appli le signale au lieu de l\'enregistrer'
+    ]
+  },
+  {
     v: '1.8.1', date: '2026-12-03',
     items: [
       'Nouveau service publié : quand un gradé publie (ou republie) une semaine où tu figures, une notification arrive dans ta 🔔, avec « Voir » vers Mon planning',
