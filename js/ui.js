@@ -404,8 +404,14 @@ function viewHisto() {
     || '<li><small>Rien pour l\'instant.</small></li>'}</ul></div>`;
 }
 
+// le changelog (gros fichier) n'est chargé qu'à l'ouverture de « Application », pas à chaque démarrage
 function changelogHtml() {
-  return (window.CHANGELOG || []).map(c => `<h4>v${esc(c.v)} <small style="color:#888;font-weight:400">— ${dmy(c.date)}</small></h4>
+  if (!window.CHANGELOG) {
+    if (!window._clLoading) { window._clLoading = 1; const sc = document.createElement('script'); sc.src = `changelog.js?v=${VERSION}`;
+      sc.onload = () => render(); sc.onerror = () => { window._clLoading = 0; }; document.head.appendChild(sc); }
+    return '<p class="hint">Chargement…</p>';
+  }
+  return window.CHANGELOG.map(c => `<h4>v${esc(c.v)} <small style="color:#888;font-weight:400">— ${dmy(c.date)}</small></h4>
     <ul>${c.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>`).join('');
 }
 
