@@ -1,5 +1,5 @@
 /* SERVICE 2.0 — tableau d'équité (gradés) : pour chaque agent, sur les dernières semaines publiées, combien de PS,
-   de jours de week-end travaillés, de repos, d'ACPM, de SBM / MV, de DISPO et de soirées. Les écarts sont surlignés. */
+   de jours de week-end travaillés, de repos, d'ACPM, de SBM / MV, de DISPO, de soirées et d'échanges validés. Les écarts sont surlignés. */
 'use strict';
 PAGE_TITLES.equite = 'Équité';
 GRADE_PAGES.push('equite');
@@ -14,14 +14,16 @@ const EQ_COLS = [
   ['sbmmv', 'SBM·MV', 'SBM et MV'],
   ['dispo', 'Dispo', 'DISPO et DISPO2'],
   ['soir', 'Soirs', 'vacations finissant à 21h passées'],
+  ['ech', 'Éch.', 'échanges validés sur la période (demandes et bourse)'],
 ];
 
 function eqData() {
   const cur = E.mondayOf(E.todayISO());
   const weeks = Object.keys(state.weeks).filter(W => W <= cur).sort().slice(-eq.n);
+  const first = weeks[0] || '9999', last = weeks.length ? E.addDays(weeks[weeks.length - 1], 6) : '0000';
   const ids = state.order[eq.group].filter(id => !(state.settings.fixed || {})[id] && !!(state.info[id] || {}).grade === eq.grades);
   const rows = ids.map((id, rank) => {
-    const r = { id, rank: rank + 1, jours: 0, ps: 0, we: 0, repos: 0, acp: 0, sbmmv: 0, dispo: 0, soir: 0, abs: 0, wk: 0 };
+    const r = { id, rank: rank + 1, jours: 0, ps: 0, we: 0, repos: 0, acp: 0, sbmmv: 0, dispo: 0, soir: 0, ech: 0, abs: 0, wk: 0 };
     weeks.forEach(W => {
       const row = state.weeks[W].cells[id]; if (!row) return;
       r.wk++;
@@ -38,6 +40,8 @@ function eqData() {
         const h = E.hoursFor(state, id, W, c); if (h && (h.end >= '21:00' || h.end < h.start)) r.soir++;
       });
     });
+    // échanges validés dont un jour tombe dans la période (qu'il les ait demandés ou acceptés)
+    r.ech = (state.requests || []).filter(q => q.type === 'ECH' && q.status === 'ok' && (q.by === id || q.with === id) && q.from <= last && q.to >= first).length;
     return r;
   }).filter(r => r.wk);
   // moyenne et écart pour signaler ce qui sort du lot (rapporté aux jours de présence)

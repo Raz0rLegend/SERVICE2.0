@@ -61,7 +61,9 @@ const pendingCard = r => `<div class="ncard">
 // une réponse passée : ligne compacte dans les archives
 const archLine = r => `<li><span><span class="nline">${who(r)} · ${kind(r).toLowerCase()}</span><small>${when(r)}</small>
   <small>${r.dec ? `par ${esc(r.dec.by)} le ${fmtDT(r.dec.at)}${r.dec.note ? ' — ' + esc(r.dec.note) : ''}` : ''}</small></span>${stat(r)}</li>`;
-const archives = list => list.length ? fold('narch', `Archives`, `<ul class="list narch">${list.map(archLine).join('')}</ul>`, list.length) : '';
+// archives : simple lien discret en bas de page, déplié à la demande
+const archD = (k, title, inner) => `<details class="arch-d" data-fold="${k}" ${folds[k] ? 'open' : ''}><summary>${title}</summary>${inner}</details>`;
+const archives = list => list.length ? archD('narch', `Archives (${list.length})`, `<ul class="list narch">${list.map(archLine).join('')}</ul>`) : '';
 
 function viewNotifs() {
   const reqs = state.requests || [];
@@ -85,7 +87,10 @@ function viewNotifs() {
   return HOOKS.notifTop.map(f => f()).join('') + h + `<button class="btn primary wide" data-act="go" data-p="newreq">＋ Faire une demande</button>`;
 }
 
-const NOTIF_CSS = `.nhead { display: flex; align-items: center; gap: 10px; } .nhead h2 { flex: 1; margin: 0; font-size: 15px; letter-spacing: .06em; color: var(--text); }
+const NOTIF_CSS = `.arch-d { margin: 16px 4px 6px; color: var(--muted); } .arch-d > summary { list-style: none; cursor: pointer; font-size: 12px; letter-spacing: .05em; padding: 6px 0; }
+  .arch-d > summary::-webkit-details-marker { display: none; } .arch-d > summary::before { content: '▸ '; } .arch-d[open] > summary::before { content: '▾ '; }
+  .arch-d .list { opacity: .75; font-size: 13px; }
+  .nhead { display: flex; align-items: center; gap: 10px; } .nhead h2 { flex: 1; margin: 0; font-size: 15px; letter-spacing: .06em; color: var(--text); }
   .ncount { min-width: 32px; height: 32px; padding: 0 10px; border-radius: 16px; display: grid; place-items: center; font-weight: 800; font-size: 17px; background: var(--card2); color: var(--muted); }
   .ncount.on { background: var(--red); color: #fff; }
   .nempty { font-size: 19px; font-weight: 700; color: var(--ok); text-align: center; padding: 18px 0 8px; }
