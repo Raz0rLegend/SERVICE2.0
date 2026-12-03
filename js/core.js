@@ -71,12 +71,15 @@ const Sync = {
     const headers = Object.assign({ Accept: 'application/vnd.github+json' }, this.tk() ? { Authorization: 'Bearer ' + this.tk() } : {}, opt.headers || {});
     return fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.repo}${path ? '/' + path : ''}`, Object.assign({}, opt, { headers, cache: 'no-store' }));
   },
-  async pull() {
+  etag: '',   // version déjà reçue : la relecture de fond ne retélécharge pas un planning inchangé (réponse 304, gratuite pour le quota GitHub)
+  async pull(cond) {
     if (this.tk()) {
-      const r = await this.api(`contents/${REPO.path}?ref=${REPO.branch}`);
+      const r = await this.api(`contents/${REPO.path}?ref=${REPO.branch}`, cond && this.etag ? { headers: { 'If-None-Match': this.etag } } : {});
+      if (r.status === 304) return { same: true };
       if (r.status === 404) return null;
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
+      this.etag = r.headers.get('ETag') || '';
       return { state: await Crypt.decrypt(JSON.parse(b64dec(j.content))), sha: j.sha };
     }
     const r = await fetch(`https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/${REPO.path}?t=${Date.now()}`, { cache: 'no-store' });
@@ -137,7 +140,8 @@ const Sync = {
   async refresh(silent) {
     if (this.busy || this.pending.length || !$('#modal').classList.contains('hidden')) return;
     try {
-      const rem = await this.pull();
+      const rem = await this.pull(true);
+      if (rem && rem.same) { this.setStatus('ok'); return; }
       if (rem) {
         const changed = this.tk() ? rem.sha !== this.sha : JSON.stringify(rem.state) !== JSON.stringify(state);
         if (changed) {
