@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.7.7', date: '2026-12-03',
+    items: [
+      'Archives : les semaines de plus de 6 mois sortent automatiquement du planning partagé (environ une fois par mois, depuis le téléphone d\'un gradé) pour qu\'il reste léger ; elles restent consultables en lecture seule dans le menu ☰ → Archives (par année et par semaine, « Seulement moi » possible). Les compteurs CA / RC de l\'année ne changent pas',
+      'Une semaine archivée ouverte depuis le tableau propose « Voir dans les archives »',
+    ],
+  },
+  {
     v: '1.7.6', date: '2026-12-03',
     items: [
       'Optimisation : la relecture automatique du planning (chaque minute) ne retélécharge plus rien quand le planning n\'a pas changé — moins de données et de batterie, et le quota GitHub partagé par tous les téléphones n\'est plus entamé',
