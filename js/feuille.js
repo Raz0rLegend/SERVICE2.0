@@ -25,7 +25,7 @@ function viewFeuille() {
   const block = sh => {
     const g = sh === 'M' ? m : (m === 'A' ? 'B' : 'A');
     let b = `<section class="fd-sh"><h3>${sh === 'M' ? 'Matin' : 'Après-midi'} — groupe ${g}</h3><table class="fd-t"><tbody>`;
-    E.BLOCKS.filter(x => x.shift === sh).forEach(bl => {
+    dispBlocks(date, date).blocks.filter(x => x.shift === sh).forEach(bl => {
       b += `<tr class="fd-bl"><td colspan="2">${bl.label}</td></tr>`;
       bl.vacs.forEach(v => {
         const ids = who(v);
@@ -33,8 +33,6 @@ function viewFeuille() {
         b += `<tr><th>${esc(codeLabel(v))}</th><td>${cellTxt(v, ids, E.capOf(state, v))}</td></tr>`;
       });
     });
-    const extras = state.extraVacs.filter(x => x.shift === sh && x.from <= date && date <= x.to);
-    if (extras.length) { b += `<tr class="fd-bl"><td colspan="2">Vacations ajoutées</td></tr>`; extras.forEach(x => { b += `<tr><th>${esc(x.id)}<small> ${x.start}–${x.end}</small></th><td>${cellTxt(x.id, who(x.id), E.capOf(state, x.id))}</td></tr>`; }); }
     const disp = E.DISPO_CODES.map(c => [c, Object.keys(wk.cells).filter(id => wk.cells[id][d] === c && E.shiftFor(state, id, W) === sh)]);
     b += `<tr class="fd-bl"><td colspan="2">Disponibles</td></tr>${disp.map(([c, ids]) => `<tr><th>${codeLabel(c)}</th><td>${ids.map(name).join(', ') || '—'}</td></tr>`).join('')}`;
     return b + '</tbody></table></section>';

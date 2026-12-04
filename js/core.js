@@ -196,6 +196,22 @@ const famOf = c => {
   return m ? (m[1] === 'ACP' ? 'CP' : m[1]) : 'X';
 };
 const catClass = c => (c ? 'v-' + famOf(c) : '');
+// blocs d'affichage (tableau, feuille de service) : les vacations ajoutées se rangent dans l'ordre de prise de service.
+// Mêmes horaires qu'un bloc existant → dans ce bloc (un PS juste après les PS) ; sinon nouveau bloc à son heure (ex. 12h00 – 19h00).
+const hm = t => t.replace(':', 'h');
+function dispBlocks(from, to) {
+  const out = E.BLOCKS.map(b => ({ id: b.id, label: b.label, shift: b.shift, start: b.start, end: b.end, vacs: b.vacs.slice() }));
+  const ext = {};
+  state.extraVacs.filter(x => x.from <= to && x.to >= from).forEach(x => {
+    ext[x.id] = x;
+    let b = out.find(o => o.shift === x.shift && o.start === x.start && o.end === x.end);
+    if (!b) { b = { id: 'X', label: `${hm(x.start)} – ${hm(x.end)}`, shift: x.shift, start: x.start, end: x.end, vacs: [] }; out.push(b); }
+    const lastPS = b.vacs.map((v, i) => (E.isPS(state, v) ? i : -1)).reduce((a, i) => Math.max(a, i), -1);
+    if (x.ps) b.vacs.splice(lastPS + 1, 0, x.id); else b.vacs.push(x.id);
+  });
+  out.sort((a, b) => (a.shift === b.shift ? 0 : a.shift === 'M' ? -1 : 1) || a.start.localeCompare(b.start));
+  return { blocks: out, ext };
+}
 // postes non pourvus dans les semaines déjà générées, à partir d'aujourd'hui
 function gapsAhead() {
   const today = E.todayISO(), from = E.mondayOf(today), out = [];
