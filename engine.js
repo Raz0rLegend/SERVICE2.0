@@ -386,8 +386,33 @@
       if (sh !== own) moved[id] = sh;
       pools[sh].push({ id, r: i });
     }));
+    // Vacation imposée : l'agent garde quand même son repos minimum (2 jours) dans la semaine. Ses jours de repos fixes
+    // passent d'abord, sinon deux jours qui se suivent et qui tournent d'une semaine à l'autre (sam.-dim., lun.-mar.,
+    // mer.-jeu., jeu.-ven.) ; un collègue tient la vacation ces jours-là.
+    const forceRest = {};
+    {
+      const PAIRS = [[5, 6], [0, 1], [2, 3], [3, 4]], need = Math.max(0, +st.restDays || 0);
+      GROUPS.forEach(g => (s.order[g] || []).forEach(id => {
+        const date = d => addDays(W, d);
+        const isF = d => !s.locks[key(id, date(d))] && !sickOn(s, id, date(d)) && !!forcedOn(s, id, date(d));
+        if (![0, 1, 2, 3, 4, 5, 6].some(isF)) return;
+        const set = new Set();
+        // repos déjà acquis (verrous R / RC) et jours libres de la semaine (hors imposée), où la génération posera ses repos
+        const L_ = d => s.locks[key(id, date(d))];
+        let miss = need - [0, 1, 2, 3, 4, 5, 6].filter(d => (L_(d) && REST_CODES.has(L_(d).code)) || (!L_(d) && !sickOn(s, id, date(d)) && !forcedOn(s, id, date(d)))).length;
+        const put = d => { if (miss > 0 && isF(d) && !set.has(d)) { set.add(d); miss--; } };
+        ((st.restFixed || {})[id] || []).forEach(put);
+        for (let k = 0; k < PAIRS.length && miss > 0; k++) {
+          const p = PAIRS[(((wi + k) % PAIRS.length) + PAIRS.length) % PAIRS.length];
+          if (miss >= 2 ? p.every(isF) : p.some(isF)) p.forEach(put);
+        }
+        for (let d = 6; d >= 0 && miss > 0; d--) put(d);
+        if (set.size) forceRest[id] = set;
+      }));
+    }
+    const forcedAt = (id, d) => (forceRest[id] && forceRest[id].has(d) ? 'R' : forcedOn(s, id, addDays(W, d)));
     // vacations tenues d'office (verrou / imposée) par quelqu'un de l'autre créneau
-    const fixedCode = (id, date) => { const L = s.locks[key(id, date)]; return L ? L.code : forcedOn(s, id, date); };
+    const fixedCode = (id, date) => { const L = s.locks[key(id, date)]; return L ? L.code : forcedAt(id, dayIdx(W, date)); };
     const ext = { M: [{}, {}, {}, {}, {}, {}, {}], A: [{}, {}, {}, {}, {}, {}, {}] };
     ['M', 'A'].forEach(sh => pools[sh].forEach(({ id }) => {
       for (let d = 0; d < 7; d++) { const v = vacOf(s, fixedCode(id, addDays(W, d))); if (v && v.shift !== sh) ext[v.shift][d][v.id] = (ext[v.shift][d][v.id] || 0) + 1; }
@@ -405,7 +430,7 @@
         grid[id] = [];
         for (let d = 0; d < 7; d++) {
           const date = addDays(W, d), L = s.locks[key(id, date)];
-          grid[id][d] = L ? L.code : sickOn(s, id, date) ? sickCode(s, id, date) : (forcedOn(s, id, date) || null);
+          grid[id][d] = L ? L.code : sickOn(s, id, date) ? sickCode(s, id, date) : (forcedAt(id, d) || null);
         }
       });
       // 1a. Petit saut : celui qui a fini tard le dimanche (semaine précédente) est au repos lundi si sa semaine
