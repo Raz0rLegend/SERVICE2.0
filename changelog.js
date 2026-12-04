@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.8.4', date: '2026-12-04',
+    items: [
+      'Finitions graphiques : dans les PS, les deux équipiers s\'affichent en pastilles nettes de même largeur (fini la barre de gauche qui donnait « (A13 »), chiffres alignés dans le tableau et les compteurs',
+    ],
+  },
+  {
     v: '1.8.3', date: '2026-12-03',
     items: [
       'Notifications : retrait de la carte « Nouveau dans SERVICE 2.0 » ; la 🔔 ne signale plus que la publication d\'un nouveau service (et les demandes)',
