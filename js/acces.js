@@ -10,7 +10,7 @@ function devPinOptions() {
 function viewDev() {
   const json = JSON.stringify(state);
   const n = k => Object.keys(state[k]).length;
-  return `<div class="card devbox"><h2>Mode dev</h2>
+  return `<div class="card devbox"><h2>Mode développeur</h2>
     <ul class="list">
       <li><small>Version</small><b>${esc(VERSION)}</b></li>
       <li><small>Données</small><b>${(json.length / 1024).toFixed(1)} Ko · ${n('weeks')} sem. · ${n('locks')} verrous · ${state.log.length} logs</b></li>
@@ -29,7 +29,7 @@ function viewDev() {
       <button class="btn" data-act="devsync">Forcer la synchro</button>
       <button class="btn" data-act="devjson">Voir les données</button>
       <button class="btn danger" data-act="devclear">Vider le cache local</button>
-      <button class="btn" data-act="devoff">Quitter le mode dev</button>
+      <button class="btn" data-act="devoff">Quitter le mode développeur</button>
     </div></div>`;
 }
 
@@ -189,13 +189,13 @@ Object.assign(ACTIONS, {
   },
   devon() {
     closeMenu();
-    openModal(`<h3>Mode dev</h3><label class="f">Code<input type="password" id="devCode" inputmode="numeric"></label>
+    openModal(`<h3>Mode développeur</h3><label class="f">Code<input type="password" id="devCode" inputmode="numeric"></label>
       <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="devok">Valider</button></div>`);
     setTimeout(() => $('#devCode') && $('#devCode').focus(), 50);
   },
   async devok() {
     if (await hashCode('dev', $('#devCode').value) !== DEV_HASH) return toast('Code incorrect');
-    devMode = true; ssSet(DEV_KEY, '1'); closeModal(); ui.page = 'dev'; render(); toast('Mode dev activé');
+    devMode = true; ssSet(DEV_KEY, '1'); closeModal(); ui.page = 'dev'; render(); toast('Mode développeur activé');
   },
   devpinreset() { const id = $('#devPin') && $('#devPin').value; if (id) ACTIONS.pinreset({ dataset: { id } }); },
   devoff() { devMode = false; ssSet(DEV_KEY, null); ui.page = null; render(); },

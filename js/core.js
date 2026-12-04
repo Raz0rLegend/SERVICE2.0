@@ -310,7 +310,7 @@ function addCss(css) { const st = document.createElement('style'); st.textConten
 
 // ---------- Registres partagés entre les fichiers ----------
 const PAGES = {}, ACTIONS = {};
-const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies et accidents du travail', conges: 'Congés annuels (CA)', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode dev', svc: 'Code service' };
+const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies et accidents du travail', conges: 'Congés annuels (CA)', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode développeur', svc: 'Code service' };
 // pages réservées aux gradés (le mode dev, lui, est protégé par son propre code)
 const GRADE_PAGES = ['urgence', 'maladie', 'conges', 'reglages', 'demandes', 'histo', 'svc'];
 // points d'extension : chaque fichier y ajoute ses éléments (menu, cloche, page des notifications)
