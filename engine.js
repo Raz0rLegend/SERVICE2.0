@@ -298,7 +298,8 @@
       label: `${u.start.replace(':', 'h')} – ${u.end.replace(':', 'h')} (service d'urgence)` };
     const x = (s.extraVacs || []).find(v => v.id === code);
     return x ? { id: x.id, block: 'X', shift: x.shift, start: x.start, end: x.end, temp: true, from: x.from, to: x.to,
-      label: `${x.start.replace(':', 'h')} – ${x.end.replace(':', 'h')} (provisoire)` } : null;
+      ps: !!x.ps,
+      label: `${x.start.replace(':', 'h')} – ${x.end.replace(':', 'h')} (${x.ps ? 'PS à 2' : 'ajoutée'})` } : null;
   }
   const isRestricted = (s, code) => RESTRICTED.has(code) || !!(s.extraVacs || []).find(v => v.id === code && v.cp);
   const extrasOn = (s, date) => (s.extraVacs || []).filter(x => x.from <= date && date <= x.to);
@@ -308,8 +309,10 @@
   const slotsOn = (s, shift, date) => slotsFor(shift).concat(extrasOn(s, date).filter(x => x.shift === shift).map(x => x.id)).filter(v => !removedOn(s, v, date));
   const droppable = s => (s.settings.droppable || DROPPABLE);
 
+  // PS : équipages de 2 (PS1…PS14, et les vacations ajoutées comme PS par l'état-major, ex. PS15)
+  const isPS = (s, code) => PS.has(code) || !!(s && (s.extraVacs || []).some(x => x.id === code && x.ps));
   const capOf = (s, code) => {
-    if (PS.has(code)) return 2;
+    if (isPS(s, code)) return 2;
     const u = (s.urgents || []).find(x => x.code === code);
     if (u) return u.n;
     if (OCC[code]) return 99;
@@ -325,7 +328,7 @@
     const v = vacOf(s, code);
     if (!v || v.block === 'H' || v.block === 'U') return true;
     if (isRestricted(s, code)) return isGrade(s, id);   // habilité CP en priorité, un autre gradé en dépannage
-    if (isGrade(s, id)) return PS.has(code);
+    if (isGrade(s, id)) return isPS(s, code);
     return true;
   }
 
@@ -424,8 +427,8 @@
       //     sinon en repos), seulement si l'effectif du jour le permet (pas une règle absolue)
       {
         const avail = (d, gr) => order.filter(id => !fixed[id] && isGrade(s, id) === gr && grid[id][d] === null).length;
-        const needG = d => daySlots[d].filter(v => isRestricted(s, v)).length + daySlots[d].filter(v => PS.has(v) && (st.gradePS || GRADE_PS).includes(v)).length;
-        const needA = d => { const sl = daySlots[d]; return sl.filter(v => PS.has(v)).length * 2 - sl.filter(v => PS.has(v) && (st.gradePS || GRADE_PS).includes(v)).length + sl.filter(v => !PS.has(v) && !isRestricted(s, v)).length + DISPO_CODES.length; };
+        const needG = d => daySlots[d].filter(v => isRestricted(s, v)).length + daySlots[d].filter(v => isPS(s, v) && (st.gradePS || GRADE_PS).includes(v)).length;
+        const needA = d => { const sl = daySlots[d]; return sl.filter(v => isPS(s, v)).length * 2 - sl.filter(v => isPS(s, v) && (st.gradePS || GRADE_PS).includes(v)).length + sl.filter(v => !isPS(s, v) && !isRestricted(s, v)).length + DISPO_CODES.length; };
         const rcUsed = {};
         order.forEach(id => {
           if (fixed[id]) return;
@@ -444,10 +447,10 @@
       //    Repos minimum respecté, tous les autres jours en repos, blocs de jours consécutifs,
       //    ordre de passage qui tourne chaque semaine (équité des week-ends).
       const restricted = d => daySlots[d].filter(v => isRestricted(s, v));
-      const psSlots = d => daySlots[d].filter(v => PS.has(v));
+      const psSlots = d => daySlots[d].filter(v => isPS(s, v));
       const gPS = st.gradePS || GRADE_PS;
       const gpsSlots = d => psSlots(d).filter(v => gPS.includes(v));
-      const others = d => daySlots[d].filter(v => !PS.has(v) && !isRestricted(s, v));
+      const others = d => daySlots[d].filter(v => !isPS(s, v) && !isRestricted(s, v));
       const inPool = id => !fixed[id];
       const grades = order.filter(id => inPool(id) && isGrade(s, id)), agents = order.filter(id => inPool(id) && !isGrade(s, id));
       const idx = {}; order.forEach((id, i) => { idx[id] = i; });
@@ -555,7 +558,7 @@
           while (free(v) > 0) { const c = cpOrder.find(id => grid[id][d] === 'W'); if (!c) break; put(c, v); }
         }
         // b) un gradé par PS réservé (PS1, PS4…) dans l'ordre de priorité ; un gradé en trop va dans un autre PS
-        const gPSd = slotsByPrio.filter(v => PS.has(v) && gPS.includes(v)).concat(slotsByPrio.filter(v => PS.has(v) && !gPS.includes(v)));
+        const gPSd = slotsByPrio.filter(v => isPS(s, v) && gPS.includes(v)).concat(slotsByPrio.filter(v => isPS(s, v) && !gPS.includes(v)));
         for (const v of gPSd) {
           if ((holders[v] || []).some(id => isGrade(s, id))) continue;
           const c = gW.find(id => grid[id][d] === 'W' && (!isF(s, id) || !(holders[v] || []).some(x => isF(s, x))));
@@ -569,15 +572,15 @@
         const agentSlots = slotsByPrio.filter(v => !isRestricted(s, v) && !drop.includes(v)).concat(slotsByPrio.filter(v => drop.includes(v)));
         // secteurs (SBM, MV, WURT d'un même horaire) : pas que des filles, pas que des juniors
         const sector = v => { const m = /^(SBM|MV|WURT)\d/.exec(v); return m ? m[1] + '|' + (vacOf(s, v) || {}).block : null; };
-        const psOfShift = daySlots[d].filter(x => PS.has(x));
+        const psOfShift = daySlots[d].filter(x => isPS(s, x));
         // ACPM / ACPAM : tout le monde y tourne, 2 au maximum par semaine et par agent
         const ACP = /^ACP/;
         // WURT3 / JE3 / SR3 : titulaires de préférence (voir le pré-passage plus bas)
         const TIT3 = /^(WURT3|JE3|SR3)$/;
         // juniors en PS : 1 PS toutes les 2 semaines, au maximum 3 sur 2 semaines (cette semaine + la précédente)
-        const isPSc = c => PS.has(c || '');
+        const isPSc = c => isPS(s, c || '');
         const jrPsPen = (id, v) => {
-          if (!PS.has(v) || !isJr(s, id)) return 0;
+          if (!isPS(s, v) || !isJr(s, id)) return 0;
           const n = grid[id].filter(isPSc).length + (prevWk && prevWk.cells[id] ? prevWk.cells[id].filter(isPSc).length : 0);
           if (n >= (st.jrPsMax != null ? +st.jrPsMax : 3)) return 20;
           return n === 0 ? 0 : 3 + n * 2;
@@ -588,7 +591,7 @@
         const trusted = new Set(st.trusted || []);
         const aRank = {}; order.filter(id => !isGrade(s, id)).forEach((id, i, a) => { aRank[id] = i / Math.max(1, a.length - 1); });
         const psPen = (id, v) => {
-          if (!PS.has(v)) return 0;
+          if (!isPS(s, v)) return 0;
           const done = grid[id].filter(isPSc).length + 0.5 * (prevWk && prevWk.cells[id] ? prevWk.cells[id].filter(isPSc).length : 0);
           return 1.5 * (aRank[id] || 0) + done - (trusted.has(id) ? 0.6 : 0);
         };
@@ -615,7 +618,7 @@
         const fInPS = () => psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
         const minFd = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
         while (fInPS() < minFd) {
-          const ps = agentSlots.filter(x => PS.has(x) && free(x) > 0 && !(holders[x] || []).some(y => y !== '?' && isF(s, y)));
+          const ps = agentSlots.filter(x => isPS(s, x) && free(x) > 0 && !(holders[x] || []).some(y => y !== '?' && isF(s, y)));
           const crewOf = x => (holders[x] || []).filter(y => y !== '?');
           let pickF = null;
           for (const id of aW) {
@@ -628,7 +631,7 @@
           put(pickF[0], pickF[1]);
         }
         // PS tenu par deux agents : un titulaire d'abord (jamais deux juniors)
-        for (const v of agentSlots.filter(x => PS.has(x))) {
+        for (const v of agentSlots.filter(x => isPS(s, x))) {
           const crew = (holders[v] || []).filter(x => x !== '?');
           if (free(v) <= 0 || crew.some(x => isGrade(s, x) || !isJr(s, x)) || !aW.some(id => grid[id][d] === 'W' && isJr(s, id))) continue;
           const t = best(aW.filter(id => grid[id][d] === 'W' && !isJr(s, id) && !(isF(s, id) && crew.some(x => isF(s, x)))), v);
@@ -645,17 +648,17 @@
         for (const v of agentSlots) {
           while (free(v) > 0) {
             const crew = (holders[v] || []).filter(x => x !== '?');
-            const okId = id => grid[id][d] === 'W' && (!PS.has(v) || !isF(s, id) || !crew.some(x => isF(s, x)));
+            const okId = id => grid[id][d] === 'W' && (!isPS(s, v) || !isF(s, id) || !crew.some(x => isF(s, x)));
             const cands = aW.filter(okId);
             if (!cands.length) break;
             const sec = sector(v), peers = sec ? daySlots[d].filter(x => x !== v && sector(x) === sec) : [];
             const peerIds = peers.flatMap(x => (holders[x] || []).filter(y => y !== '?'));
             const lastOfSec = sec && peers.every(x => free(x) <= 0) && free(v) === 1 && peerIds.length > 0;
             const nF = psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
-            const needF = PS.has(v) && nF < (st.minFemPS != null ? +st.minFemPS : 1);
+            const needF = isPS(s, v) && nF < (st.minFemPS != null ? +st.minFemPS : 1);
             const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0) + acpPen(id, v) + jrPsPen(id, v) + psPen(id, v)
               + (TIT3.test(v) && isJr(s, id) && cands.some(x => !isJr(s, x)) ? 0.5 : 0)
-              + (PS.has(v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
+              + (isPS(s, v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
               + (lastOfSec && isF(s, id) && peerIds.every(x => isF(s, x)) ? 3 : 0)
               + (sec && isJr(s, id) && !peerIds.some(x => !isJr(s, x)) && cands.some(x => !isJr(s, x)) ? 3 : 0)
               + (needF && !isF(s, id) && cands.some(x => isF(s, x)) ? 8 : 0);
@@ -689,12 +692,12 @@
         const okSwap = (hi, lo, d) => {
           const c = grid[lo][d];
           if (!canHold(s, hi, c) || sautG(hi, d, c)) return false;
-          if (PS.has(c)) {
+          if (isPS(s, c)) {
             const crew = order.filter(x => x !== lo && grid[x][d] === c);
             if (isF(s, hi) && crew.some(x => isF(s, x))) return false;
             if (isJr(s, hi) && crew.some(x => isJr(s, x))) return false;
             if (isF(s, lo) && !isF(s, hi)) {   // ne pas retirer la seule fille des PS du créneau
-              const nF = order.filter(x => x !== lo && PS.has(grid[x][d] || '') && isF(s, x)).length;
+              const nF = order.filter(x => x !== lo && isPS(s, grid[x][d] || '') && isF(s, x)).length;
               if (nF < minFd) return false;
             }
           }
@@ -721,7 +724,7 @@
           if (!(vacOf(s, c) || DISPO_CODES.includes(c)) || !sautG(id, 6, c) || s.locks[key(id, addDays(W, 6))]) continue;
           const x = order.find(x => { const cx = grid[x][6];
             return x !== id && (vacOf(s, cx) || DISPO_CODES.includes(cx)) && !s.locks[key(x, addDays(W, 6))] && isGrade(s, x) === isGrade(s, id)
-              && canHold(s, x, c) && canHold(s, id, cx) && !sautG(id, 6, cx) && !sautG(x, 6, c) && !PS.has(c) && !PS.has(cx); });
+              && canHold(s, x, c) && canHold(s, id, cx) && !sautG(id, 6, cx) && !sautG(x, 6, c) && !isPS(s, c) && !isPS(s, cx); });
           if (x) { grid[id][6] = grid[x][6]; grid[x][6] = c; }   // sinon : signalé par le contrôle des règles
         }
       }
@@ -749,14 +752,14 @@
       const okSwap = (hi, lo, d) => {
         const c = cells[lo][d];
         if (!canHold(s, hi, c) || saut(hi, d, c)) return false;
-        if (PS.has(c)) {
+        if (isPS(s, c)) {
           const crew = all.filter(x => x !== lo && cells[x][d] === c);
           if (isF(s, hi) && crew.some(x => isF(s, x))) return false;
           if (isJr(s, hi) && crew.some(x => isJr(s, x))) return false;
           if (isGrade(s, hi) && crew.some(x => isGrade(s, x))) return false;
           if (isF(s, lo) && !isF(s, hi)) {   // ne pas retirer la seule fille des PS du créneau
-            const sh = VACS[c].shift;
-            const nF = all.filter(x => x !== lo && PS.has(cells[x][d] || '') && VACS[cells[x][d]].shift === sh && isF(s, x)).length;
+            const sh = vacOf(s, c).shift;
+            const nF = all.filter(x => x !== lo && isPS(s, cells[x][d] || '') && vacOf(s, cells[x][d]).shift === sh && isF(s, x)).length;
             if (nF < minFd) return false;
           }
         }
@@ -827,9 +830,9 @@
     for (const v in by) {
       const crew = by[v];
       if (crew.length > capOf(s, v)) out.push(`${v} : ${crew.length} personnes pour ${capOf(s, v)} place(s)`);
-      if (PS.has(v) && crew.filter(id => isGrade(s, id)).length > 1) out.push(`${v} : deux gradés (${crew.join(' + ')})`);
-      if (PS.has(v) && crew.filter(id => isF(s, id)).length > 1) out.push(`${v} : deux filles (${crew.join(' + ')})`);
-      if (PS.has(v) && crew.filter(id => isJr(s, id)).length > 1) out.push(`${v} : deux juniors (${crew.join(' + ')})`);
+      if (isPS(s, v) && crew.filter(id => isGrade(s, id)).length > 1) out.push(`${v} : deux gradés (${crew.join(' + ')})`);
+      if (isPS(s, v) && crew.filter(id => isF(s, id)).length > 1) out.push(`${v} : deux filles (${crew.join(' + ')})`);
+      if (isPS(s, v) && crew.filter(id => isJr(s, id)).length > 1) out.push(`${v} : deux juniors (${crew.join(' + ')})`);
     }
     return out;
   }
@@ -1169,7 +1172,7 @@
           if (!['DISPO2', 'DISPO', 'R'].includes(c) || s.locks[key(id, date)] || fixed[id]) return false;
           if (vac.shift !== 'U' && shiftFor(s, id, W) !== vac.shift) return false;
           if (!canHold(s, id, v)) return false;
-          if (PS.has(v) && ((isGrade(s, id) && crew.some(x => isGrade(s, x))) || (isF(s, id) && crew.some(x => isF(s, x))))) return false;
+          if (isPS(s, v) && ((isGrade(s, id) && crew.some(x => isGrade(s, x))) || (isF(s, id) && crew.some(x => isF(s, x))))) return false;
           if (c === 'R' && rests(id) <= s.settings.restDays) return false;
           if (sautWith(s, id, date, v)) return false;
           return true;
@@ -1252,7 +1255,7 @@
     BLOCKS, VACS, ALL_VACS, RESTRICTED, PS, DISPO_CODES, SPECIALS, REST_CODES, ABSENT, DAYS, GROUPS,
     parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId,
     defaultState, migrate, ensureAgents, allAgents, log, addAgent, delAgent, nextFreeId, moveAgentTo,
-    vacOf, isRestricted, capOf, canHold, checkDay, whoAll, extrasOn, slotsFor, slotsOn, addExtraVac, removeExtraVac,
+    vacOf, isRestricted, isPS, capOf, canHold, checkDay, whoAll, extrasOn, slotsFor, slotsOn, addExtraVac, removeExtraVac,
     weekIndex, morningGroup, shiftOf, shiftFor, forcedOn,
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
