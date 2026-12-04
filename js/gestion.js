@@ -133,26 +133,6 @@ function viewReglages() {
     <button class="btn" data-act="chgcode">Changer mon code</button></div>`;
   h += effectifBoard();
 
-  h += fold('prov', `Vacations provisoires`, `
-    <p class="hint">Pour un renfort ou un événement : la vacation est ajoutée aux jours indiqués et pourvue à la prochaine génération (pense à régénérer la semaine).</p>
-    <ul class="list">${state.extraVacs.map(x => `<li><span><b>${esc(x.id)}</b> · ${x.start}–${x.end} · ${x.shift === 'M' ? 'groupe du matin' : "groupe de l'après-midi"}${x.cp ? ' · CP' : ''}
-      <br><small>du ${dmy(x.from)} au ${dmy(x.to)} — créée par ${esc(x.by)}</small></span>
-      <button class="btn small danger" data-act="delextra" data-v="${esc(x.id)}">Suppr.</button></li>`).join('') || '<li><small>Aucune.</small></li>'}</ul>
-    <div class="row" style="margin-top:8px">
-      <label class="f">Code<input id="xvId" placeholder="ex. RENF1" autocapitalize="characters"></label>
-      <label class="f">Groupe<select id="xvShift"><option value="M">Groupe du matin</option><option value="A">Groupe de l'après-midi</option></select></label>
-    </div>
-    <div class="row">
-      <label class="f">Début<input type="time" id="xvStart" value="09:00"></label>
-      <label class="f">Fin<input type="time" id="xvEnd" value="17:00"></label>
-    </div>
-    <div class="row">
-      <label class="f">Du<input type="date" id="xvFrom" value="${ui.week}"></label>
-      <label class="f">Au<input type="date" id="xvTo" value="${E.addDays(ui.week, 6)}"></label>
-    </div>
-    <label class="chk"><input type="checkbox" id="xvCp"> Réservée aux habilités CP</label>
-    <div class="actions"><button class="btn primary" data-act="addextra">Créer</button></div>`);
-
   // Retrait de vacations quand le service est trop chargé
   const drop = E.droppable(state);
   const allVacs = E.ALL_VACS.concat(state.extraVacs.map(x => x.id));
@@ -389,7 +369,46 @@ function trustCard() {
     <div class="actions"><button class="btn primary" data-act="addtrust">Ajouter</button></div>`, t.length);
 }
 
-Object.assign(PAGES, { conges: viewConges, urgence: viewUrgence, maladie: viewMaladie, reglages: viewReglages, demandes: viewDemandes });
+// ---------- Vacations ajoutées (menu ☰ → Gestion) ----------
+// Renfort ou événement ponctuel, ou vacation activée par l'état-major (ex. PS15 : PS à deux agents, l'après-midi, 12h–19h).
+// Un « PS » suit toutes les règles des PS (jamais deux gradés, deux filles ou deux juniors ; rotation ; filles dans les PS du créneau).
+const NO_END = '2099-12-31';
+function viewVacProv() {
+  const today = E.todayISO();
+  const cur = state.extraVacs.filter(x => x.to >= today), old = state.extraVacs.filter(x => x.to < today);
+  const li = x => `<li><span><b>${esc(x.id)}</b> · ${x.ps ? 'PS, 2 agents' : '1 agent'} · ${x.start}–${x.end} · ${x.shift === 'M' ? 'groupe du matin' : "groupe de l'après-midi"}${x.cp ? ' · CP' : ''}
+      <br><small>${x.to >= NO_END ? `depuis le ${dmy(x.from)}, sans date de fin` : `du ${dmy(x.from)} au ${dmy(x.to)}`} — créée par ${esc(x.by)}</small></span>
+      <span class="row" style="margin:0;flex-wrap:nowrap">${x.to >= today && x.from < today ? `<button class="btn small" data-act="endextra" data-v="${esc(x.id)}">Arrêter</button>` : ''}<button class="btn small danger" data-act="delextra" data-v="${esc(x.id)}">Suppr.</button></span></li>`;
+  return `<div class="card"><h2>Vacations en cours et à venir</h2>
+    <ul class="list">${cur.map(li).join('') || '<li><small>Aucune.</small></li>'}</ul>
+    ${old.length ? archD('xvold', `Terminées (${old.length})`, `<ul class="list">${old.map(li).join('')}</ul>`) : ''}</div>
+  <div class="card"><h2>Ajouter une vacation</h2>
+    <p class="hint">Renfort, événement, ou vacation activée par l'état-major. Elle est pourvue à la prochaine génération : pense à régénérer les semaines concernées.</p>
+    <div class="row">
+      <label class="f">Code<input id="xvId" placeholder="ex. PS15" autocapitalize="characters"></label>
+      <label class="f">Type<select id="xvType"><option value="ps">PS : équipage de 2 agents</option><option value="1">Vacation à 1 agent</option></select></label>
+    </div>
+    <div class="row">
+      <label class="f">Groupe<select id="xvShift"><option value="A">Groupe de l'après-midi</option><option value="M">Groupe du matin</option></select></label>
+    </div>
+    <div class="row">
+      <label class="f">Début<input type="time" id="xvStart" value="12:00"></label>
+      <label class="f">Fin<input type="time" id="xvEnd" value="19:00"></label>
+    </div>
+    <div class="row">
+      <label class="f">Du<input type="date" id="xvFrom" value="${ui.week}"></label>
+      <label class="f">Au<input type="date" id="xvTo" value="${E.addDays(ui.week, 6)}"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="xvOpen"> Sans date de fin (jusqu'à ce qu'on l'arrête)</label>
+    <label class="chk"><input type="checkbox" id="xvCp"> Réservée aux habilités CP (vacation à 1 agent)</label>
+    <p class="hint">Un PS suit les règles des PS : jamais deux gradés, deux filles ou deux juniors, rotation des PS, filles dans les PS du créneau. Il est placé juste après les PS du même créneau dans « Priorité des vacations » (Réglages), où tu peux le déplacer.</p>
+    <div class="actions"><button class="btn primary" data-act="addextra">Ajouter</button></div></div>`;
+}
+PAGE_TITLES.vacprov = 'Vacations ajoutées';
+GRADE_PAGES.push('vacprov');
+HOOKS.drawerGestion.unshift(go => go('vacprov', 'plus', 'Vacations ajoutées (PS15…)', state.extraVacs.filter(x => x.to >= E.todayISO()).length || ''));
+
+Object.assign(PAGES, { conges: viewConges, urgence: viewUrgence, maladie: viewMaladie, reglages: viewReglages, demandes: viewDemandes, vacprov: viewVacProv });
 Object.assign(ACTIONS, {
   tedit(el) { openTile(el.dataset.id); },
   addrf() {
@@ -489,15 +508,26 @@ Object.assign(ACTIONS, {
     commit('Priorité des vacations'); const y = window.scrollY; render(); window.scrollTo(0, y);
   },
   addextra() {
-    const id = $('#xvId').value.trim().toUpperCase(), shift = $('#xvShift').value;
-    const start = $('#xvStart').value, end = $('#xvEnd').value;
-    let from = $('#xvFrom').value, to = $('#xvTo').value;
+    const id = $('#xvId').value.trim().toUpperCase(), shift = $('#xvShift').value, ps = $('#xvType').value === 'ps';
+    const start = $('#xvStart').value, end = $('#xvEnd').value, open = $('#xvOpen').checked;
+    let from = $('#xvFrom').value, to = open ? NO_END : $('#xvTo').value;
     if (!/^[A-Z0-9]{2,10}$/.test(id)) return toast('Code : 2 à 10 lettres ou chiffres');
-    if (E.VACS[id] || E.SPECIALS[id] || state.extraVacs.some(x => x.id === id)) return toast('Ce code existe déjà');
+    if (E.VACS[id] || E.SPECIALS[id] || E.OCC[id] || state.extraVacs.some(x => x.id === id)) return toast('Ce code existe déjà');
     if (!start || !end || !from || !to) return toast('Horaires ou dates manquants');
     if (to < from) [from, to] = [to, from];
-    E.addExtraVac(state, { id, shift, start, end, from, to, cp: $('#xvCp').checked, by: by(), at: new Date().toISOString() }, by());
-    commit(`Vacation provisoire ${id}`); render(); toast(`${id} créée — régénère les semaines concernées`);
+    E.addExtraVac(state, { id, shift, start, end, from, to, ps, cp: !ps && $('#xvCp').checked, by: by(), at: new Date().toISOString() }, by());
+    if (ps) {   // priorité : juste après les PS du même créneau
+      const p = state.settings.priority.filter(v => v !== id), last = p.map((v, i) => [v, i]).filter(([v]) => v !== id && E.isPS(state, v) && (E.vacOf(state, v) || {}).shift === shift).pop();
+      p.splice(last ? last[1] + 1 : p.length, 0, id); state.settings.priority = p;
+    }
+    commit(`Vacation ${id}`); render(); toast(`${id} ajoutée — régénère les semaines concernées`);
+  },
+  endextra(el) {
+    const x = state.extraVacs.find(v => v.id === el.dataset.v); if (!x) return;
+    const last = E.addDays(E.todayISO(), -1);
+    if (!confirm(`Arrêter ${x.id} ? Elle reste dans les semaines passées et disparaît à partir d'aujourd'hui (pense à régénérer les semaines à venir).`)) return;
+    x.to = last < x.from ? x.from : last;
+    E.log(state, by(), 'Vacation ajoutée', `${x.id} arrêtée au ${x.to}`); commit(`Vacation ${x.id} arrêtée`); render();
   },
   addfixed() {
     const id = $('#fxId').value, code = ($('#fxCode').value || 'CS').trim().toUpperCase();
@@ -545,7 +575,7 @@ Object.assign(ACTIONS, {
   },
   delextra(el) {
     if (!confirm(`Supprimer la vacation ${el.dataset.v} ?`)) return;
-    E.removeExtraVac(state, el.dataset.v, by()); commit(`Vacation provisoire ${el.dataset.v} supprimée`); render();
+    E.removeExtraVac(state, el.dataset.v, by()); commit(`Vacation ${el.dataset.v} supprimée`); render();
   },
   savesettings() {
     const s = state.settings;
