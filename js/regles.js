@@ -3,6 +3,7 @@
 'use strict';
 function rulesFold(s) {
   const v = (x, d) => (x != null ? x : d), drop = E.droppable(state).join(', ');
+  const xps = (state.extraVacs || []).filter(x => x.ps).map(x => `${x.id} (${x.start}–${x.end}, ${x.shift === 'M' ? 'matin' : 'après-midi'})`);
   const R = [
     ['Créneaux et rotation', [
       'Groupes A et B alternent chaque semaine : matin (05h00–13h00) et après-midi (13h00–20h00), selon le lundi de référence du cycle.',
@@ -18,7 +19,7 @@ function rulesFold(s) {
       'Week-ends tournants : ceux qui ont le moins eu de week-ends de repos sur les 8 semaines précédentes passent en priorité.',
     ]],
     ['Patrouilles (PS)', [
-      'PS1 à PS4 (PS11 à PS14 l\'après-midi) : équipages de 2. Jamais deux gradés, jamais deux filles, jamais deux juniors dans un même PS ; toujours un titulaire.',
+      `PS1 à PS4 (PS11 à PS14 l'après-midi)${xps.length ? ', et ' + esc(xps.join(', ')) : ''} : équipages de 2. Jamais deux gradés, jamais deux filles, jamais deux juniors dans un même PS ; toujours un titulaire.`,
       `Au moins ${v(s.minFemPS, 1)} fille dans les 4 PS du matin et dans ceux de l'après-midi, dès qu'une fille travaille.`,
       'Rotation : les plus anciens passent d\'abord, mais chaque PS déjà fait dans la semaine (et la moitié de ceux de la semaine passée) fait passer un collègue moins ancien devant.',
       `Juniors : 1 PS toutes les 2 semaines en principe, ${v(s.jrPsMax, 3)} au maximum sur 2 semaines.`,

@@ -7,7 +7,7 @@ const eq = { group: 'A', n: 8, sort: 'rank', dir: 1, grades: false };
 
 const EQ_COLS = [
   ['jours', 'Jours', 'jours travaillés'],
-  ['ps', 'PS', 'patrouilles (PS1 à PS14)'],
+  ['ps', 'PS', 'patrouilles (PS1 à PS14 et PS ajoutés)'],
   ['we', 'WE', 'jours de week-end travaillés (sam. + dim.)'],
   ['repos', 'Repos', 'R + RC'],
   ['acp', 'ACP', 'ACPM / ACPAM'],
@@ -33,7 +33,7 @@ function eqData() {
         if (E.REST_CODES.has(c)) { r.repos++; return; }
         r.jours++;
         if (d >= 5) r.we++;
-        if (E.PS.has(c)) r.ps++;
+        if (E.isPS(state, c)) r.ps++;
         if (/^ACP/.test(c)) r.acp++;
         if (/^(SBM|MV)\d/.test(c)) r.sbmmv++;
         if (E.DISPO_CODES.includes(c)) r.dispo++;

@@ -21,7 +21,7 @@ function simulate(nWeeks) {
         E.DISPO_CODES.forEach(c => { if (ids.filter(id => wk.cells[id][d] === c).length !== 1) r.dispo++; });
         // fille qui travaille ce jour-là (hors PS possible) mais aucune fille dans les PS du créneau
         const fWork = ids.some(id => (st.info[id] || {}).f && !(st.info[id] || {}).grade && !E.ABSENT.has(wk.cells[id][d]) && !fixed[id]);
-        const fPS = Object.keys(wk.cells).filter(id => (st.info[id] || {}).f && E.PS.has(wk.cells[id][d] || '') && (E.vacOf(st, wk.cells[id][d]) || {}).shift === sh).length;
+        const fPS = Object.keys(wk.cells).filter(id => (st.info[id] || {}).f && E.isPS(st, wk.cells[id][d] || '') && (E.vacOf(st, wk.cells[id][d]) || {}).shift === sh).length;
         if (minF && fWork && fPS < minF) r.fem++;
       }
     }
@@ -37,7 +37,7 @@ function simulate(nWeeks) {
     ag.forEach((id, i) => {
       let ps = 0, we = 0, abs = 0;
       weeks.forEach(W => { const row = st.weeks[W].cells[id]; if (!row) return;
-        row.forEach((c, d) => { if (['CA', 'M', 'AT'].includes(c)) abs++; else { if (E.PS.has(c || '')) ps++; if (d >= 5 && !E.ABSENT.has(c)) we++; } }); });
+        row.forEach((c, d) => { if (['CA', 'M', 'AT'].includes(c)) abs++; else { if (E.isPS(st, c || '')) ps++; if (d >= 5 && !E.ABSENT.has(c)) we++; } }); });
       if (abs < 7 * weeks.length / 2) per.push({ id, g, third: Math.min(2, Math.floor(3 * i / Math.max(1, ag.length))), ps, we, jr: !!(st.info[id] || {}).jr });
     });
   });

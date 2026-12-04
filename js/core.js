@@ -191,7 +191,7 @@ const famOf = c => {
   const v = E.vacOf(state, c);
   if (!v) return c;
   if (v.block === 'U') return 'U';
-  if (v.block === 'X') return 'X';
+  if (v.block === 'X') return v.ps ? 'PS' : 'X';
   const m = /^(PS|ACP|CP|MV|SBM|SR|JE|WURT)/.exec(c);
   return m ? (m[1] === 'ACP' ? 'CP' : m[1]) : 'X';
 };

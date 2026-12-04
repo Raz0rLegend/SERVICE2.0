@@ -21,7 +21,7 @@ function weekStats(st, W, id) {
   const row = st.weeks[W] && st.weeks[W].cells[id]; if (!row) return null;
   const work = c => !!c && !E.ABSENT.has(c);
   return {
-    ps: row.filter(c => E.PS.has(c || '')).length,
+    ps: row.filter(c => E.isPS(st, c || '')).length,
     repos: row.filter(c => E.REST_CODES.has(c)).length,
     we: WE_DAYS.filter(d => work(row[d])).length,
     row,
