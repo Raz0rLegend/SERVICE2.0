@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.8.5', date: '2026-12-04',
+    items: [
+      'Le bandeau « Nouvelle version disponible » passe au premier plan, même par-dessus l\'écran du code : on peut toujours appuyer dessus',
+      '« Mode dev » s\'appelle maintenant « Mode développeur » dans le menu et ses écrans',
+    ],
+  },
+  {
     v: '1.8.4', date: '2026-12-04',
     items: [
       'Finitions graphiques : dans les PS, les deux équipiers s\'affichent en pastilles nettes de même largeur (fini la barre de gauche qui donnait « (A13 »), chiffres alignés dans le tableau et les compteurs',
