@@ -1,6 +1,18 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.8.9', date: '2026-12-04',
+    items: [
+      'Vacation imposée : l\'agent garde quand même 2 jours de repos par semaine — ses repos fixes s\'il en a, sinon deux jours qui se suivent et qui tournent d\'une semaine à l\'autre (sam.-dim., lun.-mar., mer.-jeu., jeu.-ven.) ; un collègue tient la vacation ces jours-là',
+    ],
+  },
+  {
+    v: '1.8.8', date: '2026-12-04',
+    items: [
+      'Tableau et feuille de service : plus de rubrique « Vacations ajoutées » à part ; chaque vacation ajoutée se range dans l\'ordre de prise de service (ex. PS15 12h00 – 19h00 entre le 07h45 et le 13h00, juste au-dessus des PS de l\'après-midi) ; si elle a les mêmes horaires qu\'un bloc existant, elle va dedans, un PS juste après les autres PS',
+    ],
+  },
+  {
     v: '1.8.7', date: '2026-12-04',
     items: [
       'Brouillon de génération sur grand écran : les cartes (résumé, répartition des repos, souhaits…) passent en bandeau en haut et le tableau prend toute la largeur avec les 7 jours visibles d\'un coup, sans défilement sur le côté ; rien ne change sur téléphone',
