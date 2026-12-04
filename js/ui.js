@@ -96,7 +96,7 @@ function renderDrawer() {
   if (ui.me) h += it('mypin', 'key', 'Changer mon code personnel');
   h += it('checkupd', 'refresh', 'Rechercher une mise à jour');
   h += go('about', 'info', 'Changelog', 'v' + esc(VERSION));
-  h += devMode ? go('dev', 'code', 'Mode dev', 'actif') : it('devon', 'code', 'Mode dev', '', 'dev');
+  h += devMode ? go('dev', 'code', 'Mode développeur', 'actif') : it('devon', 'code', 'Mode développeur', '', 'dev');
   $('#drawerBody').innerHTML = h;
 }
 function openMenu() { renderDrawer(); $('#drawer').classList.remove('hidden'); }
