@@ -161,7 +161,7 @@ function viewReglages() {
       <label class="f">Créneau<select id="slSh"><option value="A">Toujours l'après-midi</option><option value="M">Toujours le matin</option></select></label>
     </div>
     <div class="actions"><button class="btn primary" data-act="addshl">Ajouter</button></div>
-    <p class="hint" style="margin-top:14px"><b>Vacation imposée</b> : l'agent tient cette vacation tous les jours de la période (repos minimum non garanti : ajoute des R par les demandes verrouillées si besoin).</p>
+    <p class="hint" style="margin-top:14px"><b>Vacation imposée</b> : l'agent tient cette vacation sur la période, en gardant 2 jours de repos par semaine (ses repos fixes s'il en a, sinon deux jours qui se suivent et qui tournent chaque semaine ; un collègue tient la vacation ces jours-là).</p>
     <ul class="list">${(state.forces || []).map((f, i) => `<li><span><b>${f.id}</b> · <span class="pill ${catClass(f.code)}">${esc(codeLabel(f.code))}</span> du ${dmy(f.from)} au ${dmy(f.to)}<br><small>par ${esc(f.by)}</small></span>
       <button class="btn small danger" data-act="delforce" data-i="${i}">Retirer</button></li>`).join('') || '<li><small>Aucune.</small></li>'}</ul>
     <div class="row" style="margin-top:8px">
