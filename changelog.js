@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.8.7', date: '2026-12-04',
+    items: [
+      'Brouillon de génération sur grand écran : les cartes (résumé, répartition des repos, souhaits…) passent en bandeau en haut et le tableau prend toute la largeur avec les 7 jours visibles d\'un coup, sans défilement sur le côté ; rien ne change sur téléphone',
+    ],
+  },
+  {
     v: '1.8.6', date: '2026-12-04',
     items: [
       '« Vacations ajoutées » passe dans le menu ☰ (Gestion), en tête : elle quitte les Réglages',
