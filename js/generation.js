@@ -84,7 +84,19 @@ addCss(`.draftbar .dsum { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 
   .dwk { flex: 1; min-width: 110px; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line, #444); background: var(--card2); color: inherit; text-align: left; }
   .dwk.on { outline: 2px solid var(--chrome); } .dwk small.ok { color: var(--ok); } .dwk small.bad { color: var(--warn); }
   .grid.eq td { text-align: center; } .grid.eq .muted { opacity: .55; }
-  .draftgrid .tablewrap { max-height: 70vh; } .draftgrid .meta { display: none; }`);
+  .draftgrid .tablewrap { max-height: 70vh; } .draftgrid .meta { display: none; }
+  /* grand écran : les cartes du brouillon en bandeau, le tableau sur toute la largeur avec ses 7 jours */
+  @media (min-width: 1200px) and (hover: hover) {
+    #page[data-p=brouillon] .body { column-width: auto; columns: auto; display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; align-content: flex-start; }
+    #page[data-p=brouillon] .body > * { margin: 0; min-width: 0; flex: 1 1 380px; }
+    #page[data-p=brouillon] .body > .draftgrid { flex-basis: 100%; }
+    #page[data-p=brouillon] .draftbar { display: flex; flex-direction: column; }
+    #page[data-p=brouillon] .draftbar .actions { margin-top: auto; padding-top: 10px; }
+    .draftgrid .legend { margin-bottom: 8px; }
+    .draftgrid .tablewrap { max-height: calc(100vh - 150px); }
+    .draftgrid table.grid { table-layout: fixed; }
+    .draftgrid .grid .sticky { width: 150px; }
+  }`);
 
 // rappel discret dans le menu tant qu'un brouillon attend
 HOOKS.drawerGestion.push(go => draft ? go('brouillon', 'list', 'Brouillon à publier', '1') : '');
