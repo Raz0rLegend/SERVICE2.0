@@ -160,7 +160,7 @@ function notGenerated() {
 
 function legend() {
   const fams = [['PS', 'PS'], ['CP', 'CPM · ACPM'], ['MV', 'MV'], ['SBM', 'SBM'], ['SR', 'SR'], ['JE', 'JE'], ['WURT', 'WURT'], ['DI', 'Dispo'],
-    ['U', 'Urgence'], ['H', 'CHPG'], ['X', 'Provisoire'], ['CS', 'Chef de section'], ['R', 'Repos'], ['RC', 'RC'], ['CA', 'CA'], ['M', 'Maladie'], ['AT', 'Accident du travail']];
+    ['U', 'Urgence'], ['H', 'CHPG'], ['X', 'Ajoutée'], ['CS', 'Chef de section'], ['R', 'Repos'], ['RC', 'RC'], ['CA', 'CA'], ['M', 'Maladie'], ['AT', 'Accident du travail']];
   return `<details class="legend"><summary>Légende des couleurs</summary><div>${fams.map(([k, l]) => `<span class="v-${k}">${l}</span>`).join('')}
     <span class="locked">Verrouillé</span><span class="lg-dot">modifié</span></div></details>`;
 }
@@ -278,7 +278,7 @@ function viewOps() {
   }
   const extras = state.extraVacs.filter(x => x.from <= E.addDays(W, 6) && x.to >= W);
   if (extras.length) {
-    h += '<tr class="blockrow"><td colspan="8" class="c-X"><span class="bl">Vacations provisoires</span></td></tr>';
+    h += '<tr class="blockrow"><td colspan="8" class="c-X"><span class="bl">Vacations ajoutées</span></td></tr>';
     extras.forEach(x => { h += vacRow(x.id, 'c-X', date => x.from <= date && date <= x.to); });
   }
   const urg = (state.urgents || []).filter(u => u.from <= E.addDays(W, 6) && E.uEnd(u) >= W);

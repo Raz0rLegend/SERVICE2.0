@@ -1,6 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.8.6', date: '2026-12-04',
+    items: [
+      '« Vacations ajoutées » passe dans le menu ☰ (Gestion), en tête : elle quitte les Réglages',
+      'Une vacation ajoutée peut être un PS à 2 agents (ex. PS15, 12h–19h, l\'après-midi) : il suit toutes les règles des PS (jamais deux gradés, deux filles ou deux juniors, rotation, filles dans les PS) et se place après les PS du créneau dans la priorité',
+      'Possible sans date de fin, avec un bouton « Arrêter » quand l\'état-major la désactive',
+      'Dans le tableau, un PS ajouté a la couleur des PS ; la feuille de service lui donne 2 places ; l\'équité le compte dans les PS',
+    ],
+  },
+  {
     v: '1.8.5', date: '2026-12-04',
     items: [
       'Le bandeau « Nouvelle version disponible » passe au premier plan, même par-dessus l\'écran du code : on peut toujours appuyer dessus',
