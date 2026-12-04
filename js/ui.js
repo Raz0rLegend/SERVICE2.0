@@ -271,15 +271,11 @@ function viewOps() {
     }
     return r + '</tr>';
   };
-  for (const b of E.BLOCKS) {
+  const db = dispBlocks(W, E.addDays(W, 6));
+  for (const b of db.blocks) {
     const g = b.shift === 'M' ? morning : aft;
     h += `<tr class="blockrow"><td colspan="8" class="c-${b.id}"><span class="bl">${b.label} — groupe ${g}</span></td></tr>`;
-    b.vacs.forEach(v => { h += vacRow(v, 'c-' + b.id); });
-  }
-  const extras = state.extraVacs.filter(x => x.from <= E.addDays(W, 6) && x.to >= W);
-  if (extras.length) {
-    h += '<tr class="blockrow"><td colspan="8" class="c-X"><span class="bl">Vacations ajoutées</span></td></tr>';
-    extras.forEach(x => { h += vacRow(x.id, 'c-X', date => x.from <= date && date <= x.to); });
+    b.vacs.forEach(v => { const x = db.ext[v]; h += vacRow(v, 'c-' + b.id, x ? date => x.from <= date && date <= x.to : null); });
   }
   const urg = (state.urgents || []).filter(u => u.from <= E.addDays(W, 6) && E.uEnd(u) >= W);
   if (urg.length) {
