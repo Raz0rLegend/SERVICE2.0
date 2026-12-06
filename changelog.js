@@ -1,6 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.9.1', date: '2026-12-06',
+    items: [
+      'Nouveau (gradés, menu ☰ → Gestion) : « Importer le service réel ». Un fichier .json (indicatifs et codes seulement, aucun nom) remplace les semaines générées par le service fait par le gradé de service, après un aperçu : indicatifs inconnus, codes nouveaux, groupe du matin différent du cycle de l\'appli',
+      'Import : RC et RF deviennent des repos, les repos en vert foncé deviennent des repos verrouillés (demandés), CA/RC devient CA ; une semaine importée demande confirmation avant d\'être régénérée',
+      'Nouvelles vacations : JE1WE (JE1 en 07h45 – 15h15 le week-end, les jours fériés et pendant les vacances scolaires, il tient le poste JE1) et PS5 (renfort 05h00 – 13h00, ex. 1er de l\'an)',
+      'Services d\'ordre (codes SO…, ex. SOMAT) : comptés comme du travail, sans horaire, dans une ligne « Services d\'ordre » du tableau les jours où quelqu\'un en tient un ; JE1WE, PS5 et les services d\'ordre sont aussi proposés dans « Autres » quand on modifie une case',
+    ],
+  },
+  {
     v: '1.9.0', date: '2026-12-06',
     items: [
       'DISPO et DISPO2 partagées entre tous les agents, anciens compris : celui qui en a eu le moins sur les 5 dernières semaines la prend, et le collègue qui restait libre reprend sa vacation (sur 12 semaines simulées : 2 à 8 DISPO par agent au lieu de 0 à 37)',
