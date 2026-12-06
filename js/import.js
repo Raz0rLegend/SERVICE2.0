@@ -4,7 +4,9 @@
    Format : { "type": "service-reel", "weeks": { "2026-12-21": { "A26": ["SBM11", "RC*", …7 jours], … } } }
    Codes : RC / RF → repos (R) ; « * » = repos verrouillé / demandé par l'agent ; CA/RC → CA ; SO… (ex. SOMAT) → service d'ordre.
    Une semaine importée n'attend qu'une DISPO par créneau (pas de DISPO2).
-   Le chef de section (hors rotation, absent des feuilles) prend le CPM les jours où il est vide, HB (horaire de bureau) les autres jours. */
+   Le chef de section (hors rotation, absent des feuilles) suit sa semaine type (« fixed » du fichier ou Réglages) ; un jour en HB
+   (horaire de bureau) où le CPM est vide sur la feuille, il prend le CPM ; un jour prévu en CPM déjà tenu sur la feuille, il passe en HB.
+   Le fichier peut porter « fixed » : { "A1": { code, start, end, off, days: [7 codes] } } (semaine type des horaires fixes). */
 'use strict';
 PAGE_TITLES.import = 'Importer le service réel';
 GRADE_PAGES.push('import');
@@ -34,12 +36,25 @@ function impCode(raw) {
   else if (c === 'CA/RC') c = 'CA';
   return { code: c, lock: lock && c === 'R' };
 }
+// semaine type des horaires fixes apportée par le fichier (indicatifs normalisés, 7 codes connus)
+function impFixed(data, roster) {
+  const out = {};
+  Object.keys(data.fixed || {}).forEach(raw => {
+    const id = impId(raw, roster), f = data.fixed[raw];
+    if (!id || !f || typeof f !== 'object') return;
+    const days = Array.isArray(f.days) && f.days.length === 7 ? f.days.map(c => impCode(c).code) : null;
+    out[id] = { code: String(f.code || 'CS').toUpperCase(), start: f.start || '09:00', end: f.end || '17:00', off: Array.isArray(f.off) ? f.off.filter(d => d >= 0 && d <= 6) : [] };
+    if (days) out[id].days = days;
+  });
+  return out;
+}
 const impKnown = c => !!(E.vacOf(state, c) || E.SPECIALS[c] || E.OCC[c]);
 
 // prépare l'import sans rien modifier : ce qui sera écrit, ce qui pose question
 function impPlan(data) {
   if (!data || data.type !== 'service-reel' || !data.weeks) throw new Error('Ce fichier n\'est pas un service réel (type « service-reel » attendu)');
   const roster = new Set(E.allAgents(state)), unknownIds = new Set(), newCodes = new Set(), weeks = [];
+  const fixedNew = impFixed(data, roster), fixedAll = Object.assign({}, state.settings.fixed, fixedNew);
   Object.keys(data.weeks).sort().forEach(W => {
     if (E.mondayOf(W) !== W) throw new Error(`${W} n'est pas un lundi`);
     const rows = data.weeks[W], cells = {}, locks = [];
@@ -54,18 +69,24 @@ function impPlan(data) {
         return code; });
       n++;
     });
-    // chef de section (hors rotation, absent des feuilles) : il tient le CPM les jours où personne ne l'a, HB (horaire de bureau) les autres jours
-    const chef = Object.keys((state.settings.fixed || {})).find(id => roster.has(id) && !cells[id]);
+    // chef de section (hors rotation, absent des feuilles) : sa semaine type ; HB + CPM vide sur la feuille → CPM ; CPM déjà tenu → HB
+    const chef = Object.keys(fixedAll).find(id => roster.has(id) && !cells[id]);
     let chefCpm = [];
     if (chef) {
-      chefCpm = [0, 1, 2, 3, 4, 5, 6].filter(d => !E.removedOn(state, 'CPM', E.addDays(W, d)) && !Object.keys(cells).some(id => cells[id][d] === 'CPM'));
-      cells[chef] = [0, 1, 2, 3, 4, 5, 6].map(d => (chefCpm.includes(d) ? 'CPM' : 'HB'));
+      const f = fixedAll[chef];
+      cells[chef] = [0, 1, 2, 3, 4, 5, 6].map(d => {
+        const hole = !E.removedOn(state, 'CPM', E.addDays(W, d)) && !Object.keys(cells).some(id => id !== chef && cells[id][d] === 'CPM');
+        let c = Array.isArray(f.days) ? f.days[d] : 'HB';
+        if (c === 'HB' && hole) c = 'CPM'; else if (c === 'CPM' && !hole) c = 'HB';
+        return c;
+      });
+      chefCpm = [0, 1, 2, 3, 4, 5, 6].filter(d => cells[chef][d] === 'CPM');
     }
     // le groupe A est-il du matin cette semaine-là (d'après ses vacations) ? À comparer avec le cycle de l'appli
     const realM = shA.M + shA.A ? (shA.M >= shA.A ? 'A' : 'B') : null;
     weeks.push({ W, cells, locks, n, realM, chef, chefCpm, appM: E.morningGroup(state, W), exists: !!state.weeks[W] });
   });
-  return { weeks, unknownIds: [...unknownIds], newCodes: [...newCodes], missing: [...roster].filter(id => !weeks.some(w => w.cells[id])) };
+  return { weeks, fixedNew, unknownIds: [...unknownIds], newCodes: [...newCodes], missing: [...roster].filter(id => !weeks.some(w => w.cells[id])) };
 }
 
 function viewImport() {
@@ -77,7 +98,8 @@ function viewImport() {
   const { name, plan } = impFile;
   if (plan.error) return h + `<div class="card"><h2>⚠ Fichier refusé</h2><p class="hint">${esc(name)} : ${esc(plan.error)}</p></div>`;
   h += `<div class="card"><h2>${esc(name)}</h2><ul class="list">${plan.weeks.map(w => `<li><span><b>Semaine du ${dmy(w.W)}</b> · ${w.n} fonctionnaires · ${w.locks.length} repos verrouillés
-      <br><small>${w.exists ? 'remplace la semaine déjà générée' : 'semaine pas encore générée'}${w.realM && w.realM !== w.appM ? ` — ⚠ matin : groupe ${w.realM} dans le service réel, groupe ${w.appM} dans l'appli (vérifie Réglages → Cycle)` : ''}${w.chef ? `<br>${esc(w.chef)} : CPM ${w.chefCpm.length ? w.chefCpm.map(d => E.DAYS[d].toLowerCase()).join(', ') : 'aucun jour'} (CPM vide sur la feuille), HB les autres jours` : ''}</small></span></li>`).join('')}</ul>
+      <br><small>${w.exists ? 'remplace la semaine déjà générée' : 'semaine pas encore générée'}${w.realM && w.realM !== w.appM ? ` — ⚠ matin : groupe ${w.realM} dans le service réel, groupe ${w.appM} dans l'appli (vérifie Réglages → Cycle)` : ''}${w.chef ? `<br>${esc(w.chef)} : CPM ${w.chefCpm.length ? w.chefCpm.map(d => E.DAYS[d].toLowerCase()).join(', ') : 'aucun jour'} (semaine type, ou CPM vide sur la feuille)` : ''}</small></span></li>`).join('')}</ul>
+    ${Object.keys(plan.fixedNew).length ? `<p class="hint">Semaine type enregistrée dans Réglages → Hors rotation : ${Object.keys(plan.fixedNew).map(id => { const f = plan.fixedNew[id]; return `<b>${esc(id)}</b> ${f.days ? f.days.map((c, d) => E.DAYS[d].toLowerCase() + ' ' + esc(c)).join(', ') : ''} (${esc(f.code)} ${esc(f.start)}–${esc(f.end)})`; }).join(' · ')}.</p>` : ''}
     ${plan.unknownIds.length ? `<p class="hint">⚠ Indicatifs absents de l'effectif de l'appli, ignorés : <b>${plan.unknownIds.map(esc).join(', ')}</b>. Crée-les (Réglages → Effectif) puis recharge le fichier si besoin.</p>` : ''}
     ${plan.missing.length ? `<p class="hint">Dans l'appli mais pas dans le fichier (ligne inchangée, ou repos si la semaine n'existe pas) : ${plan.missing.map(esc).join(', ')}.</p>` : ''}
     ${plan.newCodes.some(c => /^SO/.test(c)) ? `<p class="hint">Services d'ordre (horaires non connus), ajoutés comme codes de travail : <b>${plan.newCodes.filter(c => /^SO/.test(c)).map(esc).join(', ')}</b>.</p>` : ''}
@@ -111,6 +133,10 @@ Object.assign(ACTIONS, {
     state.settings.customCodes = Object.assign({}, state.settings.customCodes);
     plan.newCodes.forEach(c => { state.settings.customCodes[c] = { label: /^SO/.test(c) ? `Service d'ordre (${c})` : c }; });
     regCustomCodes();
+    if (Object.keys(plan.fixedNew).length) {
+      state.settings.fixed = Object.assign({}, state.settings.fixed, plan.fixedNew);
+      Object.keys(plan.fixedNew).forEach(id => E.log(state, who, 'Hors rotation', `${id} : semaine type ${(plan.fixedNew[id].days || []).join(' ')} (service réel)`));
+    }
     plan.weeks.forEach(w => {
       const old = state.weeks[w.W], cells = {};
       E.allAgents(state).forEach(id => { cells[id] = w.cells[id] ? w.cells[id].slice() : (old && old.cells[id] ? old.cells[id].slice() : Array(7).fill('R')); });
