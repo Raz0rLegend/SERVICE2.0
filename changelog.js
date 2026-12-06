@@ -1,6 +1,14 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.9.4', date: '2026-12-06',
+    items: [
+      'Hors rotation : semaine type jour par jour. A1 (chef de section) : repos lundi et samedi, HB (09h00 – 17h00) mardi, jeudi et vendredi, CS en 13h00 – 20h00 le mercredi, CPM le dimanche',
+      'Génération : le jour où le chef de section tient le CPM, un gradé tient l\'ACPM',
+      'Import du service réel : le fichier peut apporter la semaine type (enregistrée dans Réglages → Hors rotation) ; le chef de section la suit, prend le CPM un jour de HB où il est vide sur la feuille, et passe en HB si le CPM est déjà tenu',
+    ],
+  },
+  {
     v: '1.9.3', date: '2026-12-06',
     items: [
       'DISPO2 au choix à chaque génération : « Régénérer » et « 4 semaines » demandent « Avec DISPO2 » ou « Sans DISPO2 » (une seule DISPO matin et après-midi) ; le brouillon rappelle le choix et permet de refaire le tirage dans l\'autre sens',
