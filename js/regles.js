@@ -7,7 +7,10 @@ function rulesFold(s) {
   const R = [
     ['Créneaux et rotation', [
       'Groupes A et B alternent chaque semaine : matin (05h00–13h00) et après-midi (13h00–20h00), selon le lundi de référence du cycle.',
-      'Chaque jour et pour chaque créneau : 1 DISPO et 1 DISPO2 ; tous les autres non employés sont en repos.',
+      'Chaque jour : 1 DISPO et 1 DISPO2 le matin, 1 DISPO et 1 DISPO2 l\'après-midi ; tous les autres non employés sont en repos.',
+      'La DISPO2 n\'est pas essentielle : le repos minimum passe avant elle. S\'il manque du monde pour donner à chacun ses jours de repos, c\'est la DISPO2 qui saute en premier (puis la DISPO), avant toute vacation.',
+      'Créneau trop court (maladies…) : les postes vides puis les DISPO sont tenus par ceux qui ont plus que leur repos minimum, au besoin de l\'autre créneau, sans petit saut.',
+      'Les DISPO tournent entre tous les agents, anciens compris : celui qui en a eu le moins sur les 5 dernières semaines la prend.',
       `Toutes les vacations permanentes sont pourvues ; quand l'effectif ne suffit pas, ${esc(drop)} sont retirées en premier.`,
       'Créneau imposé, vacation imposée, horaire fixe (hors rotation, ex. chef de section CS 09h–17h) et repos fixes sont posés avant le tirage.',
     ]],
@@ -34,6 +37,7 @@ function rulesFold(s) {
       `ACPM / ACPAM : tout le monde y tourne, ${v(s.acpMax, 2)} au maximum par semaine et par agent.`,
       'SBM, MV et WURT : un titulaire dans chaque secteur (pas que des juniors, pas que des filles) ; pas SBM ou MV deux jours d\'affilée si l\'effectif le permet.',
       'WURT3, JE3 et SR3 : légère priorité aux titulaires.',
+      'Vacations finissant à 21h45 (SR4, SR5, WURT4, WURT5, JE4, JE5) : le haut du classement en fait le moins possible ; elles sont réparties sur les moins anciens.',
       'CHPG (transfèrement) et missions express : agents en repos, jamais de gradé en CHPG.',
     ]],
     ['Congés, maladies, demandes', [
