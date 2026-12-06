@@ -46,6 +46,7 @@
     DISPO: { label: 'Disponibilité', work: true },
     DISPO2: { label: 'Disponibilité 2', work: true },
     CS:    { label: 'Chef de section', work: true },
+    HB:    { label: 'Horaire de bureau', work: true },
     CA:    { label: 'Congé annuel', work: false },
     M:     { label: 'Maladie', work: false },
     AT:    { label: 'Accident du travail', work: false },
@@ -367,6 +368,13 @@
     });
     return out;
   }
+  // hors rotation (ex. chef de section) : position fixe d'un jour de la semaine (0 = lundi). f.days = semaine type
+  // (ex. R, HB, CS, HB, HB, R, CPM), sinon repos les jours f.off et f.code les autres jours
+  const fixedDay = (s, id, d) => {
+    const f = (s.settings.fixed || {})[id]; if (!f) return null;
+    if (Array.isArray(f.days) && f.days[d]) return f.days[d];
+    return (f.off || []).includes(d) ? 'R' : (f.code || 'CS');
+  };
   const prioritySorted = (s, ids) => {
     const p = s.settings.priority;
     const rank = v => { const i = p.indexOf(v); return i < 0 ? 1e6 : i; };
@@ -418,7 +426,7 @@
     }
     const forcedAt = (id, d) => (forceRest[id] && forceRest[id].has(d) ? 'R' : forcedOn(s, id, addDays(W, d)));
     // vacations tenues d'office (verrou / imposée) par quelqu'un de l'autre créneau
-    const fixedCode = (id, date) => { const L = s.locks[key(id, date)]; return L ? L.code : forcedAt(id, dayIdx(W, date)); };
+    const fixedCode = (id, date) => { const L = s.locks[key(id, date)]; return L ? L.code : (forcedAt(id, dayIdx(W, date)) || (sickOn(s, id, date) ? null : fixedDay(s, id, dayIdx(W, date)))); };
     const ext = { M: [{}, {}, {}, {}, {}, {}, {}], A: [{}, {}, {}, {}, {}, {}, {}] };
     ['M', 'A'].forEach(sh => pools[sh].forEach(({ id }) => {
       for (let d = 0; d < 7; d++) { const v = vacOf(s, fixedCode(id, addDays(W, d))); if (v && v.shift !== sh) ext[v.shift][d][v.id] = (ext[v.shift][d][v.id] || 0) + 1; }
@@ -449,7 +457,7 @@
       const fixed = st.fixed || {};
       order.forEach(id => {
         const f = fixed[id]; if (!f) return;
-        for (let d = 0; d < 7; d++) if (grid[id][d] === null) grid[id][d] = (f.off || []).includes(d) ? 'R' : (f.code || 'CS');
+        for (let d = 0; d < 7; d++) if (grid[id][d] === null) grid[id][d] = fixedDay(s, id, d);
       });
       // 1c. Repos fixes (ex. toujours samedi + dimanche) : posés avant le tirage, ils comptent dans le repos minimum
       const rf = st.restFixed || {};
@@ -587,6 +595,13 @@
         // dépannage : aucun gradé CP de service, un autre gradé tient CPM / CPAM (le gradé de PS1 / PS4 n'est pas obligatoire)
         for (const v of slotsByPrio.filter(v => isRestricted(s, v))) {
           while (free(v) > 0) { const c = cpOrder.find(id => grid[id][d] === 'W'); if (!c) break; put(c, v); }
+        }
+        // a') CPM / CPAM tenu par le chef de section (semaine type, ex. le dimanche) : le gradé prévu pour ce poste tient l'ACPM / ACPAM
+        for (const v of slotsByPrio.filter(v => isRestricted(s, v))) {
+          const acp = 'A' + v, date = addDays(W, d);
+          if (!daySlots[d].includes(acp) || free(acp) <= 0) continue;
+          if (!Object.keys(fixed).some(id => fixedDay(s, id, d) === v && !s.locks[key(id, date)] && !sickOn(s, id, date))) continue;
+          const c = cpOrder.find(id => grid[id][d] === 'W'); if (c) put(c, acp);
         }
         // b) un gradé par PS réservé (PS1, PS4…) dans l'ordre de priorité ; un gradé en trop va dans un autre PS
         const gPSd = slotsByPrio.filter(v => isPS(s, v) && gPS.includes(v)).concat(slotsByPrio.filter(v => isPS(s, v) && !gPS.includes(v)));
@@ -959,6 +974,7 @@
   function hoursFor(s, id, W, code) {
     const f = (s.settings.fixed || {})[id];
     if (f && code === (f.code || 'CS')) return { start: f.start, end: f.end };
+    if (code === 'HB') return f && f.hb ? f.hb : { start: '09:00', end: '17:00' };   // horaire de bureau
     const v = vacOf(s, code);
     if (v) return { start: v.start, end: v.end };
     if (DISPO_CODES.includes(code)) return SHIFT_HOURS[shiftFor(s, id, W)];
@@ -1341,7 +1357,7 @@
     parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId, dayIdx, dispoNeed,
     defaultState, migrate, ensureAgents, allAgents, log, addAgent, delAgent, nextFreeId, moveAgentTo,
     vacOf, isRestricted, isPS, capOf, canHold, checkDay, whoAll, extrasOn, slotsFor, slotsOn, addExtraVac, removeExtraVac,
-    weekIndex, morningGroup, shiftOf, shiftFor, forcedOn,
+    weekIndex, morningGroup, shiftOf, shiftFor, forcedOn, fixedDay,
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
     sickOn, sickCode, bridgeDays, applyBridge, addSick, endSick, delSick, swapIds,
