@@ -25,11 +25,12 @@ function viewFeuille() {
   const block = sh => {
     const g = sh === 'M' ? m : (m === 'A' ? 'B' : 'A');
     let b = `<section class="fd-sh"><h3>${sh === 'M' ? 'Matin' : 'Après-midi'} — groupe ${g}</h3><table class="fd-t"><tbody>`;
-    dispBlocks(date, date).blocks.filter(x => x.shift === sh).forEach(bl => {
+    const db = dispBlocks(date, date);
+    db.blocks.filter(x => x.shift === sh).forEach(bl => {
       b += `<tr class="fd-bl"><td colspan="2">${bl.label}</td></tr>`;
       bl.vacs.forEach(v => {
         const ids = who(v);
-        if (!ids.length && (E.removedOn(state, v, date) || E.droppable(state).includes(v))) return;
+        if (!ids.length && ((db.ext[v] && db.ext[v].occ) || E.removedOn(state, v, date) || E.droppable(state).includes(v))) return;
         b += `<tr><th>${esc(codeLabel(v))}</th><td>${cellTxt(v, ids, E.capOf(state, v))}</td></tr>`;
       });
     });
