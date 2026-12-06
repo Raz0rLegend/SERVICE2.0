@@ -628,6 +628,10 @@
           let past = 0; for (let k = 1; k <= 3; k++) { const pw = s.weeks[addDays(W, -7 * k)]; if (pw && pw.cells[id]) past += pw.cells[id].filter(c => ACP.test(c || '')).length; }
           return wkN * 2 + past * 0.5;
         };
+        // vacations finissant tard (4 et 5, 21h45) : le haut du classement en fait le moins possible ;
+        // chaque soirée déjà faite dans la semaine pèse en plus, pour les répartir chez les moins anciens
+        const isLate = c => { const x = vacOf(s, c || ''); return !!x && x.end >= '21:00'; };
+        const latePen = (id, v) => (isLate(v) ? 2.5 * (1 - (aRank[id] || 0)) + 0.4 * grid[id].filter(isLate).length : 0);
         // un titulaire par secteur d'abord (le moins ancien des titulaires dispo, pour ne pas priver les plus anciens des meilleures vacations)
         const seenSec = new Set();
         for (const v of agentSlots) {
@@ -681,7 +685,7 @@
             const lastOfSec = sec && peers.every(x => free(x) <= 0) && free(v) === 1 && peerIds.length > 0;
             const nF = psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
             const needF = isPS(s, v) && nF < (st.minFemPS != null ? +st.minFemPS : 1);
-            const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0) + acpPen(id, v) + jrPsPen(id, v) + psPen(id, v)
+            const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0) + acpPen(id, v) + jrPsPen(id, v) + psPen(id, v) + latePen(id, v)
               + (TIT3.test(v) && isJr(s, id) && cands.some(x => !isJr(s, x)) ? 0.5 : 0)
               + (isPS(s, v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
               + (lastOfSec && isF(s, id) && peerIds.every(x => isF(s, x)) ? 3 : 0)
@@ -693,10 +697,30 @@
             put(c, v);
           }
         }
-        // d) une DISPO et une DISPO2, les autres en repos s'il en reste
+        // d) une DISPO et une DISPO2 (DISPO d'abord : s'il manque du monde, c'est la DISPO2 qui saute), les autres en repos.
+        //    Les DISPO tournent entre tous les agents : celui qui en a eu le moins (cette semaine et les 4 précédentes)
+        //    la prend, et celui qui restait libre reprend sa vacation à la place (même vacation, règles respectées).
+        const dispoN = id => { let t = grid[id].filter(c => DISPO_CODES.includes(c)).length;
+          for (let k = 1; k <= 4; k++) { const pw = s.weeks[addDays(W, -7 * k)]; if (pw && pw.cells[id]) t += pw.cells[id].filter(c => DISPO_CODES.includes(c)).length; } return t; };
+        const canTake = (l, x) => {   // l (resté libre) peut-il reprendre la vacation de x ?
+          const v = grid[x][d];
+          if (!vacOf(s, v) || isPS(s, v) || isRestricted(s, v) || !canHold(s, l, v)) return false;
+          if (s.locks[key(x, addDays(W, d))] || forcedOn(s, x, addDays(W, d))) return false;
+          if (acpPen(l, v) >= 20) return false;
+          const sec = sector(v);
+          if (sec) {
+            const peers = order.filter(y => y !== x && sector(grid[y][d] || '') === sec);
+            if (isJr(s, l) && !isJr(s, x) && !peers.some(y => !isJr(s, y))) return false;   // un titulaire par secteur
+            if (isF(s, l) && !isF(s, x) && peers.length && peers.every(y => isF(s, y))) return false;   // pas que des filles
+          }
+          return true;
+        };
         for (const code of DISPO_CODES) {
           if (order.some(id => grid[id][d] === code)) continue;
-          const c = aW.find(id => grid[id][d] === 'W'); if (c) grid[c][d] = code;
+          const l = aW.find(id => grid[id][d] === 'W'); if (!l) break;
+          let x = null, bx = dispoN(l) - 1;
+          for (const id of aW) { if (id === l || grid[id][d] === 'W') continue; const n = dispoN(id); if (n < bx && canTake(l, id)) { bx = n; x = id; } }
+          if (x) { grid[l][d] = grid[x][d]; grid[x][d] = code; } else grid[l][d] = code;
         }
         aW.forEach(id => { if (grid[id][d] === 'W') grid[id][d] = 'R'; });
       }
@@ -813,6 +837,32 @@
             if (done) break;
           }
           if (!done) break;
+        }
+      }
+      // 6. Postes encore vides (effectif d'un créneau trop court, ex. beaucoup de maladies) : on rappelle, un de ses jours
+      //    de repos, quelqu'un qui en a plus que le minimum — de l'un ou l'autre créneau, le plus reposé d'abord (les moins
+      //    anciens avant les plus anciens). Repos minimum entre vacations, verrous, repos fixes, souhaits et règles des PS respectés.
+      const drop = droppable(s);
+      for (let d = 0; d < 7; d++) {
+        const date = addDays(W, d), held = {};
+        all.forEach(id => { const c = cells[id][d]; if (vacOf(s, c)) held[c] = (held[c] || 0) + 1; });
+        const holes = prioritySorted(s, slotsOn(s, 'M', date).concat(slotsOn(s, 'A', date))).filter(v => !drop.includes(v));
+        for (const v of holes) {
+          while ((held[v] || 0) < capOf(s, v)) {
+            const crew = all.filter(x => cells[x][d] === v);
+            const ok = id => free_(id, d) && restN(id) > st.restDays && canHold(s, id, v) && !saut(id, d, v)
+              && (!isPS(s, v) || !((isF(s, id) && crew.some(x => isF(s, x))) || (isJr(s, id) && crew.some(x => isJr(s, x))) || (isGrade(s, id) && crew.some(x => isGrade(s, x)))));
+            const c = ids.filter(ok).sort((x, y) => restN(y) - restN(x) || rank(y) - rank(x))[0];
+            if (!c) break;
+            cells[c][d] = v; held[v] = (held[v] || 0) + 1;
+          }
+        }
+        // puis DISPO (et ensuite DISPO2) manquantes : un agent du créneau qui a plus que son repos minimum
+        for (const sh of ['M', 'A']) for (const code of DISPO_CODES) {
+          if (all.some(id => cells[id][d] === code && shOf(id) === sh)) continue;
+          const c = ids.filter(id => shOf(id) === sh && !isGrade(s, id) && free_(id, d) && restN(id) > st.restDays && !saut(id, d, code))
+            .sort((x, y) => restN(y) - restN(x) || rank(y) - rank(x))[0];
+          if (c) cells[c][d] = code;
         }
       }
     }
