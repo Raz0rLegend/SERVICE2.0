@@ -297,7 +297,7 @@ function viewOps() {
     h += `<tr><th class="sticky v-DI">${label}</th>`;
     for (let d = 0; d < 7; d++) {
       const n = cov[d].dispo[sh];
-      h += `<td class="cell ${n >= E.DISPO_CODES.length ? '' : 'warn'}" data-act="day" data-d="${d}">${n}</td>`;
+      h += `<td class="cell ${n >= E.dispoNeed(wk) ? '' : 'warn'}" data-act="day" data-d="${d}">${n}</td>`;
     }
     h += '</tr>';
   }
@@ -482,13 +482,14 @@ function openFill(v, d) {
   if (!isGrade()) return;
   const W = ui.week, wk = state.weeks[W], m = E.morningGroup(state, W);
   const sh = E.vacOf(state, v).shift, g = sh === 'M' ? m : (m === 'A' ? 'B' : 'A');
-  const pool = E.allAgents(state).filter(id => wk.cells[id] && E.shiftFor(state, id, W) === sh);
+  const both = !!E.vacOf(state, v).ps && E.vacOf(state, v).temp;   // PS ajoutée (ex. PS15) : les deux groupes
+  const pool = E.allAgents(state).filter(id => wk.cells[id] && (both || E.shiftFor(state, id, W) === sh));
   const ok = id => wk.cells[id] && E.canHold(state, id, v);
   const btn = id => `<button class="btn" data-act="assign" data-id="${id}" data-v="${v}" data-d="${d}">${id}${state.info[id].f ? ' F' : ''}</button>`;
   const dispo = pool.filter(id => ok(id) && E.DISPO_CODES.includes(wk.cells[id][d]));
   const repos = pool.filter(id => ok(id) && wk.cells[id][d] === 'R');
   openModal(`<h3>${v} — ${dayLabel(W, d)} non pourvu</h3>
-    <p class="hint">Groupe ${g}, en dispo ce jour (ordre d'ancienneté) :</p>
+    <p class="hint">${both ? 'Groupes A et B' : 'Groupe ' + g}, en dispo ce jour (ordre d'ancienneté) :</p>
     <div class="row">${dispo.map(btn).join('') || '<span class="hint">Personne.</span>'}</div>
     <details><summary>Rappeler quelqu'un en repos (${repos.length})</summary><div class="row">${repos.map(btn).join('')}</div></details>
     <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
