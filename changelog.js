@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.9.5', date: '2026-12-06',
+    items: [
+      'Ligne JE1 : quand le JE1 est tenu en horaire week-end / férié / vacances (JE1WE, 07h45 – 15h15), « WE » s\'affiche à côté de l\'indicatif ; sur la feuille de service, l\'horaire est précisé entre parenthèses',
+    ],
+  },
+  {
     v: '1.9.4', date: '2026-12-06',
     items: [
       'Hors rotation : semaine type jour par jour. A1 (chef de section) : repos lundi et samedi, HB (09h00 – 17h00) mardi, jeudi et vendredi, CS en 13h00 – 20h00 le mercredi, CPM le dimanche',
