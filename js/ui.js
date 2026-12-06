@@ -273,9 +273,10 @@ function viewOps() {
   };
   const db = dispBlocks(W, E.addDays(W, 6));
   for (const b of db.blocks) {
-    const g = b.shift === 'M' ? morning : aft;
-    h += `<tr class="blockrow"><td colspan="8" class="c-${b.id}"><span class="bl">${b.label} — groupe ${g}</span></td></tr>`;
-    b.vacs.forEach(v => { const x = db.ext[v]; h += vacRow(v, 'c-' + b.id, x ? date => x.from <= date && date <= x.to : null); });
+    const g = b.shift === 'M' ? morning : b.shift === 'A' ? aft : '';
+    h += `<tr class="blockrow"><td colspan="8" class="c-${b.id}"><span class="bl">${b.label}${g ? ` — groupe ${g}` : ''}</span></td></tr>`;
+    b.vacs.forEach(v => { const x = db.ext[v];
+      h += vacRow(v, 'c-' + b.id, !x ? null : x.occ ? date => E.whoAll(wk, v, E.dayIdx(W, date)).length > 0 : date => x.from <= date && date <= x.to); });
   }
   const urg = (state.urgents || []).filter(u => u.from <= E.addDays(W, 6) && E.uEnd(u) >= W);
   if (urg.length) {
@@ -452,7 +453,7 @@ function openEdit(id, d) {
   openModal(`<h3>${id} — ${dayLabel(W, d)}</h3>
     <label class="f">Position<select id="edCode">
       <optgroup label="Vacations ${shift === 'M' ? 'du matin' : "de l'après-midi"}">${own.map(opt).join('')}</optgroup>
-      <optgroup label="Autres">${Object.keys(E.SPECIALS).map(opt).join('')}${Object.keys(E.OCC).map(opt).join('')}${(state.urgents || []).filter(u => u.from <= date && date <= E.uEnd(u)).map(u => opt(u.code)).join('')}</optgroup>
+      <optgroup label="Autres">${Object.keys(E.SPECIALS).map(opt).join('')}${Object.keys(E.OCC).map(opt).join('')}${Object.keys(E.VACS).filter(v => !E.ALL_VACS.includes(v)).map(opt).join('')}${(state.urgents || []).filter(u => u.from <= date && date <= E.uEnd(u)).map(u => opt(u.code)).join('')}</optgroup>
       <optgroup label="Autre créneau">${other.map(opt).join('')}</optgroup></select></label>
     <p class="hint">Si la vacation est déjà complète, tu échanges avec un collègue (gradé avec gradé quand c'est possible). Les règles des PS sont vérifiées après l'enregistrement.</p>
     <label class="chk"><input type="checkbox" id="edLock" ${L ? 'checked' : ''}> Verrouiller (demande exceptionnelle)</label>
