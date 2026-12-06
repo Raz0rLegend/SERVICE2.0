@@ -2,7 +2,8 @@
    Tant que le gradé de service fait le planning dans l'outil de la Sûreté, on importe ici ses semaines : elles écrasent les
    semaines générées et sont publiées telles quelles. Le fichier (.json) ne contient que des indicatifs et des codes, jamais de noms.
    Format : { "type": "service-reel", "weeks": { "2026-12-21": { "A26": ["SBM11", "RC*", …7 jours], … } } }
-   Codes : RC / RF → repos (R) ; « * » = repos verrouillé / demandé par l'agent ; CA/RC → CA ; SO… (ex. SOMAT) → service d'ordre. */
+   Codes : RC / RF → repos (R) ; « * » = repos verrouillé / demandé par l'agent ; CA/RC → CA ; SO… (ex. SOMAT) → service d'ordre.
+   Le chef de section (hors rotation, absent des feuilles) prend le CPM les jours où il est vide, HB (horaire de bureau) les autres jours. */
 'use strict';
 PAGE_TITLES.import = 'Importer le service réel';
 GRADE_PAGES.push('import');
@@ -52,9 +53,16 @@ function impPlan(data) {
         return code; });
       n++;
     });
+    // chef de section (hors rotation, absent des feuilles) : il tient le CPM les jours où personne ne l'a, HB (horaire de bureau) les autres jours
+    const chef = Object.keys((state.settings.fixed || {})).find(id => roster.has(id) && !cells[id]);
+    let chefCpm = [];
+    if (chef) {
+      chefCpm = [0, 1, 2, 3, 4, 5, 6].filter(d => !E.removedOn(state, 'CPM', E.addDays(W, d)) && !Object.keys(cells).some(id => cells[id][d] === 'CPM'));
+      cells[chef] = [0, 1, 2, 3, 4, 5, 6].map(d => (chefCpm.includes(d) ? 'CPM' : 'HB'));
+    }
     // le groupe A est-il du matin cette semaine-là (d'après ses vacations) ? À comparer avec le cycle de l'appli
     const realM = shA.M + shA.A ? (shA.M >= shA.A ? 'A' : 'B') : null;
-    weeks.push({ W, cells, locks, n, realM, appM: E.morningGroup(state, W), exists: !!state.weeks[W] });
+    weeks.push({ W, cells, locks, n, realM, chef, chefCpm, appM: E.morningGroup(state, W), exists: !!state.weeks[W] });
   });
   return { weeks, unknownIds: [...unknownIds], newCodes: [...newCodes], missing: [...roster].filter(id => !weeks.some(w => w.cells[id])) };
 }
@@ -68,7 +76,7 @@ function viewImport() {
   const { name, plan } = impFile;
   if (plan.error) return h + `<div class="card"><h2>⚠ Fichier refusé</h2><p class="hint">${esc(name)} : ${esc(plan.error)}</p></div>`;
   h += `<div class="card"><h2>${esc(name)}</h2><ul class="list">${plan.weeks.map(w => `<li><span><b>Semaine du ${dmy(w.W)}</b> · ${w.n} fonctionnaires · ${w.locks.length} repos verrouillés
-      <br><small>${w.exists ? 'remplace la semaine déjà générée' : 'semaine pas encore générée'}${w.realM && w.realM !== w.appM ? ` — ⚠ matin : groupe ${w.realM} dans le service réel, groupe ${w.appM} dans l'appli (vérifie Réglages → Cycle)` : ''}</small></span></li>`).join('')}</ul>
+      <br><small>${w.exists ? 'remplace la semaine déjà générée' : 'semaine pas encore générée'}${w.realM && w.realM !== w.appM ? ` — ⚠ matin : groupe ${w.realM} dans le service réel, groupe ${w.appM} dans l'appli (vérifie Réglages → Cycle)` : ''}${w.chef ? `<br>${esc(w.chef)} : CPM ${w.chefCpm.length ? w.chefCpm.map(d => E.DAYS[d].toLowerCase()).join(', ') : 'aucun jour'} (CPM vide sur la feuille), HB les autres jours` : ''}</small></span></li>`).join('')}</ul>
     ${plan.unknownIds.length ? `<p class="hint">⚠ Indicatifs absents de l'effectif de l'appli, ignorés : <b>${plan.unknownIds.map(esc).join(', ')}</b>. Crée-les (Réglages → Effectif) puis recharge le fichier si besoin.</p>` : ''}
     ${plan.missing.length ? `<p class="hint">Dans l'appli mais pas dans le fichier (ligne inchangée, ou repos si la semaine n'existe pas) : ${plan.missing.map(esc).join(', ')}.</p>` : ''}
     ${plan.newCodes.some(c => /^SO/.test(c)) ? `<p class="hint">Services d'ordre (horaires non connus), ajoutés comme codes de travail : <b>${plan.newCodes.filter(c => /^SO/.test(c)).map(esc).join(', ')}</b>.</p>` : ''}
