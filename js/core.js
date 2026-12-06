@@ -7,6 +7,14 @@ const SEEN_KEY = 'planningOp.seen';
 const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev', SVC_KEY = 'planningOp.svc', MEAT_KEY = 'planningOp.meAt';
 const DEV_HASH = '315399aff3f26ac0bb6579885196ea65d69980950d40ed03f6f086e5e03a5c35';
 const VERSION = window.APP_VERSION || '?';
+// HB : horaire de bureau (chef de section hors rotation, service réel) — horaires de son horaire fixe, sinon 09h00 – 17h00
+E.SPECIALS.HB = E.SPECIALS.HB || { label: 'Horaire de bureau', work: true };
+{ const base = E.hoursFor;
+  E.hoursFor = (s, id, W, c) => base(s, id, W, c) || (c === 'HB' ? (f => (f ? { start: f.start, end: f.end } : { start: '09:00', end: '17:00' }))((s.settings.fixed || {})[id]) : null); }
+// JE1WE tient le poste JE1 : à l'affichage, la ligne JE1 montre aussi qui tient le JE1WE (une seule ligne, pas d'alerte)
+const ALIAS = {};
+Object.keys(E.VACS).forEach(c => { const p = E.VACS[c].of; if (p) (ALIAS[p] = ALIAS[p] || []).push(c); });
+{ const base = E.whoAll; E.whoAll = (wk, code, d) => (ALIAS[code] ? [code, ...ALIAS[code]].flatMap(c => base(wk, c, d)) : base(wk, code, d)); }
 const REPO = { owner: 'Raz0rLegend', repo: 'SERVICE2.0', branch: 'data', path: 'planning.json' };
 
 let state = load();
@@ -186,6 +194,7 @@ const codeLabel = c => (c === 'DISPO' ? 'DISP' : c === 'DISPO2' ? 'DIS2' : E.OCC
 // famille de couleur d'une position (PS, CP, MV, SBM, SR, JE, WURT, dispo, urgence, CHPG, provisoire, absences)
 const famOf = c => {
   if (!c) return '';
+  if (c === 'HB') return 'CS';
   if (E.OCC[c]) return 'H';
   if (E.DISPO_CODES.includes(c)) return 'DI';
   const v = E.vacOf(state, c);
@@ -209,12 +218,12 @@ function dispBlocks(from, to) {
     const lastPS = b.vacs.map((v, i) => (E.isPS(state, v) ? i : -1)).reduce((a, i) => Math.max(a, i), -1);
     if (x.ps) b.vacs.splice(lastPS + 1, 0, x.id); else b.vacs.push(x.id);
   });
-  // vacations ponctuelles du service réel (JE1WE, PS5…) et services d'ordre (SO…) : affichées seulement les jours où quelqu'un les tient
+  // vacations ponctuelles du service réel (PS5…) et services d'ordre (SO…) : affichées seulement les jours où quelqu'un les tient
   const occ = new Set(), allV = new Set(E.ALL_VACS);
   Object.keys(state.weeks).filter(W => W <= to && E.addDays(W, 6) >= from).forEach(W => {
     const wk = state.weeks[W];
     for (const id in wk.cells) wk.cells[id].forEach((c, d) => { const date = E.addDays(W, d);
-      if (date < from || date > to || allV.has(c) || ext[c]) return;
+      if (date < from || date > to || allV.has(c) || ext[c] || (E.VACS[c] && E.VACS[c].of)) return;
       if ((E.VACS[c] && !E.OCC[c]) || (state.settings.customCodes || {})[c]) occ.add(c); });
   });
   [...occ].sort().forEach(c => {
