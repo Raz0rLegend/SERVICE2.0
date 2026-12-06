@@ -3,6 +3,7 @@
    semaines générées et sont publiées telles quelles. Le fichier (.json) ne contient que des indicatifs et des codes, jamais de noms.
    Format : { "type": "service-reel", "weeks": { "2026-12-21": { "A26": ["SBM11", "RC*", …7 jours], … } } }
    Codes : RC / RF → repos (R) ; « * » = repos verrouillé / demandé par l'agent ; CA/RC → CA ; SO… (ex. SOMAT) → service d'ordre.
+   Une semaine importée n'attend qu'une DISPO par créneau (pas de DISPO2).
    Le chef de section (hors rotation, absent des feuilles) prend le CPM les jours où il est vide, HB (horaire de bureau) les autres jours. */
 'use strict';
 PAGE_TITLES.import = 'Importer le service réel';
@@ -125,8 +126,8 @@ Object.assign(ACTIONS, {
 
 // une semaine importée ne se fait pas écraser par une génération sans confirmation
 { const base = makeDraft;
-  makeDraft = async (weeks, label) => {   // eslint-disable-line no-global-assign
+  makeDraft = async (weeks, label, dispo2) => {   // eslint-disable-line no-global-assign
     const imp = weeks.filter(W => state.weeks[W] && state.weeks[W].imported);
-    if (imp.length && !confirm(`${imp.map(dm).join(', ')} : service réel importé. Le remplacer par un tirage de l'appli (en brouillon) ?`)) return;
-    return base(weeks, label);
+    if (dispo2 == null && imp.length && !confirm(`${imp.map(dm).join(', ')} : service réel importé. Le remplacer par un tirage de l'appli (en brouillon) ?`)) return;
+    return base(weeks, label, dispo2);
   }; }
