@@ -266,7 +266,8 @@ function viewOps() {
       const crew = E.whoAll(wk, v, d), cap = E.capOf(state, v);
       if (!crew.length && (E.removedOn(state, v, E.addDays(W, d)) || E.droppable(state).includes(v))) { r += '<td class="cell off" title="Vacation retirée">retirée</td>'; continue; }
       if (!crew.length) { r += `<td class="cell unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`; continue; }
-      if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, crew[0], cls); continue; }
+      // JE1 tenu en horaire week-end (JE1WE, 07h45 – 15h15) : « WE » à côté de l'indicatif
+      if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, wk.cells[crew[0]][d] !== v ? `${crew[0]} · WE` : crew[0], cls); continue; }
       r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}">${crew.map(id => crewSpan(id, W, d, cls)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</span>` : ''}</td>`;
     }
     return r + '</tr>';
