@@ -189,7 +189,7 @@ const famOf = c => {
   if (E.OCC[c]) return 'H';
   if (E.DISPO_CODES.includes(c)) return 'DI';
   const v = E.vacOf(state, c);
-  if (!v) return c;
+  if (!v) return /^SO[A-Z]/.test(c) ? 'U' : c;   // SO… : service d'ordre (ex. SOMAT, importé du service réel)
   if (v.block === 'U') return 'U';
   if (v.block === 'X') return v.ps ? 'PS' : 'X';
   const m = /^(PS|ACP|CP|MV|SBM|SR|JE|WURT)/.exec(c);
@@ -209,7 +209,24 @@ function dispBlocks(from, to) {
     const lastPS = b.vacs.map((v, i) => (E.isPS(state, v) ? i : -1)).reduce((a, i) => Math.max(a, i), -1);
     if (x.ps) b.vacs.splice(lastPS + 1, 0, x.id); else b.vacs.push(x.id);
   });
-  out.sort((a, b) => (a.shift === b.shift ? 0 : a.shift === 'M' ? -1 : 1) || a.start.localeCompare(b.start));
+  // vacations ponctuelles du service réel (JE1WE, PS5…) et services d'ordre (SO…) : affichées seulement les jours où quelqu'un les tient
+  const occ = new Set(), allV = new Set(E.ALL_VACS);
+  Object.keys(state.weeks).filter(W => W <= to && E.addDays(W, 6) >= from).forEach(W => {
+    const wk = state.weeks[W];
+    for (const id in wk.cells) wk.cells[id].forEach((c, d) => { const date = E.addDays(W, d);
+      if (date < from || date > to || allV.has(c) || ext[c]) return;
+      if ((E.VACS[c] && !E.OCC[c]) || (state.settings.customCodes || {})[c]) occ.add(c); });
+  });
+  [...occ].sort().forEach(c => {
+    const v = E.VACS[c]; ext[c] = { occ: true };
+    if (!v) { let b = out.find(o => o.id === 'SO'); if (!b) out.push(b = { id: 'SO', label: 'Services d\'ordre', shift: 'S', start: '99', end: '', vacs: [] }); b.vacs.push(c); return; }
+    let b = out.find(o => o.shift === v.shift && o.start === v.start && o.end === v.end);
+    if (!b) { b = { id: 'X', label: `${hm(v.start)} – ${hm(v.end)}`, shift: v.shift, start: v.start, end: v.end, vacs: [] }; out.push(b); }
+    const lastPS = b.vacs.map((x, i) => (E.isPS(state, x) ? i : -1)).reduce((a, i) => Math.max(a, i), -1);
+    if (E.isPS(state, c)) b.vacs.splice(lastPS + 1, 0, c); else b.vacs.push(c);
+  });
+  const so = { M: 0, A: 1, S: 2 };
+  out.sort((a, b) => so[a.shift] - so[b.shift] || a.start.localeCompare(b.start));
   return { blocks: out, ext };
 }
 // postes non pourvus dans les semaines déjà générées, à partir d'aujourd'hui
