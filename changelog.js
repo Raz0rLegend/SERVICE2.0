@@ -1,6 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.9.3', date: '2026-12-06',
+    items: [
+      'DISPO2 au choix à chaque génération : « Régénérer » et « 4 semaines » demandent « Avec DISPO2 » ou « Sans DISPO2 » (une seule DISPO matin et après-midi) ; le brouillon rappelle le choix et permet de refaire le tirage dans l\'autre sens',
+      'Service réel importé : une seule DISPO par créneau attendue, plus d\'alerte « Dispo » parce qu\'il n\'y a pas de DISPO2',
+      'PS ajoutés (ex. PS15) : tenus par les deux groupes — « Compléter » et le rappel d\'un agent sur une case vide proposent le matin comme l\'après-midi',
+      'Gradés : ils peuvent tenir ACPM / ACPAM sans que ce soit signalé comme une anomalie',
+    ],
+  },
+  {
     v: '1.9.2', date: '2026-12-06',
     items: [
       'Service réel : le JE1WE tient le poste JE1 aussi dans le tableau et la feuille de service — une seule ligne JE1 (on y voit qui tient le JE1 ou le JE1WE), plus d\'alerte ⚠ quand l\'un des deux est pris',
