@@ -22,6 +22,10 @@
     VACS[v] = { id: v, block: b.id, shift: b.shift, start: b.start, end: b.end, label: b.label };
   }));
   const ALL_VACS = BLOCKS.flatMap(b => b.vacs);
+  // vacations ponctuelles connues (jamais générées d'office, posées à la main ou par l'import du service réel)
+  //   JE1WE : le JE1 en horaire décalé (week-end, jours fériés, vacances scolaires) ; PS5 : renfort 5h-13h (1er de l'an)
+  VACS.JE1WE = { id: 'JE1WE', block: 'M7b', shift: 'M', start: '07:45', end: '15:15', label: '07h45 – 15h15 (JE1 week-end / férié / vacances)', of: 'JE1' };
+  VACS.PS5 = { id: 'PS5', block: 'M5', shift: 'M', start: '05:00', end: '13:00', label: '05h00 – 13h00 (renfort)' };
   // vacations ponctuelles (jamais générées d'office) : transfèrement / garde hôpital
   const OCC = {
     CHPGM:  { id: 'CHPGM', name: 'CHPG M', block: 'H', shift: 'M', start: '05:00', end: '13:00', label: '05h00 – 13h00 (CHPG)' },
@@ -29,7 +33,7 @@
   };
   const DROPPABLE = ['SR3', 'JE3'];   // retirées en premier quand l'effectif ne suffit pas
   const RESTRICTED = new Set(['CPM', 'CPAM']);   // réservées aux gradés habilités CP
-  const PS = new Set(['PS1', 'PS2', 'PS3', 'PS4', 'PS11', 'PS12', 'PS13', 'PS14']);   // équipages de 2
+  const PS = new Set(['PS1', 'PS2', 'PS3', 'PS4', 'PS5', 'PS11', 'PS12', 'PS13', 'PS14']);   // équipages de 2
   const CHEFS = ['A2', 'B1'];   // chefs de groupe : CPM / CPAM en priorité
   const GRADE_PS = ['PS1', 'PS4', 'PS11', 'PS14'];   // PS tenus par un gradé (les autres : deux agents)
   const HEAVY = /^(SBM|MV)\d/;   // SBM et MV : éviter deux jours d'affilée
@@ -924,7 +928,7 @@
       if (wk) {
         for (const id in wk.cells) {
           const c = wk.cells[id][d];
-          if (vacOf(s, c)) held[c] = (held[c] || 0) + 1;
+          if (vacOf(s, c)) { const k = (VACS[c] && VACS[c].of) || c; held[k] = (held[k] || 0) + 1; }   // JE1WE tient le poste JE1
           if (DISPO_CODES.includes(c)) r.dispo[shiftFor(s, id, W)]++;
         }
       }
@@ -1328,7 +1332,7 @@
 
   const Engine = {
     BLOCKS, VACS, ALL_VACS, RESTRICTED, PS, DISPO_CODES, SPECIALS, REST_CODES, ABSENT, DAYS, GROUPS,
-    parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId,
+    parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId, dayIdx,
     defaultState, migrate, ensureAgents, allAgents, log, addAgent, delAgent, nextFreeId, moveAgentTo,
     vacOf, isRestricted, isPS, capOf, canHold, checkDay, whoAll, extrasOn, slotsFor, slotsOn, addExtraVac, removeExtraVac,
     weekIndex, morningGroup, shiftOf, shiftFor, forcedOn,
