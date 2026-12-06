@@ -1,6 +1,14 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.9.2', date: '2026-12-06',
+    items: [
+      'Service réel : le JE1WE tient le poste JE1 aussi dans le tableau et la feuille de service — une seule ligne JE1 (on y voit qui tient le JE1 ou le JE1WE), plus d\'alerte ⚠ quand l\'un des deux est pris',
+      'Import du service réel : le chef de section (A1, hors rotation, absent des feuilles) prend le CPM les jours où il est vide sur la feuille, et HB (horaire de bureau) les autres jours ; l\'aperçu indique ses jours de CPM',
+      'Nouveau code HB (horaire de bureau), aux horaires fixes du chef de section (09h00 – 17h00 par défaut), couleur « Chef de section »',
+    ],
+  },
+  {
     v: '1.9.1', date: '2026-12-06',
     items: [
       'Nouveau (gradés, menu ☰ → Gestion) : « Importer le service réel ». Un fichier .json (indicatifs et codes seulement, aucun nom) remplace les semaines générées par le service fait par le gradé de service, après un aperçu : indicatifs inconnus, codes nouveaux, groupe du matin différent du cycle de l\'appli',
