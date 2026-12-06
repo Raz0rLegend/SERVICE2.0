@@ -18,7 +18,7 @@ function viewFeuille() {
   const name = id => `${esc(id)}${(state.info[id] || {}).f ? '<sup>F</sup>' : ''}`;
   const L = (state.locks || {});
   const cellTxt = (code, ids, cap) => {
-    const crew = ids.map(id => `${name(id)}${L[E.key(id, date)] ? '*' : ''}`).join(' + ');
+    const crew = ids.map(id => `${name(id)}${L[E.key(id, date)] ? '*' : ''}${wk.cells[id][d] !== code ? ` <small>(${esc(wk.cells[id][d])} ${esc(E.vacOf(state, wk.cells[id][d]).start.replace(':', 'h'))} – ${esc(E.vacOf(state, wk.cells[id][d]).end.replace(':', 'h'))})</small>` : ''}`).join(' + ');
     const miss = Math.max(0, cap - ids.length);
     return crew + (miss ? `${crew ? ' + ' : ''}<b class="fd-miss">à pourvoir${miss > 1 ? ' ×' + miss : ''}</b>` : '');
   };
