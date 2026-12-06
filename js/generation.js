@@ -7,11 +7,20 @@ PAGE_TITLES.brouillon = 'Brouillon de génération';
 GRADE_PAGES.push('brouillon');
 
 // génère sur une copie des données : rien n'est publié tant qu'on n'a pas appuyé sur « Publier »
-async function makeDraft(weeks, label) {
+// DISPO2 : demandée à chaque génération (avec ou sans) ; le choix est rappelé dans le brouillon et peut y être changé
+let genAsk = null;   // { weeks, label } en attente du choix
+async function makeDraft(weeks, label, dispo2) {
+  if (dispo2 == null) {
+    genAsk = { weeks, label };
+    openModal(`<h3>${esc(label)}</h3><p>Prévoir une DISPO2 le matin et l'après-midi ?</p>
+      <p class="hint">Sans DISPO2 : une seule DISPO par créneau et par jour, les autres gagnent du repos. La DISPO2 saute de toute façon s'il manque du monde pour donner à chacun ses jours de repos.</p>
+      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn" data-act="gend2" data-on="0">Sans DISPO2</button><button class="btn primary" data-act="gend2" data-on="1">Avec DISPO2</button></div>`);
+    return;
+  }
   await Sync.refresh(true);
   const st = JSON.parse(JSON.stringify(state));
-  weeks.forEach(W => E.generateWeek(st, W, by()));
-  draft = { st, weeks, label, at: new Date().toISOString(), view: weeks[0] };
+  weeks.forEach(W => E.generateWeek(st, W, by(), null, { dispo2 }));
+  draft = { st, weeks, label, dispo2, at: new Date().toISOString(), view: weeks[0] };
   closeMenu(); closeModal(); ui.page = 'brouillon'; render();
 }
 
@@ -38,6 +47,7 @@ function viewBrouillon() {
     <div class="dsum">${weeks.map((x, i) => `<button class="dwk ${x === W ? 'on' : ''}" data-act="draftweek" data-w="${x}"><b>Sem. ${dm(x)}</b>
       <small class="${unf[i] ? 'bad' : 'ok'}">${unf[i] ? `⚠ ${unf[i]} non pourvu${unf[i] > 1 ? 's' : ''}` : '✓ tout pourvu'}</small>
       <small class="${anom[i] ? 'bad' : 'ok'}">${anom[i] ? `⚠ ${anom[i]} anomalie${anom[i] > 1 ? 's' : ''}` : '✓ règles OK'}</small></button>`).join('')}</div>
+    <p class="hint">${draft.dispo2 ? 'Avec DISPO2' : 'Sans DISPO2 (une seule DISPO matin et après-midi)'} · <button class="link" data-act="draftd2">${draft.dispo2 ? 'refaire sans DISPO2' : 'refaire avec DISPO2'}</button></p>
     <div class="actions"><button class="btn danger" data-act="draftdrop">Abandonner</button><button class="btn" data-act="draftredo">Nouveau tirage</button><button class="btn primary" data-act="draftpub">Publier</button></div></div>`;
 
   // ce qui change pour chacun (par rapport au planning publié)
@@ -113,7 +123,9 @@ Object.assign(ACTIONS, {
   },
   async devgen4() { return ACTIONS.gen4(); },
   draftweek(el) { if (draft) { draft.view = el.dataset.w; render(); } },
-  async draftredo() { if (draft) await makeDraft(draft.weeks, draft.label); },
+  async draftredo() { if (draft) await makeDraft(draft.weeks, draft.label, draft.dispo2); },
+  async draftd2() { if (draft) await makeDraft(draft.weeks, draft.label, !draft.dispo2); },
+  async gend2(el) { const g = genAsk; genAsk = null; closeModal(); if (g) await makeDraft(g.weeks, g.label, el.dataset.on === '1'); },
   draftdrop() { draft = null; ui.page = null; render(); toast('Brouillon abandonné : rien n\'a été publié'); },
   draftpub() {
     if (!draft) return;

@@ -7,7 +7,7 @@ function rulesFold(s) {
   const R = [
     ['Créneaux et rotation', [
       'Groupes A et B alternent chaque semaine : matin (05h00–13h00) et après-midi (13h00–20h00), selon le lundi de référence du cycle.',
-      'Chaque jour : 1 DISPO et 1 DISPO2 le matin, 1 DISPO et 1 DISPO2 l\'après-midi ; tous les autres non employés sont en repos.',
+      'Chaque jour : 1 DISPO et 1 DISPO2 le matin, 1 DISPO et 1 DISPO2 l\'après-midi ; tous les autres non employés sont en repos. La DISPO2 est demandée à chaque génération (avec ou sans) ; un service réel importé n\'en a pas.',
       'La DISPO2 n\'est pas essentielle : le repos minimum passe avant elle. S\'il manque du monde pour donner à chacun ses jours de repos, c\'est la DISPO2 qui saute en premier (puis la DISPO), avant toute vacation.',
       'Créneau trop court (maladies…) : les postes vides puis les DISPO sont tenus par ceux qui ont plus que leur repos minimum, au besoin de l\'autre créneau, sans petit saut.',
       'Les DISPO tournent entre tous les agents, anciens compris : celui qui en a eu le moins sur les 5 dernières semaines la prend.',
@@ -27,10 +27,12 @@ function rulesFold(s) {
       'Rotation : les plus anciens passent d\'abord, mais chaque PS déjà fait dans la semaine (et la moitié de ceux de la semaine passée) fait passer un collègue moins ancien devant.',
       `Juniors : 1 PS toutes les 2 semaines en principe, ${v(s.jrPsMax, 3)} au maximum sur 2 semaines.`,
       'Agents de confiance : légère priorité en PS (liste réglable, vide = aucun effet).',
+      'PS ajoutés (ex. PS15) : peuvent être tenus par les deux groupes (souvent un du matin et un de l\'après-midi dans le service réel) ; « Compléter » et le rappel d\'un agent en repos proposent les deux groupes.',
     ]],
     ['Gradés', [
       'CPM / CPAM jamais vacants : un gradé habilité CP d\'abord (chef de groupe en priorité), sinon un autre gradé en dépannage.',
       'Gradés en PS1 et PS4 (PS11 et PS14) en priorité ; PS2 / PS3 seulement les jours où ils sont en plus des besoins.',
+      'Un gradé peut tenir ACPM / ACPAM (comme dans le service réel).',
       `Environ ${v(s.gradeDays, 4)} jours travaillés par semaine, présents chaque jour week-end compris ; jamais en DISPO (un gradé non employé est au repos).`,
     ]],
     ['Autres vacations', [
