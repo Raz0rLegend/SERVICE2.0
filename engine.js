@@ -327,12 +327,12 @@
   const isCp = (s, id) => !!(s.info[id] && s.info[id].cp);
   const isJr = (s, id) => !!(s.info[id] && s.info[id].jr);
   const isWork = c => !!c && !ABSENT.has(c);
-  // ce qu'une personne a le droit de tenir
+  // ce qu'une personne a le droit de tenir (un gradé : PS, CPM / CPAM, ACPM / ACPAM)
   function canHold(s, id, code) {
     const v = vacOf(s, code);
     if (!v || v.block === 'H' || v.block === 'U') return true;
     if (isRestricted(s, code)) return isGrade(s, id);   // habilité CP en priorité, un autre gradé en dépannage
-    if (isGrade(s, id)) return isPS(s, code);
+    if (isGrade(s, id)) return isPS(s, code) || /^ACP/.test(code);   // gradé : PS, et ACPM / ACPAM
     return true;
   }
 
@@ -374,8 +374,10 @@
   };
 
   // ---------- Génération ----------
-  function generateWeek(s, W, by, rng) {
+  // opts.dispo2 === false : pas de DISPO2 cette fois (choix du gradé à la génération) ; une seule DISPO matin et après-midi
+  function generateWeek(s, W, by, rng, opts) {
     rng = rng || Math.random;
+    const DC = opts && opts.dispo2 === false ? ['DISPO'] : DISPO_CODES;
     ensureAgents(s);
     const st = s.settings;
     const wi = weekIndex(s, W);
@@ -457,7 +459,7 @@
       {
         const avail = (d, gr) => order.filter(id => !fixed[id] && isGrade(s, id) === gr && grid[id][d] === null).length;
         const needG = d => daySlots[d].filter(v => isRestricted(s, v)).length + daySlots[d].filter(v => isPS(s, v) && (st.gradePS || GRADE_PS).includes(v)).length;
-        const needA = d => { const sl = daySlots[d]; return sl.filter(v => isPS(s, v)).length * 2 - sl.filter(v => isPS(s, v) && (st.gradePS || GRADE_PS).includes(v)).length + sl.filter(v => !isPS(s, v) && !isRestricted(s, v)).length + DISPO_CODES.length; };
+        const needA = d => { const sl = daySlots[d]; return sl.filter(v => isPS(s, v)).length * 2 - sl.filter(v => isPS(s, v) && (st.gradePS || GRADE_PS).includes(v)).length + sl.filter(v => !isPS(s, v) && !isRestricted(s, v)).length + DC.length; };
         const rcUsed = {};
         order.forEach(id => {
           if (fixed[id]) return;
@@ -557,7 +559,7 @@
       const gShort = pick(grades, d => gNeed(d) + gExtra[d], d => restricted(d).length);
       const gOnPS = d => Math.max(0, gNeed(d) + gExtra[d] - gShort[d] - restricted(d).length);
       const minF = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
-      pick(agents, d => 2 * psSlots(d).length - Math.min(gOnPS(d), psSlots(d).length) + others(d).length + DISPO_CODES.length, null, d => psSlots(d).length ? minF : 0);
+      pick(agents, d => 2 * psSlots(d).length - Math.min(gOnPS(d), psSlots(d).length) + others(d).length + DC.length, null, d => psSlots(d).length ? minF : 0);
       order.forEach(id => grid[id].forEach((c, d) => { if (c === null) grid[id][d] = 'R'; }));
 
       // 3. Attribution journalière : ancienneté (+ bonus gradé) avec une part d'aléatoire
@@ -672,7 +674,7 @@
         }
         // WURT3 / JE3 / SR3 : légère priorité aux titulaires (le moins ancien des titulaires libres, environ 2 fois sur 3 :
         // les juniors y passent encore de temps en temps), seulement si l'effectif du jour suffit à tout pourvoir
-        const left = () => agentSlots.reduce((t, x) => t + Math.max(0, free(x)), 0) + DISPO_CODES.length;
+        const left = () => agentSlots.reduce((t, x) => t + Math.max(0, free(x)), 0) + DC.length;
         for (const v of agentSlots.filter(x => TIT3.test(x))) {
           if (free(v) <= 0 || rng() > (st.tit3 != null ? +st.tit3 : 0.67) || aW.filter(id => grid[id][d] === 'W').length < left()) continue;
           const t = aW.slice().reverse().find(id => grid[id][d] === 'W' && !isJr(s, id) && !(HEAVY.test(v) && HEAVY.test(prevCode(id) || '')));
@@ -719,7 +721,7 @@
           }
           return true;
         };
-        for (const code of DISPO_CODES) {
+        for (const code of DC) {
           if (order.some(id => grid[id][d] === code)) continue;
           const l = aW.find(id => grid[id][d] === 'W'); if (!l) break;
           let x = null, bx = dispoN(l) - 1;
@@ -740,7 +742,7 @@
           return tooShort(s, prev, h(code)) || tooShort(s, h(code), next);
         };
         const free_ = (id, d) => grid[id][d] === 'R' && !s.locks[key(id, addDays(W, d))] && !(rf[id] || []).includes(d) && !wishOn(s, id, addDays(W, d));
-        const movable = (id, d) => { const c = grid[id][d]; return (vacOf(s, c) || DISPO_CODES.includes(c)) && !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d)); };
+        const movable = (id, d) => { const c = grid[id][d]; return (vacOf(s, c) || DC.includes(c)) && !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d)); };
         const minFd = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
         const okSwap = (hi, lo, d) => {
           const c = grid[lo][d];
@@ -774,9 +776,9 @@
         // dimanche fini tard alors que la semaine suivante (déjà publiée) reprend à l'aube : on échange avec un collègue
         for (const id of order) {
           const c = grid[id][6];
-          if (!(vacOf(s, c) || DISPO_CODES.includes(c)) || !sautG(id, 6, c) || s.locks[key(id, addDays(W, 6))]) continue;
+          if (!(vacOf(s, c) || DC.includes(c)) || !sautG(id, 6, c) || s.locks[key(id, addDays(W, 6))]) continue;
           const x = order.find(x => { const cx = grid[x][6];
-            return x !== id && (vacOf(s, cx) || DISPO_CODES.includes(cx)) && !s.locks[key(x, addDays(W, 6))] && isGrade(s, x) === isGrade(s, id)
+            return x !== id && (vacOf(s, cx) || DC.includes(cx)) && !s.locks[key(x, addDays(W, 6))] && isGrade(s, x) === isGrade(s, id)
               && canHold(s, x, c) && canHold(s, id, cx) && !sautG(id, 6, cx) && !sautG(x, 6, c) && !isPS(s, c) && !isPS(s, cx); });
           if (x) { grid[id][6] = grid[x][6]; grid[x][6] = c; }   // sinon : signalé par le contrôle des règles
         }
@@ -801,7 +803,7 @@
       const saut = (id, d, code) => { const h = hoursFor(s, id, W, code); return tooShort(s, hAt(id, d - 1), h) || tooShort(s, h, hAt(id, d + 1)); };
       const free_ = (id, d) => cells[id][d] === 'R' && !s.locks[key(id, addDays(W, d))] && !(rf[id] || []).includes(d) && !wishOn(s, id, addDays(W, d));
       const movable = (id, d, cross) => { const c = cells[id][d];
-        return (vacOf(s, c) || (!cross && DISPO_CODES.includes(c))) && !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d)); };
+        return (vacOf(s, c) || (!cross && DC.includes(c))) && !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d)); };
       const okSwap = (hi, lo, d) => {
         const c = cells[lo][d];
         if (!canHold(s, hi, c) || saut(hi, d, c)) return false;
@@ -832,7 +834,7 @@
                 if (!free_(hi, d)) continue;
                 if (movable(lo, d, cross) && okSwap(hi, lo, d)) { cells[hi][d] = cells[lo][d]; cells[lo][d] = 'R'; done = true; break; }
                 // l'autre créneau ne peut pas tenir sa DISPO : un collègue de son créneau la reprend et cède sa vacation
-                if (!cross || !DISPO_CODES.includes(cells[lo][d]) || !movable(lo, d, false)) continue;
+                if (!cross || !DC.includes(cells[lo][d]) || !movable(lo, d, false)) continue;
                 const x = pool.find(x => x !== lo && x !== hi && shOf(x) === shOf(lo) && movable(x, d, true) && okSwap(hi, x, d));
                 if (x) { cells[hi][d] = cells[x][d]; cells[x][d] = cells[lo][d]; cells[lo][d] = 'R'; done = true; }
               }
@@ -862,7 +864,7 @@
           }
         }
         // puis DISPO (et ensuite DISPO2) manquantes : un agent du créneau qui a plus que son repos minimum
-        for (const sh of ['M', 'A']) for (const code of DISPO_CODES) {
+        for (const sh of ['M', 'A']) for (const code of DC) {
           if (all.some(id => cells[id][d] === code && shOf(id) === sh)) continue;
           const c = ids.filter(id => shOf(id) === sh && !isGrade(s, id) && free_(id, d) && restN(id) > st.restDays && !saut(id, d, code))
             .sort((x, y) => restN(y) - restN(x) || rank(y) - rank(x))[0];
@@ -878,6 +880,7 @@
     }
     const regen = !!s.weeks[W];
     s.weeks[W] = { generatedAt: new Date().toISOString(), by, morning, cells, moved };
+    if (DC.length < DISPO_CODES.length) s.weeks[W].dispo2 = false;
     applySwaps(s, W);   // les échanges validés sont conservés à chaque génération
     (s.urgents || []).forEach(u => staffUrgent(s, u, null, W));   // services d'urgence / CHPG
     log(s, by, regen ? 'Régénération' : 'Génération', `Semaine du ${W} (matin : groupe ${morning})`);
@@ -915,6 +918,9 @@
     }
     return out;
   }
+
+  // DISPO attendues par créneau et par jour : 2 (DISPO + DISPO2), 1 si la semaine est un service réel importé ou générée sans DISPO2
+  const dispoNeed = wk => (!wk || wk.imported || wk.dispo2 === false ? 1 : DISPO_CODES.length);
 
   function coverage(s, W) {
     const wk = s.weeks[W];
@@ -1249,7 +1255,7 @@
         const cands = Object.keys(wk.cells).filter(id => {
           const c = wk.cells[id][d];
           if (!['DISPO2', 'DISPO', 'R'].includes(c) || s.locks[key(id, date)] || fixed[id]) return false;
-          if (vac.shift !== 'U' && shiftFor(s, id, W) !== vac.shift) return false;
+          if (vac.shift !== 'U' && !vac.ps && shiftFor(s, id, W) !== vac.shift) return false;   // PS ajoutée (ex. PS15) : les deux groupes
           if (!canHold(s, id, v)) return false;
           if (isPS(s, v) && ((isGrade(s, id) && crew.some(x => isGrade(s, x))) || (isF(s, id) && crew.some(x => isF(s, x))))) return false;
           if (c === 'R' && rests(id) <= s.settings.restDays) return false;
@@ -1332,7 +1338,7 @@
 
   const Engine = {
     BLOCKS, VACS, ALL_VACS, RESTRICTED, PS, DISPO_CODES, SPECIALS, REST_CODES, ABSENT, DAYS, GROUPS,
-    parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId, dayIdx,
+    parse, fmt, addDays, mondayOf, todayISO, key, groupOf, normId, dayIdx, dispoNeed,
     defaultState, migrate, ensureAgents, allAgents, log, addAgent, delAgent, nextFreeId, moveAgentTo,
     vacOf, isRestricted, isPS, capOf, canHold, checkDay, whoAll, extrasOn, slotsFor, slotsOn, addExtraVac, removeExtraVac,
     weekIndex, morningGroup, shiftOf, shiftFor, forcedOn,
