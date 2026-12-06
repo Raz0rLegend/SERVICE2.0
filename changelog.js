@@ -1,6 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.9.0', date: '2026-12-06',
+    items: [
+      'DISPO et DISPO2 partagées entre tous les agents, anciens compris : celui qui en a eu le moins sur les 5 dernières semaines la prend, et le collègue qui restait libre reprend sa vacation (sur 12 semaines simulées : 2 à 8 DISPO par agent au lieu de 0 à 37)',
+      'Vacations finissant à 21h45 (SR4, SR5, WURT4, WURT5, JE4, JE5) : le haut du classement en fait le moins possible (environ 1 sur 12 semaines pour le premier tiers au lieu de 2 à 3)',
+      'Effectif court dans un créneau (beaucoup de maladies) : les postes encore vides et les DISPO manquantes sont maintenant tenus par quelqu\'un qui a plus que son repos minimum, au besoin de l\'autre créneau (repos minimum entre vacations respecté) ; avant, ils pouvaient rester vides alors que des collègues avaient 4 repos',
+      'Règles du planning : précisé qu\'il y a chaque jour 1 DISPO et 1 DISPO2 le matin et l\'après-midi, et que la DISPO2 saute en premier quand il manque du monde pour donner à chacun ses jours de repos',
+    ],
+  },
+  {
     v: '1.8.9', date: '2026-12-04',
     items: [
       'Vacation imposée : l\'agent garde quand même 2 jours de repos par semaine — ses repos fixes s\'il en a, sinon deux jours qui se suivent et qui tournent d\'une semaine à l\'autre (sam.-dim., lun.-mar., mer.-jeu., jeu.-ven.) ; un collègue tient la vacation ces jours-là',
