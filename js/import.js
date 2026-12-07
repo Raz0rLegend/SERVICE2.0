@@ -6,6 +6,8 @@
    Une semaine importée n'attend qu'une DISPO par créneau (pas de DISPO2).
    Le chef de section (hors rotation, absent des feuilles) suit sa semaine type (« fixed » du fichier ou Réglages) ; un jour en HB
    (horaire de bureau) où le CPM est vide sur la feuille, il prend le CPM ; un jour prévu en CPM déjà tenu sur la feuille, il passe en HB.
+   Avant l'import, l'aperçu signale ce qui semble faux (poste en double, CPM / CPAM / JE1 vide, vacation de l'autre créneau,
+   7 jours sans repos, repos trop court) : rien n'est bloqué.
    Le fichier peut porter « fixed » : { "A1": { code, start, end, off, days: [7 codes] } } (semaine type des horaires fixes). */
 'use strict';
 PAGE_TITLES.import = 'Importer le service réel';
@@ -84,9 +86,36 @@ function impPlan(data) {
     }
     // le groupe A est-il du matin cette semaine-là (d'après ses vacations) ? À comparer avec le cycle de l'appli
     const realM = shA.M + shA.A ? (shA.M >= shA.A ? 'A' : 'B') : null;
-    weeks.push({ W, cells, locks, n, realM, chef, chefCpm, appM: E.morningGroup(state, W), exists: !!state.weeks[W] });
+    weeks.push({ W, cells, locks, n, realM, chef, chefCpm, appM: E.morningGroup(state, W), exists: !!state.weeks[W], warn: impCheck(W, cells, realM || E.morningGroup(state, W), chef) });
   });
   return { weeks, fixedNew, unknownIds: [...unknownIds], newCodes: [...newCodes], missing: [...roster].filter(id => !weeks.some(w => w.cells[id])) };
+}
+
+// contrôle de vraisemblance (erreurs de saisie ou de lecture des feuilles) : rien n'est bloqué, tout est signalé
+function impCheck(W, cells, morning, chef) {
+  const out = [], ids = Object.keys(cells), day = d => E.DAYS[d].toLowerCase() + ' ' + dm(E.addDays(W, d));
+  for (let d = 0; d < 7; d++) {
+    const date = E.addDays(W, d), by = {};
+    ids.forEach(id => { const c = cells[id][d], v = E.vacOf(state, c); if (!v) return; const k = (E.VACS[c] && E.VACS[c].of) || c; (by[k] = by[k] || []).push(id); });
+    // poste tenu par trop de monde (PS : 2, autres : 1)
+    Object.keys(by).forEach(v => { const v_ = E.vacOf(state, v); if (!v_ || v_.block === 'U' || v_.block === 'H') return;
+      if (by[v].length > E.capOf(state, v)) out.push(`${day(d)} : ${v} tenu par ${by[v].length} (${by[v].join(', ')}) pour ${E.capOf(state, v)} place${E.capOf(state, v) > 1 ? 's' : ''}`); });
+    // postes de commandement et JE1 vides
+    ['CPM', 'CPAM', 'JE1'].forEach(v => { if (!by[v] && !E.removedOn(state, v, date)) out.push(`${day(d)} : personne en ${v}`); });
+  }
+  ids.forEach(id => {
+    if (id === chef) return;
+    const g = E.groupOf(id, state), sh = g === morning ? 'M' : 'A', r = cells[id];
+    // vacation de l'autre créneau (prêt à l'autre groupe, ou case mal lue)
+    const odd = r.map((c, d) => { const v = E.vacOf(state, c); return v && !(v.temp && v.ps) && (v.shift === 'M' || v.shift === 'A') && v.shift !== sh ? `${E.DAYS[d].toLowerCase()} ${c}` : null; }).filter(Boolean);
+    if (odd.length) out.push(`${id} (groupe ${g}, ${sh === 'M' ? 'matin' : 'après-midi'}) : ${odd.join(', ')} — vacation${odd.length > 1 ? 's' : ''} de l'autre créneau (prêt à l'autre groupe, ou case mal lue)`);
+    // aucun repos dans la semaine
+    if (!r.some(c => ['R', 'RC', 'CA', 'M', 'AT'].includes(c))) out.push(`${id} : 7 jours sans repos`);
+    // petit saut (repos trop court entre deux vacations)
+    for (let d = 1; d < 7; d++) { const h1 = E.vacOf(state, r[d - 1]), h2 = E.vacOf(state, r[d]);
+      if (h1 && h2 && h1.start && h2.start && E.tooShort(state, h1, h2)) out.push(`${id} : ${r[d - 1]} ${E.DAYS[d - 1].toLowerCase()} puis ${r[d]} ${E.DAYS[d].toLowerCase()} (repos trop court)`); }
+  });
+  return out;
 }
 
 function viewImport() {
@@ -98,7 +127,7 @@ function viewImport() {
   const { name, plan } = impFile;
   if (plan.error) return h + `<div class="card"><h2>⚠ Fichier refusé</h2><p class="hint">${esc(name)} : ${esc(plan.error)}</p></div>`;
   h += `<div class="card"><h2>${esc(name)}</h2><ul class="list">${plan.weeks.map(w => `<li><span><b>Semaine du ${dmy(w.W)}</b> · ${w.n} fonctionnaires · ${w.locks.length} repos verrouillés
-      <br><small>${w.exists ? 'remplace la semaine déjà générée' : 'semaine pas encore générée'}${w.realM && w.realM !== w.appM ? ` — ⚠ matin : groupe ${w.realM} dans le service réel, groupe ${w.appM} dans l'appli (vérifie Réglages → Cycle)` : ''}${w.chef ? `<br>${esc(w.chef)} : CPM ${w.chefCpm.length ? w.chefCpm.map(d => E.DAYS[d].toLowerCase()).join(', ') : 'aucun jour'} (semaine type, ou CPM vide sur la feuille)` : ''}</small></span></li>`).join('')}</ul>
+      <br><small>${w.exists ? 'remplace la semaine déjà générée' : 'semaine pas encore générée'}${w.realM && w.realM !== w.appM ? ` — ⚠ matin : groupe ${w.realM} dans le service réel, groupe ${w.appM} dans l'appli (vérifie Réglages → Cycle)` : ''}${w.warn.length ? `<br><span class="warnc">⚠ À vérifier sur la feuille (${w.warn.length}) :</span><br>${w.warn.map(esc).join('<br>')}` : '<br>✓ Aucune incohérence détectée'}${w.chef ? `<br>${esc(w.chef)} : CPM ${w.chefCpm.length ? w.chefCpm.map(d => E.DAYS[d].toLowerCase()).join(', ') : 'aucun jour'} (semaine type, ou CPM vide sur la feuille)` : ''}</small></span></li>`).join('')}</ul>
     ${Object.keys(plan.fixedNew).length ? `<p class="hint">Semaine type enregistrée dans Réglages → Hors rotation : ${Object.keys(plan.fixedNew).map(id => { const f = plan.fixedNew[id]; return `<b>${esc(id)}</b> ${f.days ? f.days.map((c, d) => E.DAYS[d].toLowerCase() + ' ' + esc(c)).join(', ') : ''} (${esc(f.code)} ${esc(f.start)}–${esc(f.end)})`; }).join(' · ')}.</p>` : ''}
     ${plan.unknownIds.length ? `<p class="hint">⚠ Indicatifs absents de l'effectif de l'appli, ignorés : <b>${plan.unknownIds.map(esc).join(', ')}</b>. Crée-les (Réglages → Effectif) puis recharge le fichier si besoin.</p>` : ''}
     ${plan.missing.length ? `<p class="hint">Dans l'appli mais pas dans le fichier (ligne inchangée, ou repos si la semaine n'existe pas) : ${plan.missing.map(esc).join(', ')}.</p>` : ''}
@@ -157,3 +186,4 @@ Object.assign(ACTIONS, {
     if (dispo2 == null && imp.length && !confirm(`${imp.map(dm).join(', ')} : service réel importé. Le remplacer par un tirage de l'appli (en brouillon) ?`)) return;
     return base(weeks, label, dispo2);
   }; }
+addCss(`.warnc { color: var(--warn); font-weight: 600; }`);

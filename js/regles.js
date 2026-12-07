@@ -9,6 +9,7 @@ function rulesFold(s) {
       'Groupes A et B alternent chaque semaine : matin (05h00–13h00) et après-midi (13h00–20h00), selon le lundi de référence du cycle.',
       'Chaque jour : 1 DISPO et 1 DISPO2 le matin, 1 DISPO et 1 DISPO2 l\'après-midi ; tous les autres non employés sont en repos. La DISPO2 est demandée à chaque génération (avec ou sans) ; un service réel importé n\'en a pas.',
       'La DISPO2 n\'est pas essentielle : le repos minimum passe avant elle. S\'il manque du monde pour donner à chacun ses jours de repos, c\'est la DISPO2 qui saute en premier (puis la DISPO), avant toute vacation.',
+      'Service d\'ordre prévu au planning (ex. SOMAT) : compté comme un jour de travail ; ceux qui y vont le font à la place d\'une vacation, pas sur un repos. Gradés demandés pris après CPM / CPAM et PS, agents parmi les moins prioritaires du jour.',
       'Créneau trop court (maladies…) : les postes vides puis les DISPO sont tenus par ceux qui ont plus que leur repos minimum, au besoin de l\'autre créneau, sans petit saut.',
       'Les DISPO tournent entre tous les agents, anciens compris : celui qui en a eu le moins sur les 5 dernières semaines la prend.',
       `Toutes les vacations permanentes sont pourvues ; quand l'effectif ne suffit pas, ${esc(drop)} sont retirées en premier.`,
