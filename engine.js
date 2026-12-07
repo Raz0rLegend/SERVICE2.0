@@ -429,9 +429,21 @@
     const fixedCode = (id, date) => { const L = s.locks[key(id, date)]; return L ? L.code : (forcedAt(id, dayIdx(W, date)) || (sickOn(s, id, date) ? null : fixedDay(s, id, dayIdx(W, date)))); };
     const ext = { M: [{}, {}, {}, {}, {}, {}, {}], A: [{}, {}, {}, {}, {}, {}, {}] };
     ['M', 'A'].forEach(sh => pools[sh].forEach(({ id }) => {
-      for (let d = 0; d < 7; d++) { const v = vacOf(s, fixedCode(id, addDays(W, d))); if (v && v.shift !== sh) ext[v.shift][d][v.id] = (ext[v.shift][d][v.id] || 0) + 1; }
+      for (let d = 0; d < 7; d++) { const v = vacOf(s, fixedCode(id, addDays(W, d))); if (v && ext[v.shift] && v.shift !== sh) ext[v.shift][d][v.id] = (ext[v.shift][d][v.id] || 0) + 1; }
     }));
 
+    // services d'ordre prévus au planning (ex. SOMAT) : comptés dans les jours de travail de la semaine, pas pris sur les repos.
+    // « Pris parmi » un créneau : tout pour ce créneau ; sinon partagé entre matin et après-midi (le matin prend l'arrondi).
+    const planOn = (d, sh) => {
+      const date = addDays(W, d), out = [];
+      (s.urgents || []).filter(u => u.plan && u.from <= date && date <= uEnd(u)).forEach(u => {
+        const nA = u.nA != null ? +u.nA || 0 : +u.n || 0, nG = u.nA != null ? +u.nG || 0 : 0;
+        const part = n => (u.shift === 'M' || u.shift === 'A' ? (u.shift === sh ? n : 0) : sh === 'M' ? Math.ceil(n / 2) : Math.floor(n / 2));
+        const x = { code: u.code, a: part(nA), g: part(nG) };
+        if (x.a || x.g) out.push(x);
+      });
+      return out;
+    };
     for (const shift of ['M', 'A']) {
       const order = pools[shift].sort((a, b) => a.r - b.r).map(x => x.id);
       const n = order.length;
@@ -557,7 +569,8 @@
       };
       // gradés : CPM / CPAM + les PS réservés aux gradés (PS1, PS4…) ; les autres PS sont tenus par deux agents
       //          un gradé travaille ses jours habituels (gradeDays) : les jours en plus, il tient un PS2 / PS3 à la place d'un agent
-      const gNeed = d => restricted(d).length + gpsSlots(d).length;
+      const planA = d => planOn(d, shift).reduce((t, x) => t + x.a, 0), planG = d => planOn(d, shift).reduce((t, x) => t + x.g, 0);
+      const gNeed = d => restricted(d).length + gpsSlots(d).length + planG(d);
       const gDays = Math.max(0, +(st.gradeDays != null ? st.gradeDays : 4));
       // jours que chaque gradé peut encore faire cette semaine (maladie, congés, verrous et repos minimum déduits)
       const want = grades.reduce((t, id) => t + Math.min(gDays, Math.max(0, grid[id].filter(c => c === null).length - Math.max(0, st.restDays - grid[id].filter(c => REST_CODES.has(c)).length))), 0);
@@ -565,9 +578,9 @@
       let ex = Math.max(0, want - [0, 1, 2, 3, 4, 5, 6].reduce((t, d) => t + gNeed(d), 0)), more = true;
       while (ex > 0 && more) { more = false; for (let k = 0; k < 7 && ex > 0; k++) { const d = mod(k + wi * 5, 7); if (gExtra[d] < psSlots(d).length - gpsSlots(d).length) { gExtra[d]++; ex--; more = true; } } }
       const gShort = pick(grades, d => gNeed(d) + gExtra[d], d => restricted(d).length);
-      const gOnPS = d => Math.max(0, gNeed(d) + gExtra[d] - gShort[d] - restricted(d).length);
+      const gOnPS = d => Math.max(0, gNeed(d) + gExtra[d] - gShort[d] - restricted(d).length - planG(d));
       const minF = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
-      pick(agents, d => 2 * psSlots(d).length - Math.min(gOnPS(d), psSlots(d).length) + others(d).length + DC.length, null, d => psSlots(d).length ? minF : 0);
+      pick(agents, d => 2 * psSlots(d).length - Math.min(gOnPS(d), psSlots(d).length) + others(d).length + DC.length + planA(d), null, d => psSlots(d).length ? minF : 0);
       order.forEach(id => grid[id].forEach((c, d) => { if (c === null) grid[id][d] = 'R'; }));
 
       // 3. Attribution journalière : ancienneté (+ bonus gradé) avec une part d'aléatoire
@@ -610,7 +623,21 @@
           const c = gW.find(id => grid[id][d] === 'W' && (!isF(s, id) || !(holders[v] || []).some(x => isF(s, x))));
           if (c && free(v) > 0) put(c, v);
         }
+        // b') services d'ordre prévus : les gradés demandés (après CPM / CPAM et PS), puis les agents, les moins prioritaires
+        //     de la journée d'abord (les plus anciens gardent les vacations habituelles) ; jamais de petit saut
+        const plan = planOn(d, shift);
+        const soOk = (id, code) => { const h = hoursFor(s, id, W, code);
+          return !tooShort(s, d > 0 ? hoursFor(s, id, W, grid[id][d - 1] || '') : hoursAt(s, id, addDays(W, -1)), h)
+            && !(d < 6 && grid[id][d + 1] && grid[id][d + 1] !== 'W' && tooShort(s, h, hoursFor(s, id, W, grid[id][d + 1]))); };
+        for (const x of plan) {
+          let ng = x.g - order.filter(id => grid[id][d] === x.code && isGrade(s, id)).length;
+          for (const id of gW.slice().reverse()) { if (ng <= 0) break; if (grid[id][d] === 'W' && soOk(id, x.code)) { grid[id][d] = x.code; ng--; } }
+        }
         gW.forEach(id => { if (grid[id][d] === 'W') grid[id][d] = 'R'; });   // jamais de gradé en DISPO
+        for (const x of plan) {
+          let na = x.a - order.filter(id => grid[id][d] === x.code && !isGrade(s, id)).length;
+          for (const id of aW.slice().reverse()) { if (na <= 0) break; if (grid[id][d] === 'W' && soOk(id, x.code)) { grid[id][d] = x.code; na--; } }
+        }
         // c) agents : places restantes par priorité (2e équipier des PS : jamais 2 filles, jamais 2 gradés)
         //    SBM / MV : si possible, pas deux jours d'affilée pour le même agent
         const prevCode = id => d > 0 ? grid[id][d - 1] : (prevWk && prevWk.cells[id] ? prevWk.cells[id][6] : null);
@@ -1361,7 +1388,7 @@
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
     sickOn, sickCode, bridgeDays, applyBridge, addSick, endSick, delSick, swapIds,
-    sautWith, swapSaut, cellAt, wishOn, wishStats,
+    sautWith, swapSaut, cellAt, wishOn, wishStats, tooShort,
     OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd, fillGaps, usedDays, balance, setBalance,
     ARCH_KEEP, archCutoff, archiveSlice, archiveApply,
   };
