@@ -288,6 +288,8 @@ function viewUrgence() {
         <label class="f">Gradés<input type="number" id="ugNG" min="0" max="20" value="0"></label>
       </div>
       <label class="f">Pris parmi<select id="ugPool"><option value="*">Tous les fonctionnaires en repos</option><option value="M">Le groupe du matin</option><option value="A">Le groupe de l'après-midi</option></select></label>
+      <label class="chk"><input type="checkbox" id="ugPlan"> Prévu au planning (service d'ordre connu à l'avance, ex. SOMAT)</label>
+      <p class="hint">Coché : la génération le compte comme un jour de travail normal (les fonctionnaires y vont à la place d'une vacation, pas sur un repos) ; « Tous » est partagé entre le matin et l'après-midi. Régénère la semaine si elle est déjà faite.</p>
     </div>
     <div id="ugChpg" hidden>
       <label class="f">Agents par créneau (matin et après-midi)<input type="number" id="ugN" min="1" max="10" value="1"></label>
@@ -299,7 +301,7 @@ function viewUrgence() {
   const isChpg = u => !!E.OCC[u.code];
   const who = u => u.nA != null ? `${u.nA} agent(s)${+u.nG ? ' + ' + u.nG + ' gradé(s)' : ''}` : `${u.n}/jour`;
   const when = u => u.from === u.to ? 'le ' + dmy(u.from) : u.to ? `du ${dmy(u.from)} au ${dmy(u.to)}` : `depuis le ${dmy(u.from)} — <b>en cours</b>`;
-  const li = u => `<li class="rq"><span><b>${esc(u.name || u.code)}</b> · ${u.start}–${u.end} · ${who(u)}<br><small>${when(u)} — par ${esc(u.by || '')}</small><br><small>${staffed(u)}</small>
+  const li = u => `<li class="rq"><span><b>${esc(u.name || u.code)}</b> · ${u.start}–${u.end} · ${who(u)}${u.plan ? ' · prévu au planning' : ''}<br><small>${when(u)} — par ${esc(u.by || '')}</small><br><small>${staffed(u)}</small>
     ${isChpg(u) && E.uEnd(u) >= today ? `<span class="row" style="margin:6px 0 0"><input type="date" id="ugEndD${u.i}" value="${u.to || today}" style="width:auto;padding:6px"><button class="btn small" data-act="endurg" data-i="${u.i}">Terminer</button></span>` : ''}</span>
     <span class="rqb"><button class="btn small" data-act="restaff" data-i="${u.i}">Compléter</button><button class="btn small danger" data-act="delurg" data-i="${u.i}">Suppr.</button></span></li>`;
   h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(li).join('') || '<li><small>Aucun.</small></li>'}</ul></div>`;
@@ -611,7 +613,7 @@ Object.assign(ACTIONS, {
     if (E.VACS[code] || E.SPECIALS[code] || E.OCC[code] || state.extraVacs.some(x => x.id === code) || (state.urgents || []).some(x => x.code === code && x.from <= from && from <= E.uEnd(x))) return toast('Ce nom est déjà utilisé ce jour-là');
     const start = $('#ugStart').value, end = $('#ugEnd').value;
     if (!start || !end) return toast('Horaires manquants');
-    const u = { code, name: $('#ugCode').value.trim(), from, to: from, start, end, n: nA + nG, nA, nG, shift: $('#ugPool').value, by: by(), at: new Date().toISOString() };
+    const u = { code, name: $('#ugCode').value.trim(), from, to: from, start, end, n: nA + nG, nA, nG, shift: $('#ugPool').value, plan: !!($('#ugPlan') && $('#ugPlan').checked), by: by(), at: new Date().toISOString() };
     const short = E.addUrgent(state, u, by());
     commit(`Service d'urgence ${u.name}`); render();
     toast(short.length ? `${u.name} créé — ⚠ ${short.join(' · ')}` : `${u.name} créé : ${nA} agent(s)${nG ? ' et ' + nG + ' gradé(s)' : ''}`);
