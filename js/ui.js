@@ -268,6 +268,8 @@ function viewOps() {
       if (!crew.length) { r += `<td class="cell unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`; continue; }
       // JE1 tenu en horaire week-end (JE1WE, 07h45 – 15h15) : « WE » à côté de l'indicatif
       if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, wk.cells[crew[0]][d] !== v ? `${crew[0]} · WE` : crew[0], cls); continue; }
+      // beaucoup de monde sur une même vacation (service d'ordre, mission express) : repliée en « 14 ▸ », dépliée en grille de 2 colonnes
+      if (crew.length > 4) { r += `<td class="cell crew many"><details><summary>${crew.length} <small>fonct.</small></summary><div class="mgrid">${crew.map(id => crewSpan(id, W, d, cls)).join('')}</div></details></td>`; continue; }
       r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}">${crew.map(id => crewSpan(id, W, d, cls)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</span>` : ''}</td>`;
     }
     return r + '</tr>';
@@ -633,3 +635,11 @@ Object.assign(ACTIONS, {
   bell() { closeMenu(); ui.page = 'notifs'; render(); },
   plus() { closeMenu(); ui.page = 'newreq'; render(); },
 });
+// cellule à beaucoup de monde (services d'ordre…) : repliée, elle ne prend que la largeur de « 14 fonct. »
+addCss(`.cell.crew.many { white-space: normal; vertical-align: top; }
+.cell.crew.many summary { cursor: pointer; list-style: none; font-weight: 600; padding: 2px 4px; }
+.cell.crew.many summary::-webkit-details-marker { display: none; }
+.cell.crew.many summary::before { content: '▸ '; font-size: .8em; opacity: .7; }
+.cell.crew.many details[open] summary::before { content: '▾ '; }
+.cell.crew.many summary small { opacity: .7; font-weight: 400; }
+.cell.crew.many .mgrid { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; }`);
