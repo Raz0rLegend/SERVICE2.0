@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.9.6', date: '2026-12-07',
+    items: [
+      'Services d\'ordre prévus au planning (ex. SOMAT) : dans « Services d\'urgence », case « Prévu au planning ». La génération le compte comme un jour de travail normal : les fonctionnaires y vont à la place d\'une vacation, pas sur leurs repos. Gradés après CPM / CPAM et PS ; « Tous » est partagé entre le matin et l\'après-midi',
+      'Import du service réel : l\'aperçu signale ce qui semble faux avant de publier (poste tenu par trop de monde, CPM / CPAM / JE1 vide, vacation de l\'autre créneau — prêt ou case mal lue —, 7 jours sans repos, repos trop court)',
+    ],
+  },
+  {
     v: '1.9.5', date: '2026-12-06',
     items: [
       'Ligne JE1 : quand le JE1 est tenu en horaire week-end / férié / vacances (JE1WE, 07h45 – 15h15), « WE » s\'affiche à côté de l\'indicatif ; sur la feuille de service, l\'horaire est précisé entre parenthèses',
