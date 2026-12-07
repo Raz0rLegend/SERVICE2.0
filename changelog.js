@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.9.7', date: '2026-12-07',
+    items: [
+      'Tableau : une case tenue par plus de 4 personnes (ex. SOMAT) est repliée en « ▸ 14 fonct. » pour ne plus élargir toute la colonne ; on la touche pour voir les indicatifs en grille de 2 colonnes',
+    ],
+  },
+  {
     v: '1.9.6', date: '2026-12-07',
     items: [
       'Services d\'ordre prévus au planning (ex. SOMAT) : dans « Services d\'urgence », case « Prévu au planning ». La génération le compte comme un jour de travail normal : les fonctionnaires y vont à la place d\'une vacation, pas sur leurs repos. Gradés après CPM / CPAM et PS ; « Tous » est partagé entre le matin et l\'après-midi',
