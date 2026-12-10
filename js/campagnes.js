@@ -64,6 +64,7 @@ window.Camp = (() => {
       .sort((a, b) => (a.to < today()) - (b.to < today()) || a.from.localeCompare(b.from));
     if (!list.length) h += `<div class="card empty">Aucune campagne${isGrade() ? '' : ' en cours pour toi'}.</div>`;
     list.forEach(c => { h += isGrade() ? cardGrade(c) : cardAgent(c); });
+    if (isGrade() && Sync.tk()) h += `<div class="actions" style="justify-content:flex-start"><button class="btn small" data-act="cprecup">Récupérer une campagne supprimée…</button></div>`;
     return h;
   }
   const head = (c, plus) => `<div class="cphead"><b>${esc(c.title)}</b><span class="cpst cpst-${status(c).replace(/\W/g, '')}">${status(c)}</span>${plus || ''}</div>
@@ -173,11 +174,56 @@ window.Camp = (() => {
       const c = byId(el.dataset.c); if (!c || !confirm(`Clôturer « ${c.title} » aujourd'hui ?`)) return;
       c.to = today() < c.from ? c.from : today(); E.log(state, by(), 'Campagne', `${c.title} clôturée`); commit(`Campagne ${c.title} clôturée`); render();
     },
+    // « Supprimer » : on propose d'abord de clôturer (l'archive et les statistiques sont gardées)
     cpdelc(el) {
       const c = byId(el.dataset.c); if (!c) return;
-      if (!confirm(`Supprimer « ${c.title} » et toutes ses déclarations (archive comprise) ?`)) return;
+      const ended = c.to < today(), n = okReps(c).length;
+      openModal(`<h3>${esc(c.title)}</h3>
+        <p>${ended ? 'Cette campagne est terminée : elle reste consultable avec son archive et ses statistiques.' : 'Tu veux arrêter la campagne ou l\'effacer ?'}</p>
+        <ul class="list">
+          <li><span><b>${ended ? 'La garder' : 'Clôturer aujourd\'hui'}</b><br><small>${ended ? 'Rien ne change.' : 'Les agents ne peuvent plus déclarer ; l\'archive et les statistiques restent consultables (export .csv possible).'}</small></span></li>
+          <li><span><b>Supprimer définitivement</b><br><small>La campagne, ses ${n} déclaration${n > 1 ? 's' : ''} validée${n > 1 ? 's' : ''} et ses statistiques sont effacées pour tout le monde.</small></span></li></ul>
+        <div class="actions"><button class="btn" data-act="close">Annuler</button>
+          <button class="btn danger" data-act="cpdelgo" data-c="${c.id}">Supprimer définitivement</button>
+          ${ended ? '<button class="btn primary" data-act="close">La garder</button>' : `<button class="btn primary" data-act="cpendgo" data-c="${c.id}">Clôturer aujourd'hui</button>`}</div>`);
+    },
+    cpendgo(el) {
+      const c = byId(el.dataset.c); if (!c) return closeModal();
+      c.to = today() < c.from ? c.from : today(); E.log(state, by(), 'Campagne', `${c.title} clôturée`); commit(`Campagne ${c.title} clôturée`);
+      closeModal(); render(); toast('Campagne clôturée : archive et statistiques gardées');
+    },
+    cpdelgo(el) {
+      const c = byId(el.dataset.c); if (!c) return closeModal();
+      if (!confirm(`Effacer définitivement « ${c.title} », ses déclarations et ses statistiques ?`)) return;
       state.campaigns = camps().filter(x => x !== c); state.campReports = reps().filter(r => r.camp !== c.id);
-      E.log(state, by(), 'Campagne', `${c.title} supprimée`); commit(`Campagne ${c.title} supprimée`); render();
+      E.log(state, by(), 'Campagne', `${c.title} supprimée`); commit(`Campagne ${c.title} supprimée`); closeModal(); render();
+    },
+    // campagnes supprimées : retrouvées dans l'historique des données partagées (version juste avant la suppression)
+    async cprecup() {
+      openModal('<h3>Campagnes supprimées</h3><p class="hint">Recherche dans l\'historique des données partagées…</p>');
+      try {
+        const r = await Sync.api(`commits?sha=${REPO.branch}&path=${REPO.path}&per_page=100`);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const dels = (await r.json()).filter(x => /^Campagne .+ supprimée/.test(x.commit.message) && x.parents && x.parents[0]);
+        const have = new Set(camps().map(c => c.id)), found = [];
+        for (const x of dels.slice(0, 15)) {
+          const f = await Sync.api(`contents/${REPO.path}?ref=${x.parents[0].sha}`, { headers: { Accept: 'application/vnd.github.raw' } });
+          if (!f.ok) continue;
+          const old = await Crypt.decrypt(JSON.parse(await f.text()));
+          (old.campaigns || []).filter(c => !have.has(c.id) && !found.some(y => y.c.id === c.id))
+            .forEach(c => found.push({ c, reps: (old.campReports || []).filter(q => q.camp === c.id), at: x.commit.author.date }));
+        }
+        ui.cpFound = found;
+        openModal(`<h3>Campagnes supprimées</h3>${found.length ? `<ul class="list">${found.map((y, i) => `<li><span><b>${esc(y.c.title)}</b><br><small>du ${dmy(y.c.from)} au ${dmy(y.c.to)} · ${y.reps.filter(q => q.status === 'ok').length} déclaration(s) validée(s) · supprimée le ${fmtDT(y.at)}</small></span>
+          <button class="btn small primary" data-act="cprestore" data-i="${i}">Restaurer</button></li>`).join('')}</ul>` : '<p class="hint">Aucune campagne supprimée retrouvée dans l\'historique récent.</p>'}
+          <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
+      } catch (e) { openModal(`<h3>Campagnes supprimées</h3><p class="hint">Recherche impossible (${esc(e.message)}).</p><div class="actions"><button class="btn" data-act="close">Fermer</button></div>`); }
+    },
+    cprestore(el) {
+      const y = (ui.cpFound || [])[+el.dataset.i]; if (!y || byId(y.c.id)) { closeModal(); return render(); }
+      camps().push(y.c); const ids = new Set(reps().map(q => q.id)); y.reps.forEach(q => { if (!ids.has(q.id)) reps().push(q); });
+      E.log(state, by(), 'Campagne', `${y.c.title} restaurée`); commit(`Campagne ${y.c.title} restaurée`);
+      closeModal(); render(); toast(`« ${y.c.title} » restaurée avec ses déclarations`);
     },
     cpcsv(el) {
       const c = byId(el.dataset.c); if (!c) return;
