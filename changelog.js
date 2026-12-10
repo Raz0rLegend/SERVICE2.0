@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.9.9', date: '2026-12-10',
+    items: [
+      'Campagnes : « Supprimer » ouvre d\'abord un choix — clôturer aujourd\'hui (archive et statistiques gardées) ou supprimer définitivement (avec une seconde confirmation) ; une campagne déjà terminée propose de la garder',
+      'Campagnes : nouveau bouton « Récupérer une campagne supprimée… » en bas de page (gradés) ; il retrouve les campagnes effacées dans l\'historique des données partagées et les restaure avec leurs déclarations',
+    ],
+  },
+  {
     v: '1.9.8', date: '2026-12-10',
     items: [
       'Équité sur grand écran : réglages en bandeau, tableau sur toute la largeur (plus de colonne étroite avec défilement sur le côté), explication sous chaque titre de colonne, lignes alternées et survol ; rien ne change sur téléphone',
