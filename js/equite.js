@@ -58,7 +58,7 @@ function viewEquite() {
   const { weeks, rows, stats } = eqData();
   const sorted = rows.slice().sort((a, b) => (eq.sort === 'rank' ? a.rank - b.rank : (a[eq.sort] - b[eq.sort]) || a.rank - b.rank) * eq.dir);
   const flag = (k, r) => { const s = stats[k]; if (!s.sd) return ''; const z = (s.norm(r) - s.m) / s.sd; return z >= 1.5 ? 'hi' : z <= -1.5 ? 'lo' : ''; };
-  const head = (k, lbl, tip) => `<th data-act="eqsort" data-k="${k}" title="${esc(tip)}" class="${eq.sort === k ? 'on' : ''}">${lbl}${eq.sort === k ? (eq.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`;
+  const head = (k, lbl, tip) => `<th data-act="eqsort" data-k="${k}" title="${esc(tip)}" class="${eq.sort === k ? 'on' : ''}">${lbl}${eq.sort === k ? (eq.dir > 0 ? ' ↑' : ' ↓') : ''}<small class="eqd">${esc(tip)}</small></th>`;
   let h = `<div class="card"><div class="row">
       ${E.GROUPS.map(g => `<button class="btn ${eq.group === g ? 'on' : ''}" data-act="eqgrp" data-g="${g}">Groupe ${g}</button>`).join('')}
       <button class="btn ${eq.grades ? 'on' : ''}" data-act="eqgr">${eq.grades ? 'Gradés' : 'Agents'}</button>
@@ -77,7 +77,22 @@ PAGES.equite = viewEquite;
 
 addCss(`.eqwrap { max-height: 72vh; overflow: auto; } .grid.eq th[data-act] { cursor: pointer; white-space: nowrap; } .grid.eq th.on { color: var(--chrome); }
   .grid.eq td.hi, .eqhi { background: rgba(245,150,40,.28); } .grid.eq td.lo, .eqlo { background: rgba(80,150,255,.25); }
-  .eqhi, .eqlo { padding: 0 5px; border-radius: 4px; } .grid.eq th small { opacity: .55; font-weight: 400; } .grid.eq tr.avg td, .grid.eq tr.avg th { font-weight: 700; border-top: 2px solid var(--line, #555); }`);
+  .eqhi, .eqlo { padding: 0 5px; border-radius: 4px; } .grid.eq th small { opacity: .55; font-weight: 400; } .grid.eq thead small.eqd { display: none; } .grid.eq tr.avg td, .grid.eq tr.avg th { font-weight: 700; border-top: 2px solid var(--line, #555); }
+  /* grand écran : réglages en bandeau, tableau sur toute la largeur (plus de colonne étroite avec défilement sur le côté) */
+  @media (min-width: 1200px) and (hover: hover) {
+    #page[data-p=equite] .body { column-width: auto; columns: auto; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; align-content: flex-start; }
+    #page[data-p=equite] .body > .card { margin: 0; flex: 1 1 600px; }
+    #page[data-p=equite] .body > .card .row { align-items: flex-end; } #page[data-p=equite] .body > .card .row label.f { flex: 0 0 240px; }
+    #page[data-p=equite] .body > .actions { margin: 0; flex: 0 0 auto; }
+    #page[data-p=equite] .body > .eqwrap { order: 3; flex: 1 1 100%; max-height: calc(100vh - 230px); }
+    .grid.eq { table-layout: fixed; }
+    .grid.eq th, .grid.eq td { min-width: 0; padding: 9px 6px; }
+    .grid.eq thead small.eqd { display: block; font-size: 11px; font-weight: 400; opacity: .6; white-space: normal; line-height: 1.2; margin-top: 2px; }
+    .grid.eq .sticky { width: 130px; text-align: left; padding-left: 14px; }
+    .grid.eq tbody tr:nth-child(even) td, .grid.eq tbody tr:nth-child(even) th { background-color: rgba(255,255,255,.035); }
+    .grid.eq tbody tr:hover td, .grid.eq tbody tr:hover th { background-color: rgba(255,255,255,.09); }
+    .grid.eq tbody tr:hover td.hi { background: rgba(245,150,40,.4); } .grid.eq tbody tr:hover td.lo { background: rgba(80,150,255,.37); }
+  }`);
 
 HOOKS.drawerGestion.push(go => go('equite', 'list', 'Équité (PS, week-ends, repos)'));
 
