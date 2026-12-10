@@ -12,8 +12,10 @@ window.Camp = (() => {
   const today = () => E.todayISO();
   const byId = id => camps().find(c => c.id === id);
   const forMe = c => !c.agents || !c.agents.length || c.agents.includes(ui.me);       // campagne qui concerne l'agent
-  const active = c => c.from <= today() && today() <= c.to;
-  const status = c => c.to < today() ? 'terminée' : c.from > today() ? 'à venir' : 'en cours';
+  // clôturée (c.closed) : plus de déclaration possible, même si la date de fin est aujourd'hui
+  const active = c => !c.closed && c.from <= today() && today() <= c.to;
+  const status = c => c.closed ? 'clôturée' : c.to < today() ? 'terminée' : c.from > today() ? 'à venir' : 'en cours';
+  const over = c => !!c.closed || c.to < today();
   const okReps = c => reps().filter(r => r.camp === c.id && r.status === 'ok');
   const sum = (list, c) => { const t = {}; c.infr.forEach(i => { t[i.id] = 0; }); list.forEach(r => c.infr.forEach(i => { t[i.id] += +(r.counts[i.id] || 0); })); return t; };
   const total = t => Object.values(t).reduce((a, n) => a + n, 0);
@@ -52,8 +54,8 @@ window.Camp = (() => {
         </div>
         <label class="f">Lieu(x)</label>${rowsBox('cpPl', 'ex. Bd Princesse Charlotte', [])}
         <button class="tb blue cpadd" data-act="cpadd" data-cls="cpPl" data-ph="Autre lieu">＋ Lieu</button>
-        <label class="f">Infraction(s) constatée(s)</label>${rowsBox('cpIn', 'ex. Stationnement gênant', [])}
-        <button class="tb blue cpadd" data-act="cpadd" data-cls="cpIn" data-ph="Autre infraction">＋ Infraction</button>
+        <label class="f">Infraction(s) constatée(s)</label>${rowsBox('cpIn', 'Commence à écrire : stationnement interdit, gênant, trottoir…', [])}
+        <button class="tb blue cpadd" data-act="cpadd" data-cls="cpIn" data-ph="Autre infraction (stationnement…)">＋ Infraction</button>
         <label class="chk"><input type="checkbox" id="cpAll" checked> Tous les agents peuvent y participer</label>
         <div id="cpAgBox" hidden><label class="f">Agents intervenants</label>${rowsBox('cpAg', '', [])}
           <button class="tb blue cpadd" data-act="cpadd" data-cls="cpAg">＋ Agent</button></div>
@@ -61,7 +63,7 @@ window.Camp = (() => {
         <p class="hint">Les agents concernés voient la campagne et déclarent leur participation (équipier, jour, nombre de verbalisations par infraction). Tu valides ou refuses chaque déclaration ; seuls les gradés voient l'archive.</p>`);
     }
     const list = camps().filter(c => isGrade() || forMe(c)).filter(c => isGrade() || c.to >= E.addDays(today(), -7))
-      .sort((a, b) => (a.to < today()) - (b.to < today()) || a.from.localeCompare(b.from));
+      .sort((a, b) => over(a) - over(b) || a.from.localeCompare(b.from));
     if (!list.length) h += `<div class="card empty">Aucune campagne${isGrade() ? '' : ' en cours pour toi'}.</div>`;
     list.forEach(c => { h += isGrade() ? cardGrade(c) : cardAgent(c); });
     if (isGrade() && Sync.tk()) h += `<div class="actions" style="justify-content:flex-start"><button class="btn small" data-act="cprecup">Récupérer une campagne supprimée…</button></div>`;
@@ -104,7 +106,7 @@ window.Camp = (() => {
           <ul class="list">${ok.slice().sort((a, b) => b.date.localeCompare(a.date)).map(r => `<li><span><b>${dm(r.date)}</b> · ${crew(r).join(' + ')}<br><small>${countsTxt(c, r.counts)} — validée par ${esc(r.dec.by)}</small></span></li>`).join('')}</ul>` : '<p class="hint">Rien de validé pour l\'instant.</p>'}
       </details>
       <div class="actions">${ok.length ? `<button class="btn small" data-act="cpcsv" data-c="${c.id}">Exporter (.csv)</button>` : ''}
-        ${c.to >= today() ? `<button class="btn small" data-act="cpend" data-c="${c.id}">Clôturer aujourd'hui</button>` : ''}
+        ${!over(c) ? `<button class="btn small" data-act="cpend" data-c="${c.id}">Clôturer aujourd'hui</button>` : c.closed && c.to >= today() ? `<button class="btn small" data-act="cpreopen" data-c="${c.id}">Rouvrir</button>` : ''}
         <button class="btn small danger" data-act="cpdelc" data-c="${c.id}">Supprimer</button></div></div>`;
   }
 
@@ -172,12 +174,16 @@ window.Camp = (() => {
     async cpno(el) { const note = prompt('Motif du refus (facultatif)'); if (note === null) return; await decide(el.dataset.r, false, note.trim()); },
     cpend(el) {
       const c = byId(el.dataset.c); if (!c || !confirm(`Clôturer « ${c.title} » aujourd'hui ?`)) return;
-      c.to = today() < c.from ? c.from : today(); E.log(state, by(), 'Campagne', `${c.title} clôturée`); commit(`Campagne ${c.title} clôturée`); render();
+      c.to = today() < c.from ? c.from : today(); c.closed = new Date().toISOString(); E.log(state, by(), 'Campagne', `${c.title} clôturée`); commit(`Campagne ${c.title} clôturée`); render();
+    },
+    cpreopen(el) {
+      const c = byId(el.dataset.c); if (!c) return;
+      delete c.closed; E.log(state, by(), 'Campagne', `${c.title} rouverte`); commit(`Campagne ${c.title} rouverte`); render(); toast('Campagne rouverte');
     },
     // « Supprimer » : on propose d'abord de clôturer (l'archive et les statistiques sont gardées)
     cpdelc(el) {
       const c = byId(el.dataset.c); if (!c) return;
-      const ended = c.to < today(), n = okReps(c).length;
+      const ended = over(c), n = okReps(c).length;
       openModal(`<h3>${esc(c.title)}</h3>
         <p>${ended ? 'Cette campagne est terminée : elle reste consultable avec son archive et ses statistiques.' : 'Tu veux arrêter la campagne ou l\'effacer ?'}</p>
         <ul class="list">
@@ -189,7 +195,7 @@ window.Camp = (() => {
     },
     cpendgo(el) {
       const c = byId(el.dataset.c); if (!c) return closeModal();
-      c.to = today() < c.from ? c.from : today(); E.log(state, by(), 'Campagne', `${c.title} clôturée`); commit(`Campagne ${c.title} clôturée`);
+      c.to = today() < c.from ? c.from : today(); c.closed = new Date().toISOString(); E.log(state, by(), 'Campagne', `${c.title} clôturée`); commit(`Campagne ${c.title} clôturée`);
       closeModal(); render(); toast('Campagne clôturée : archive et statistiques gardées');
     },
     cpdelgo(el) {
@@ -274,6 +280,90 @@ window.Camp = (() => {
     .cpplus { flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--chrome); color: #111; font-size: 24px; font-weight: 700; line-height: 1; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
     .cpplus:disabled { opacity: .4; } html.jour .cpplus { background: #000; color: #eee; }`;
   addCss(CSS);
+
+  // ---------- infractions : liste de référence, proposée pendant la saisie (« Infraction(s) constatée(s) ») ----------
+  // Format proposé : « Libellé - Prévu par - Réprimé par - Montant € » ; on peut toujours écrire une infraction libre.
+  const AM07 = 'Art 3 Am 2007-256 du 27/02/2007';
+  const INFR_REF = [
+    { g: 'Stationnement interdit', note: 'Mise en fourrière possible', list: [
+      ['Stationnement interdit hors emplacement', 'CR31', 'CR207', 37.5, 'En dehors des emplacements délimités par la signalisation horizontale'],
+      ['Stationnement interdit abusif', 'CR31', 'CR207', 37.5, 'Plus de 48 h ininterrompues en un même point (marquage au sol + 2 mains courantes)'],
+      ['Stationnement interdit zone payante - refus d\'acquitter le droit', 'CR31', 'CR207', 37.5, 'IMMO 207 bis §2'],
+      ['Stationnement interdit zone payante - au-delà de la durée du droit acquitté', 'CR31', 'CR207', 37.5, ''],
+      ['Stationnement interdit zone payante - durée maximale dépassée', 'CR31', 'CR207', 37.5, ''],
+      ['Stationnement interdit zone payante - position non conforme', 'CR31', 'CR207', 37.5, 'Ex. Smart stationnée perpendiculairement'],
+      ['Stationnement (ou arrêt) interdit aux autocars de tourisme', 'Art 6/1° Am 2007-256 du 27/02/2007', 'CR207', 37.5, ''],
+      ['Stationnement interdit au-delà de la durée autorisée', AM07, 'CR207', 37.5, 'Préciser la durée max du panneau fixe (enlèvement possible)'],
+      ['Stationnement interdit aux camping-cars', 'Art 4 Am 2007-256 du 27/02/2007', 'CR207', 37.5, 'Autorisé seulement au parking des écoles de Fontvieille'],
+      ['Stationnement interdit par disque mobile', AM07, 'CR207', 37.5, 'Disque apposé depuis 48 h minimum ; inscrire l\'AM de l\'affichette'],
+      ['Stationnement interdit à l\'intérieur du cimetière', 'Art 6 Am 2004-25 du 01/04/2004', 'CP 417 §2', 100, 'Fourrière impossible'],
+      ['Stationnement interdit Parc Princesse Antoinette', 'Art 14 Am 2009-0458 du 04/02/2009', 'CP 417 §2', 100, 'Fourrière impossible'],
+    ] },
+    { g: 'Stationnement gênant', note: 'Stationnement (ou arrêt) gênant — mise en fourrière possible', list: [
+      ['Stationnement gênant sur trottoir', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant sur aire ou voie piétonne', 'CR32', 'CR207', 100, 'Ex. rue Princesse Caroline, rue Princesse Antoinette, quai Albert Ier'],
+      ['Stationnement gênant sur passage piéton', 'CR32', 'CR207', 100, 'Compte tenu de la gêne, demander l\'enlèvement'],
+      ['Stationnement gênant sur arrêt / voie de bus', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant sur emplacement livraison', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant sur emplacement P.A.M.', 'CR32', 'CR207', 100, 'Point d\'Accueil des Marchandises (Poste, Monaco-logistique)'],
+      ['Stationnement gênant sur emplacement taxi', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant sur emplacement handicapés', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant sur emplacement crèche', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant sur aire d\'autocars', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant sur emplacement cycles', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant sur emplacement deux-roues', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant sur emplacement VL', 'CR32', 'CR207', 100, 'Deux-roues à l\'arrêt ou en stationnement sur un emplacement VL'],
+      ['Stationnement gênant d\'un VL thermique sur emplacement véhicules électriques', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant d\'un VL électrique ou hybride sur emplacement véhicules électriques', 'CR 32-2', 'CR207', 100, 'Pas en charge, ou resté après la charge complète (à rajouter dans le libellé)'],
+      ['Stationnement gênant sur emplacement réservé police', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant un autre véhicule', 'CR32', 'CR207', 100, 'Empêche l\'accès ou le dégagement d\'un autre véhicule'],
+      ['Stationnement gênant devant une bouche d\'incendie', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant devant un accès souterrain', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant devant une entrée carrossable d\'immeuble', 'CR32', 'CR207', 100, ''],
+      ['Stationnement gênant en double file', 'CR32', 'CR207', 100, ''],
+    ] },
+  ];
+  const euro = n => (Number.isInteger(n) ? String(n) : n.toFixed(2)) + '€';
+  const infrTxt = r => `${r[0]} - ${r[1]} - ${r[2]} - ${euro(r[3])}`;
+  const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(ou arret\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  // proposition : la saisie est le début d'une famille (« stationnement int… ») ou des mots du libellé (« trottoir », « bus »)
+  function infrSug(q) {
+    const n = norm(q), words = n.split(' ').filter(Boolean), out = [];
+    INFR_REF.forEach(grp => {
+      const gn = norm(grp.g);
+      const items = grp.list.filter(r => {
+        if (!n) return false;
+        const ln = norm(r[0]);
+        return ln.startsWith(n) || gn.startsWith(n) || words.every(w => ln.includes(w));
+      });
+      if (items.length || (!n)) out.push({ grp, items: n ? items : [] });
+    });
+    return out;
+  }
+  function showSug(inp) {
+    const row = inp.closest('.carow'); if (!row) return;
+    let box = row.nextElementSibling && row.nextElementSibling.classList.contains('cpsug') ? row.nextElementSibling : null;
+    const res = infrSug(inp.value);
+    if (!res.length || (inp.value.trim() && !res.some(x => x.items.length)) || INFR_REF.some(g => g.list.some(r => infrTxt(r) === inp.value))) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'cpsug'; row.after(box); }
+    box.innerHTML = res.map(({ grp, items }) => `<div class="cpsg">${esc(grp.g)} <small>${items.length ? items.length + ' · ' : ''}${esc(grp.note)}</small></div>${
+      items.length ? items.map(r => `<button type="button" class="cpsi" data-act="cpsugpick" data-v="${esc(infrTxt(r))}"><b>${esc(r[0])}</b><span>${esc(r[1])} · ${esc(r[2])} · ${euro(r[3])}</span>${r[4] ? `<small>${esc(r[4])}</small>` : ''}</button>`).join('')
+        : `<button type="button" class="cpsi cpsg2" data-act="cpsugfam" data-v="${esc(grp.g)}">Voir les ${grp.list.length} « ${esc(grp.g.toLowerCase())} » ›</button>`}`).join('');
+  }
+  document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('cpIn')) showSug(e.target); });
+  document.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('cpIn')) showSug(e.target); });
+  document.addEventListener('click', e => { if (!e.target.closest('.cpsug, .cpIn')) document.querySelectorAll('.cpsug').forEach(b => b.remove()); });
+  Object.assign(actions, {
+    cpsugpick(el) { const box = el.closest('.cpsug'), inp = box && box.previousElementSibling && box.previousElementSibling.querySelector('.cpIn'); if (!inp) return; inp.value = el.dataset.v; box.remove(); },
+    cpsugfam(el) { const box = el.closest('.cpsug'), inp = box && box.previousElementSibling && box.previousElementSibling.querySelector('.cpIn'); if (!inp) return; inp.value = el.dataset.v + ' '; inp.focus(); showSug(inp); },
+  });
+  addCss(`.cpsug { margin: -2px 0 8px; border: 1px solid var(--line, #444); border-radius: 12px; background: var(--card2); max-height: 320px; overflow: auto; }
+    .cpsg { position: sticky; top: 0; z-index: 1; padding: 7px 12px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; background: var(--card2); border-bottom: 1px solid var(--line, #444); }
+    .cpsg small { text-transform: none; font-weight: 400; opacity: .65; letter-spacing: 0; }
+    .cpsi { display: block; width: 100%; text-align: left; padding: 8px 12px 8px 22px; border: 0; border-bottom: 1px solid var(--line, #333); background: none; color: inherit; font: inherit; cursor: pointer; }
+    .cpsi:hover, .cpsi:focus { background: rgba(255,255,255,.07); } .cpsi b { display: block; font-size: 14px; font-weight: 600; }
+    .cpsi span { font-size: 12.5px; opacity: .8; } .cpsi small { display: block; font-size: 11.5px; opacity: .6; margin-top: 1px; }
+    .cpsg2 { font-size: 13.5px; opacity: .85; } html.jour .cpsi:hover { background: rgba(0,0,0,.06); }`);
 
   // ---------- branchement sur l'appli ----------
   PAGE_TITLES.campagnes = 'Campagnes';
