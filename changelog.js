@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.0.0', date: '2026-12-10',
+    items: [
+      'Campagnes : en saisissant une infraction, l\'appli propose la liste de référence par famille — « Stationnement interdit » (12) et « Stationnement gênant » (21) — dès les premiers mots (ou un mot du libellé : trottoir, bus, taxi…) ; un toucher remplit « Libellé - Prévu par - Réprimé par - Montant » (ex. Stationnement gênant sur trottoir - CR32 - CR207 - 100€), avec le commentaire utile sous chaque infraction ; une infraction libre reste possible',
+      'Campagnes : « Clôturer » marque vraiment la campagne « clôturée » (avant, clôturée le jour même, elle restait « en cours » jusqu\'au soir) ; plus aucune déclaration possible, bouton « Rouvrir » le jour même si besoin',
+    ],
+  },
+  {
     v: '1.9.9', date: '2026-12-10',
     items: [
       'Campagnes : « Supprimer » ouvre d\'abord un choix — clôturer aujourd\'hui (archive et statistiques gardées) ou supprimer définitivement (avec une seconde confirmation) ; une campagne déjà terminée propose de la garder',
