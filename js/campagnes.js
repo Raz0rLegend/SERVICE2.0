@@ -281,60 +281,60 @@ window.Camp = (() => {
     .cpplus:disabled { opacity: .4; } html.jour .cpplus { background: #000; color: #eee; }`;
   addCss(CSS);
 
-  // ---------- infractions : liste de référence, proposée pendant la saisie (« Infraction(s) constatée(s) ») ----------
+  // ---------- infractions : proposées pendant la saisie (« Infraction(s) constatée(s) ») ----------
   // Format proposé : « Libellé - Prévu par - Réprimé par - Montant € » ; on peut toujours écrire une infraction libre.
-  const AM07 = 'Art 3 Am 2007-256 du 27/02/2007';
-  const INFR_REF = [
-    { g: 'Stationnement interdit', note: 'Mise en fourrière possible', list: [
-      ['Stationnement interdit hors emplacement', 'CR31', 'CR207', 37.5, 'En dehors des emplacements délimités par la signalisation horizontale'],
-      ['Stationnement interdit abusif', 'CR31', 'CR207', 37.5, 'Plus de 48 h ininterrompues en un même point (marquage au sol + 2 mains courantes)'],
-      ['Stationnement interdit zone payante - refus d\'acquitter le droit', 'CR31', 'CR207', 37.5, 'IMMO 207 bis §2'],
-      ['Stationnement interdit zone payante - au-delà de la durée du droit acquitté', 'CR31', 'CR207', 37.5, ''],
-      ['Stationnement interdit zone payante - durée maximale dépassée', 'CR31', 'CR207', 37.5, ''],
-      ['Stationnement interdit zone payante - position non conforme', 'CR31', 'CR207', 37.5, 'Ex. Smart stationnée perpendiculairement'],
-      ['Stationnement (ou arrêt) interdit aux autocars de tourisme', 'Art 6/1° Am 2007-256 du 27/02/2007', 'CR207', 37.5, ''],
-      ['Stationnement interdit au-delà de la durée autorisée', AM07, 'CR207', 37.5, 'Préciser la durée max du panneau fixe (enlèvement possible)'],
-      ['Stationnement interdit aux camping-cars', 'Art 4 Am 2007-256 du 27/02/2007', 'CR207', 37.5, 'Autorisé seulement au parking des écoles de Fontvieille'],
-      ['Stationnement interdit par disque mobile', AM07, 'CR207', 37.5, 'Disque apposé depuis 48 h minimum ; inscrire l\'AM de l\'affichette'],
-      ['Stationnement interdit à l\'intérieur du cimetière', 'Art 6 Am 2004-25 du 01/04/2004', 'CP 417 §2', 100, 'Fourrière impossible'],
-      ['Stationnement interdit Parc Princesse Antoinette', 'Art 14 Am 2009-0458 du 04/02/2009', 'CP 417 §2', 100, 'Fourrière impossible'],
-    ] },
-    { g: 'Stationnement gênant', note: 'Stationnement (ou arrêt) gênant — mise en fourrière possible', list: [
-      ['Stationnement gênant sur trottoir', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant sur aire ou voie piétonne', 'CR32', 'CR207', 100, 'Ex. rue Princesse Caroline, rue Princesse Antoinette, quai Albert Ier'],
-      ['Stationnement gênant sur passage piéton', 'CR32', 'CR207', 100, 'Compte tenu de la gêne, demander l\'enlèvement'],
-      ['Stationnement gênant sur arrêt / voie de bus', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant sur emplacement livraison', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant sur emplacement P.A.M.', 'CR32', 'CR207', 100, 'Point d\'Accueil des Marchandises (Poste, Monaco-logistique)'],
-      ['Stationnement gênant sur emplacement taxi', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant sur emplacement handicapés', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant sur emplacement crèche', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant sur aire d\'autocars', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant sur emplacement cycles', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant sur emplacement deux-roues', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant sur emplacement VL', 'CR32', 'CR207', 100, 'Deux-roues à l\'arrêt ou en stationnement sur un emplacement VL'],
-      ['Stationnement gênant d\'un VL thermique sur emplacement véhicules électriques', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant d\'un VL électrique ou hybride sur emplacement véhicules électriques', 'CR 32-2', 'CR207', 100, 'Pas en charge, ou resté après la charge complète (à rajouter dans le libellé)'],
-      ['Stationnement gênant sur emplacement réservé police', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant un autre véhicule', 'CR32', 'CR207', 100, 'Empêche l\'accès ou le dégagement d\'un autre véhicule'],
-      ['Stationnement gênant devant une bouche d\'incendie', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant devant un accès souterrain', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant devant une entrée carrossable d\'immeuble', 'CR32', 'CR207', 100, ''],
-      ['Stationnement gênant en double file', 'CR32', 'CR207', 100, ''],
-    ] },
-  ];
-  const euro = n => (Number.isInteger(n) ? String(n) : n.toFixed(2)) + '€';
-  const infrTxt = r => `${r[0]} - ${r[1]} - ${r[2]} - ${euro(r[3])}`;
+  const INFR_REF = [];   // rempli par le répertoire commun ci-dessous (plus de liste interne)
+  // v2.0.1 : répertoire commun CIF 2.0 / SERVICE 2.0 (infractions.json, branche data, chiffré avec le code service).
+  // Une correction ou un ajout dans ce fichier vaut pour les deux applis.
+  const INFR_SRC = `https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/infractions.json`, INFR_LS = 'svc.infrDoc';
+  let infrBusy = false, infrAt = 0;
+  async function infrOpen(doc) {
+    if (!doc || !doc.enc) return doc;
+    const key = await Crypt.getKey(); if (!key) return null;
+    let buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv) }, key, b64ToBytes([].concat(doc.ct).join('')));
+    if (doc.z === 'gzip') buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    return JSON.parse(new TextDecoder().decode(buf));
+  }
+  function infrUse(d) {
+    if (!d || !Array.isArray(d.items) || !d.items.length) return false;
+    const groups = new Map();
+    d.items.forEach(e => {
+      if (e.renvoi) return;
+      const g = e.sec || e.chap;
+      if (!groups.has(g)) groups.set(g, { g, chap: e.chap, note: e.sec ? e.chap : '', list: [] });
+      groups.get(g).list.push([e.lib, e.prevu || '', e.reprime || '', e.montant != null ? e.montant : (e.trans || ''), e.comm || '']);
+    });
+    INFR_REF.splice(0, INFR_REF.length, ...groups.values());
+    return true;
+  }
+  async function infrLoad() {
+    if (infrBusy || Date.now() - infrAt < 10 * 60e3) return; infrBusy = true;
+    try {
+      let doc = null; try { doc = JSON.parse(lsGet(INFR_LS) || 'null'); } catch (e) {}
+      try { const r = await fetch(INFR_SRC + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { const d = await r.json(); if (d && (d.enc || d.items)) { doc = d; lsSet(INFR_LS, JSON.stringify(d)); } } } catch (e) {}
+      if (doc && infrUse(await infrOpen(doc).catch(() => null))) {
+        infrAt = Date.now();
+        const a = document.activeElement; if (a && a.classList && a.classList.contains('cpIn')) showSug(a);
+      }
+    } finally { infrBusy = false; }
+  }
+  setTimeout(infrLoad, 3000);
+  const euro = n => typeof n === 'number' ? (Number.isInteger(n) ? String(n) : n.toFixed(2)) + '€' : String(n || '');
+  const infrTxt = r => [r[0], r[1], r[2], euro(r[3])].filter(Boolean).join(' - ');
   const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(ou arret\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   // proposition : la saisie est le début d'une famille (« stationnement int… ») ou des mots du libellé (« trottoir », « bus »)
   function infrSug(q) {
     const n = norm(q), words = n.split(' ').filter(Boolean), out = [];
+    if (!n && INFR_REF.some(g => g.chap)) {   // champ vide : une ligne par grand chapitre du memento
+      const ch = new Map(); INFR_REF.forEach(g => { if (!ch.has(g.chap)) ch.set(g.chap, { g: g.chap, chap: g.chap, note: '', list: [] }); ch.get(g.chap).list.push(...g.list); });
+      return [...ch.values()].map(grp => ({ grp, items: [] }));
+    }
     INFR_REF.forEach(grp => {
-      const gn = norm(grp.g);
+      const gn = norm(grp.g), cn = norm(grp.chap || '');
       const items = grp.list.filter(r => {
         if (!n) return false;
         const ln = norm(r[0]);
-        return ln.startsWith(n) || gn.startsWith(n) || words.every(w => ln.includes(w));
+        return ln.startsWith(n) || gn.startsWith(n) || (cn && cn.startsWith(n)) || words.every(w => ln.includes(w));
       });
       if (items.length || (!n)) out.push({ grp, items: n ? items : [] });
     });
@@ -346,12 +346,12 @@ window.Camp = (() => {
     const res = infrSug(inp.value);
     if (!res.length || (inp.value.trim() && !res.some(x => x.items.length)) || INFR_REF.some(g => g.list.some(r => infrTxt(r) === inp.value))) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement('div'); box.className = 'cpsug'; row.after(box); }
-    box.innerHTML = res.map(({ grp, items }) => `<div class="cpsg">${esc(grp.g)} <small>${items.length ? items.length + ' · ' : ''}${esc(grp.note)}</small></div>${
-      items.length ? items.map(r => `<button type="button" class="cpsi" data-act="cpsugpick" data-v="${esc(infrTxt(r))}"><b>${esc(r[0])}</b><span>${esc(r[1])} · ${esc(r[2])} · ${euro(r[3])}</span>${r[4] ? `<small>${esc(r[4])}</small>` : ''}</button>`).join('')
+    box.innerHTML = res.map(({ grp, items }) => `<div class="cpsg">${esc(grp.g)} <small>${items.length ? items.length + (grp.note ? ' · ' : '') : ''}${esc(grp.note)}</small></div>${
+      items.length ? items.map(r => `<button type="button" class="cpsi" data-act="cpsugpick" data-v="${esc(infrTxt(r))}"><b>${esc(r[0])}</b><span>${esc([r[1], r[2], euro(r[3])].filter(Boolean).join(' · '))}</span>${r[4] ? `<small>${esc(r[4])}</small>` : ''}</button>`).join('')
         : `<button type="button" class="cpsi cpsg2" data-act="cpsugfam" data-v="${esc(grp.g)}">Voir les ${grp.list.length} « ${esc(grp.g.toLowerCase())} » ›</button>`}`).join('');
   }
   document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('cpIn')) showSug(e.target); });
-  document.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('cpIn')) showSug(e.target); });
+  document.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('cpIn')) { showSug(e.target); infrLoad(); } });
   document.addEventListener('click', e => { if (!e.target.closest('.cpsug, .cpIn')) document.querySelectorAll('.cpsug').forEach(b => b.remove()); });
   Object.assign(actions, {
     cpsugpick(el) { const box = el.closest('.cpsug'), inp = box && box.previousElementSibling && box.previousElementSibling.querySelector('.cpIn'); if (!inp) return; inp.value = el.dataset.v; box.remove(); },
