@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '1.9.8', date: '2026-12-10',
+    items: [
+      'Équité sur grand écran : réglages en bandeau, tableau sur toute la largeur (plus de colonne étroite avec défilement sur le côté), explication sous chaque titre de colonne, lignes alternées et survol ; rien ne change sur téléphone',
+    ],
+  },
+  {
     v: '1.9.7', date: '2026-12-07',
     items: [
       'Tableau : une case tenue par plus de 4 personnes (ex. SOMAT) est repliée en « ▸ 14 fonct. » pour ne plus élargir toute la colonne ; on la touche pour voir les indicatifs en grille de 2 colonnes',
