@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.0.1', date: '2026-12-10',
+    items: [
+      'Campagnes : les infractions proposées viennent maintenant du répertoire commun avec CIF 2.0 — les quelque 430 infractions du memento EPSP (stationnement, EDP, conducteur-circulation, deux roues, aménagement, police générale, taxis-VLC, DPMA), avec prévu par, réprimé par, montant et commentaire. Champ vide : la liste des grands chapitres ; quelques lettres (trottoir, casque, prudence…) suffisent pour resserrer. Une correction ou un ajout dans le répertoire vaut pour les deux applis ; l\'ancienne liste interne de 33 stationnements est retirée',
+      'Le répertoire est chiffré avec le code service, comme le planning, et reste disponible hors connexion',
+    ],
+  },
+  {
     v: '2.0.0', date: '2026-12-10',
     items: [
       'Campagnes : en saisissant une infraction, l\'appli propose la liste de référence par famille — « Stationnement interdit » (12) et « Stationnement gênant » (21) — dès les premiers mots (ou un mot du libellé : trottoir, bus, taxi…) ; un toucher remplit « Libellé - Prévu par - Réprimé par - Montant » (ex. Stationnement gênant sur trottoir - CR32 - CR207 - 100€), avec le commentaire utile sous chaque infraction ; une infraction libre reste possible',
