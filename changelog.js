@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.0.2', date: '2026-12-11',
+    items: [
+      'Chef de section : la vacation HB s\'appelle maintenant « Responsable SPG », en 09h00 – 16h30 (au lieu de « Horaire de bureau » 09h00 – 17h00) ; « RSPG » dans le tableau, nom et horaires sur la feuille de service',
+    ],
+  },
+  {
     v: '2.0.1', date: '2026-12-10',
     items: [
       'Campagnes : les infractions proposées viennent maintenant du répertoire commun avec CIF 2.0 — les quelque 430 infractions du memento EPSP (stationnement, EDP, conducteur-circulation, deux roues, aménagement, police générale, taxis-VLC, DPMA), avec prévu par, réprimé par, montant et commentaire. Champ vide : la liste des grands chapitres ; quelques lettres (trottoir, casque, prudence…) suffisent pour resserrer. Une correction ou un ajout dans le répertoire vaut pour les deux applis ; l\'ancienne liste interne de 33 stationnements est retirée',
