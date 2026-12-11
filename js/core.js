@@ -7,10 +7,10 @@ const SEEN_KEY = 'planningOp.seen';
 const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev', SVC_KEY = 'planningOp.svc', MEAT_KEY = 'planningOp.meAt';
 const DEV_HASH = '315399aff3f26ac0bb6579885196ea65d69980950d40ed03f6f086e5e03a5c35';
 const VERSION = window.APP_VERSION || '?';
-// HB : horaire de bureau (chef de section hors rotation, service réel) — horaires de son horaire fixe, sinon 09h00 – 17h00
-E.SPECIALS.HB = E.SPECIALS.HB || { label: 'Horaire de bureau', work: true };
+// HB : Responsable SPG (chef de section hors rotation, horaire de bureau) — 09h00 – 16h30, affiché « RSPG »
+E.SPECIALS.HB = { label: 'Responsable SPG', work: true };
 { const base = E.hoursFor;
-  E.hoursFor = (s, id, W, c) => base(s, id, W, c) || (c === 'HB' ? (f => (f ? { start: f.start, end: f.end } : { start: '09:00', end: '17:00' }))((s.settings.fixed || {})[id]) : null); }
+  E.hoursFor = (s, id, W, c) => c === 'HB' ? (f => (f && f.hb) || { start: '09:00', end: '16:30' })((s.settings.fixed || {})[id]) : base(s, id, W, c); }
 // JE1WE tient le poste JE1 : à l'affichage, la ligne JE1 montre aussi qui tient le JE1WE (une seule ligne, pas d'alerte)
 const ALIAS = {};
 Object.keys(E.VACS).forEach(c => { const p = E.VACS[c].of; if (p) (ALIAS[p] = ALIAS[p] || []).push(c); });
@@ -190,7 +190,7 @@ const currentUser = () => (session ? state.users.find(u => u.login === session) 
 const isGrade = () => !!currentUser();
 const isAdmin = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
 const by = () => { const u = currentUser(); return u ? (u.name || u.login) : (ui.me || '?'); };
-const codeLabel = c => (c === 'DISPO' ? 'DISP' : c === 'DISPO2' ? 'DIS2' : E.OCC[c] ? E.OCC[c].name : c || '');
+const codeLabel = c => (c === 'DISPO' ? 'DISP' : c === 'DISPO2' ? 'DIS2' : c === 'HB' ? 'RSPG' : E.OCC[c] ? E.OCC[c].name : c || '');
 // famille de couleur d'une position (PS, CP, MV, SBM, SR, JE, WURT, dispo, urgence, CHPG, provisoire, absences)
 const famOf = c => {
   if (!c) return '';
