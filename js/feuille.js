@@ -46,7 +46,7 @@ function viewFeuille() {
   const fx = Object.keys(state.settings.fixed || {}).filter(id => wk.cells[id] && !E.ABSENT.has(wk.cells[id][d]));
   const abs = c => Object.keys(wk.cells).filter(id => wk.cells[id][d] === c);
   h += `<section class="fd-sh"><h3>Autres</h3><table class="fd-t"><tbody>
-    ${fx.length ? `<tr><th>Hors rotation</th><td>${fx.map(id => `${name(id)} (${esc(wk.cells[id][d])})`).join(', ')}</td></tr>` : ''}
+    ${fx.length ? `<tr><th>Hors rotation</th><td>${fx.map(id => { const c = wk.cells[id][d], h = c === 'HB' ? E.hoursFor(state, id, W, c) : null; return `${name(id)} (${c === 'HB' ? 'Responsable SPG' + (h ? ` ${h.start}–${h.end}` : '') : esc(c)})`; }).join(', ')}</td></tr>` : ''}
     ${[['CA', 'Congés'], ['M', 'Maladie'], ['AT', 'Accident du travail'], ['RC', 'Repos compensateur']].map(([c, l]) => abs(c).length ? `<tr><th>${l}</th><td>${abs(c).map(name).join(', ')}</td></tr>` : '').join('')}
     <tr><th>Repos</th><td>${abs('R').length} fonctionnaire(s)</td></tr></tbody></table></section>
     <div class="fd-foot">* demande verrouillée · F : fille · SERVICE 2.0 v${esc(VERSION)} · imprimé le ${new Date().toLocaleString('fr-FR')}</div></div>`;

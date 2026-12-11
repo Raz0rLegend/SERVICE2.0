@@ -13,7 +13,7 @@ function rulesFold(s) {
       'Créneau trop court (maladies…) : les postes vides puis les DISPO sont tenus par ceux qui ont plus que leur repos minimum, au besoin de l\'autre créneau, sans petit saut.',
       'Les DISPO tournent entre tous les agents, anciens compris : celui qui en a eu le moins sur les 5 dernières semaines la prend.',
       `Toutes les vacations permanentes sont pourvues ; quand l'effectif ne suffit pas, ${esc(drop)} sont retirées en premier.`,
-      'Créneau imposé, vacation imposée, horaire fixe (hors rotation) et repos fixes sont posés avant le tirage. Chef de section : semaine type (ex. repos lundi et samedi, HB mardi, jeudi, vendredi, CS 13h–20h le mercredi, CPM le dimanche) ; le jour où il tient le CPM, un gradé tient l\'ACPM.',
+      'Créneau imposé, vacation imposée, horaire fixe (hors rotation) et repos fixes sont posés avant le tirage. Chef de section : semaine type (ex. repos lundi et samedi, Responsable SPG 09h–16h30 mardi, jeudi, vendredi, CS 13h–20h le mercredi, CPM le dimanche) ; le jour où il tient le CPM, un gradé tient l\'ACPM.',
     ]],
     ['Repos', [
       `Au moins ${v(s.restDays, 2)} repos par semaine ; 3 le plus souvent, chacun reçoit la même part.`,
