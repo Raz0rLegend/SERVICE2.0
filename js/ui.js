@@ -528,17 +528,17 @@ function openBal(id, year) {
     <div class="actions"><button class="btn" data-act="close">Fermer</button><button class="btn primary" data-act="savebal" data-id="${id}">Enregistrer</button></div>`);
 }
 
-// filles de service un jour donné (vacation ou DISPO), avec leurs horaires, triées par heure de prise de service
+// filles de service un jour donné (sur une vacation ; une fille en DISPO ne compte pas), avec leurs horaires, triées par heure de prise de service
 function femOn(wk, d) {
   return Object.keys(wk.cells).filter(id => (state.info[id] || {}).f).map(id => { const c = wk.cells[id][d], h = E.hoursFor(state, id, ui.week, c);
-    return h && !E.ABSENT.has(c) ? { id, c, h } : null; }).filter(Boolean).sort((a, b) => a.h.start.localeCompare(b.h.start) || a.h.end.localeCompare(b.h.end));
+    return h && !E.ABSENT.has(c) && !E.DISPO_CODES.includes(c) ? { id, c, h } : null; }).filter(Boolean).sort((a, b) => a.h.start.localeCompare(b.h.start) || a.h.end.localeCompare(b.h.end));
 }
 function openFemDay(d) {
   const W = ui.week, wk = state.weeks[W], list = femOn(wk, d), g = E.femGaps(state, W, d);
   openModal(`<h3>♀ Femmes de service — ${dayLabel(W, d)}</h3>
     ${g.length ? `<p class="fembox">Pas de femme de ${g.map(x => `${hm(x.from)} à ${hm(x.to)}`).join(', de ')}</p>` : '<p class="hint">Une femme est de service à chaque heure de la journée.</p>'}
     <ul class="list">${list.map(x => `<li><span><b>${esc(x.id)}</b> · <span class="pill ${catClass(x.c)}">${esc(codeLabel(x.c))}</span></span><span>${hm(x.h.start)} – ${hm(x.h.end)}</span></li>`).join('') || '<li><small>Aucune fille de service ce jour-là.</small></li>'}</ul>
-    <p class="hint">Une fille en DISPO compte : elle est de service, même si elle n'apparaît pas dans une vacation du tableau. Les filles se cochent « F » dans Réglages → Effectif.</p>
+    <p class="hint">Une fille en DISPO ne compte pas comme femme de service. Les filles se cochent « F » dans Réglages → Effectif.</p>
     <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
 }
 function openDay(d) {

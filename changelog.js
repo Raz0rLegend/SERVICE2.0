@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.0.6', date: '2026-12-12',
+    items: [
+      'Femme de service : une fille en DISPO (ou DISPO2) ne compte plus comme femme de service. La génération la fait passer au besoin sur une vacation pour couvrir chaque heure, et les alertes roses, la ligne « Femme de service » et la feuille de service en tiennent compte',
+    ],
+  },
+  {
     v: '2.0.5', date: '2026-12-12',
     items: [
       'Femme de service : la ligne des effectifs du jour indique combien de filles sont de service (✓ 3 ♀) ; un toucher montre lesquelles, avec leur vacation et leurs horaires (une fille en DISPO compte, même si elle n\'apparaît pas dans une vacation du tableau)',

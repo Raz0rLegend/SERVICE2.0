@@ -968,8 +968,8 @@
         }
       }
       // 8. Une fille de service à chaque heure de la journée (de la première prise de service à la dernière fin, en général
-      //    05h00 → 21h45) : en cas d'urgence, une femme peut palper une femme auteur d'infraction. Règle absolue : si une heure
-      //    n'est pas couverte, une fille échange sa vacation (ou sa DISPO) avec un collègue du même créneau dont la vacation
+      //    05h00 → 21h45) : en cas d'urgence, une femme peut palper une femme auteur d'infraction. Une fille en DISPO ne compte pas
+      //    (elle n'est pas sur le terrain). Règle absolue : si une heure n'est pas couverte, une fille échange sa vacation (ou sa DISPO) avec un collègue du même créneau dont la vacation
       //    couvre ce trou ; verrous, vacations imposées, repos minimum, règles des PS et des secteurs respectés.
       if (st.femCover) {
         const toM = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -980,7 +980,7 @@
           const all_ = all.map(id => { const v = vacOf(s, cells[id][d]); return v && v.block !== 'U' && v.block !== 'H' ? span(id, d) : null; }).filter(Boolean);   // amplitude : vacations habituelles (pas les services d'urgence)
           if (!all_.length) return [];
           const lo = Math.min(...all_.map(x => x[0])), hi = Math.max(...all_.map(x => x[1]));
-          const fs = all.filter(id => isF(s, id)).map(id => span(id, d)).filter(Boolean).sort((a, b) => a[0] - b[0]);
+          const fs = all.filter(id => isF(s, id) && !DISPO_CODES.includes(cells[id][d])).map(id => span(id, d)).filter(Boolean).sort((a, b) => a[0] - b[0]);
           const out = []; let t = lo;
           for (const [a, b] of fs) { if (a > t) out.push([t, Math.min(a, hi)]); t = Math.max(t, b); if (t >= hi) break; }
           if (t < hi) out.push([t, hi]);
@@ -1087,7 +1087,7 @@
   }
 
   // Heures sans femme de service un jour donné (dans l'amplitude des vacations tenues, en général 05h00 → 21h45) :
-  // [{ from: '13:00', to: '14:15' }, …] — vide si une fille est de service à chaque heure
+  // [{ from: '13:00', to: '14:15' }, …] — vide si une fille est de service à chaque heure (une fille en DISPO ne compte pas)
   function femGaps(s, W, d) {
     const wk = s.weeks[W]; if (!wk) return [];
     const toM = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -1097,7 +1097,7 @@
     const all = ids.map(id => { const v = vacOf(s, wk.cells[id][d]); return v && v.block !== 'U' && v.block !== 'H' ? span(id, wk.cells[id][d]) : null; }).filter(Boolean);   // amplitude : vacations habituelles
     if (!all.length) return [];
     const lo = Math.min(...all.map(x => x[0])), hi = Math.max(...all.map(x => x[1]));
-    const fs = ids.filter(id => isF(s, id)).map(id => span(id, wk.cells[id][d])).filter(Boolean).sort((a, b) => a[0] - b[0]);
+    const fs = ids.filter(id => isF(s, id) && !DISPO_CODES.includes(wk.cells[id][d])).map(id => span(id, wk.cells[id][d])).filter(Boolean).sort((a, b) => a[0] - b[0]);
     const out = []; let t = lo;
     for (const [a, b] of fs) { if (a > t) out.push([t, Math.min(a, hi)]); t = Math.max(t, b); if (t >= hi) break; }
     if (t < hi) out.push([t, hi]);
