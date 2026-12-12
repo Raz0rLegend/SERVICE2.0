@@ -680,6 +680,9 @@
         // chaque soirée déjà faite dans la semaine pèse en plus, pour les répartir chez les moins anciens
         const isLate = c => { const x = vacOf(s, c || ''); return !!x && x.end >= '21:00'; };
         const latePen = (id, v) => (isLate(v) ? 2.5 * (1 - (aRank[id] || 0)) + 0.4 * grid[id].filter(isLate).length : 0);
+        // SBM / MV : le haut du classement en fait moins, chacun en fait peu par semaine, et jamais la veille ou le lendemain d'un autre SBM / MV
+        const heavyPen = (id, v) => (HEAVY.test(v) ? 0.8 * (1 - (aRank[id] || 0)) + 1.2 * grid[id].filter(c => HEAVY.test(c || '')).length
+          + (HEAVY.test(prevCode(id) || '') || (d < 6 && HEAVY.test(grid[id][d + 1] || '')) ? 6 : 0) : 0);
         // un titulaire par secteur d'abord (le moins ancien des titulaires dispo, pour ne pas priver les plus anciens des meilleures vacations)
         const seenSec = new Set();
         for (const v of agentSlots) {
@@ -733,7 +736,7 @@
             const lastOfSec = sec && peers.every(x => free(x) <= 0) && free(v) === 1 && peerIds.length > 0;
             const nF = psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
             const needF = isPS(s, v) && nF < (st.minFemPS != null ? +st.minFemPS : 1);
-            const pen = id => (HEAVY.test(v) && HEAVY.test(prevCode(id) || '') ? 1 : 0) + acpPen(id, v) + jrPsPen(id, v) + psPen(id, v) + latePen(id, v)
+            const pen = id => heavyPen(id, v) + acpPen(id, v) + jrPsPen(id, v) + psPen(id, v) + latePen(id, v)
               + (TIT3.test(v) && isJr(s, id) && cands.some(x => !isJr(s, x)) ? 0.5 : 0)
               + (isPS(s, v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
               + (lastOfSec && isF(s, id) && peerIds.every(x => isF(s, x)) ? 3 : 0)
@@ -911,6 +914,44 @@
           const c = ids.filter(id => shOf(id) === sh && !isGrade(s, id) && free_(id, d) && restN(id) > st.restDays && !saut(id, d, code))
             .sort((x, y) => restN(y) - restN(x) || rank(y) - rank(x))[0];
           if (c) cells[c][d] = code;
+        }
+      }
+      // 7. SBM / MV jamais deux jours d'affilée (SBM puis SBM, MV puis MV, SBM puis MV, MV puis SBM) quand c'est évitable :
+      //    les passes précédentes (DISPO, équilibrage des repos, rappels) peuvent en recréer. L'agent échange alors sa vacation
+      //    du jour avec un collègue qui tient une autre vacation du même créneau (hors PS, ACP, postes réservés), sans créer
+      //    d'autre enchaînement ni de petit saut ; secteurs (un titulaire, pas que des filles), verrous et vacations imposées respectés.
+      {
+        const prevW = s.weeks[addDays(W, -7)], nextW = s.weeks[addDays(W, 7)];
+        const at = (id, d) => (d < 0 ? (prevW && prevW.cells[id] ? prevW.cells[id][6] : null) : d > 6 ? (nextW && nextW.cells[id] ? nextW.cells[id][0] : null) : cells[id][d]);
+        const hv = c => HEAVY.test(c || '');
+        const glued = (id, d) => hv(at(id, d - 1)) || hv(at(id, d + 1));
+        const secOf = v => { const m = /^(SBM|MV|WURT)\d/.exec(v || ''); return m ? m[1] + '|' + (vacOf(s, v) || {}).block : null; };
+        const secOk = (d, v, out, inn) => {
+          const sec = secOf(v); if (!sec) return true;
+          const peers = all.filter(y => y !== out && secOf(cells[y][d]) === sec);
+          if (isJr(s, inn) && !isJr(s, out) && !peers.some(y => !isJr(s, y))) return false;
+          if (isF(s, inn) && !isF(s, out) && peers.length && peers.every(y => isF(s, y))) return false;
+          return true;
+        };
+        const mov = (id, d) => !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d));
+        const nHv = id => cells[id].filter(hv).length;
+        for (let pass = 0; pass < 2; pass++) for (const id of all) for (let d = 0; d < 7; d++) {
+          const c = cells[id][d], vc = vacOf(s, c);
+          if (!hv(c) || !vc || !glued(id, d) || !mov(id, d)) continue;
+          let pick = null, ps = Infinity;
+          for (const x of all) {
+            if (x === id || !mov(x, d)) continue;
+            const cx = cells[x][d], vx = vacOf(s, cx);
+            if (!vx || hv(cx) || isPS(s, cx) || /^ACP/.test(cx) || isRestricted(s, cx) || vx.block === 'U' || vx.block === 'H' || vx.shift !== vc.shift) continue;
+            if (!canHold(s, x, c) || !canHold(s, id, cx) || glued(x, d)) continue;
+            cells[id][d] = cx; cells[x][d] = c;
+            const ok = !saut(x, d, c) && !saut(id, d, cx);
+            cells[id][d] = c; cells[x][d] = cx;
+            if (!ok || !secOk(d, c, id, x) || !secOk(d, cx, x, id)) continue;
+            const sc = nHv(x) * 2 + (1 - rank(x)) * 1.5;   // de préférence un moins ancien qui en a peu fait
+            if (sc < ps) { ps = sc; pick = x; }
+          }
+          if (pick) { cells[id][d] = cells[pick][d]; cells[pick][d] = c; }
         }
       }
     }
