@@ -1,6 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.0.4', date: '2026-12-12',
+    items: [
+      'Règle absolue : une femme de service à chaque heure, de 05h00 à 21h45, pour pouvoir palper une femme auteur d\'infraction. La génération échange au besoin la vacation d\'une fille, ou rappelle une fille au repos (au-delà de son repos minimum)',
+      'Jour sans femme sur un créneau : alerte rose en haut de la semaine (gradés), créneau affiché sous le jour, vacations concernées encadrées en rose, ligne « Femme de service » dans les effectifs du jour, et rappel sur la feuille de service',
+      'Fille dans les PS : un jour sur deux (au lieu de chaque jour) ; réglable dans Réglages → Règles du planning',
+      'SBM / MV : les 10 premiers agents de chaque groupe en font au plus 1 sur 4 semaines glissantes (dépassé seulement si l\'effectif ne laisse pas le choix) ; plafond et nombre d\'agents réglables',
+    ],
+  },
+  {
     v: '2.0.3', date: '2026-12-12',
     items: [
       'Génération : SBM et MV ne se suivent plus d\'un jour à l\'autre (SBM puis SBM, MV puis MV, SBM puis MV, MV puis SBM, semaine précédente comprise) — une dernière passe corrige les cas recréés par les DISPO, l\'équilibrage des repos ou les rappels',
