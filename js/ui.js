@@ -245,17 +245,26 @@ function viewOps() {
   const cov = E.coverage(state, W);
   let h = '';
   const nU = cov.reduce((a, c) => a + c.unfilled.length, 0);
+  // heures sans femme de service (règle : une fille à chaque heure, pour palper une femme auteur d'infraction)
+  const fg = [0, 1, 2, 3, 4, 5, 6].map(d => (state.settings.femCover === false ? [] : E.femGaps(state, W, d)));
+  const fgTxt = g => g.map(x => `${hm(x.from)} – ${hm(x.to)}`).join(', ');
+  const noFem = (v, d) => { const x = E.vacOf(state, v); return !!x && x.start && fg[d].some(g => x.start < g.to && (x.end < x.start ? '24:00' : x.end) > g.from); };
   if (isGrade() && nU) {
     h += `<div class="gapcard"><div class="gh">⚠ ${nU} poste${nU > 1 ? 's' : ''} non pourvu${nU > 1 ? 's' : ''} cette semaine</div>
       <ul>${cov.map((c, d) => c.unfilled.length ? `<li><b>${dayLabel(W, d)}</b> ${[...new Set(c.unfilled)].map(v => { const k = c.unfilled.filter(x => x === v).length; return `<span>${esc(codeLabel(v))}${k > 1 ? ' ×' + k : ''}</span>`; }).join('')}</li>` : '').join('')}</ul>
       <div class="actions"><button class="tb" data-act="gapshow">Voir dans le tableau</button></div></div>`;
+  }
+  if (isGrade() && fg.some(g => g.length)) {
+    h += `<div class="gapcard femcard"><div class="gh">♀ Pas de femme de service ${fg.filter(g => g.length).length > 1 ? 'certains jours' : 'un jour'} de la semaine</div>
+      <ul>${fg.map((g, d) => g.length ? `<li><b>${dayLabel(W, d)}</b> <span>${fgTxt(g)}</span></li>` : '').join('')}</ul>
+      <p class="hint" style="margin:4px 0 0">Les vacations de ce créneau sont encadrées en rose dans le tableau. Échange une fille sur l'une d'elles, ou rappelle une fille au repos.</p></div>`;
   }
   h += legend() + `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}</div>`;
   if (isGrade()) h += `<div class="toolbar">${nU ? '<button class="tb blue" data-act="fillgaps"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Compléter</span></button>' : ''}${guardBtn('gen', 'Régénérer')}${guardBtn('gen4', '4 semaines')}${guardBtn('delweek', 'Supprimer')}</div>`;
   h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Vacation</th>';
   for (let d = 0; d < 7; d++) {
     const c = cov[d];
-    h += `<th>${dayLabel(W, d)}<div class="cov ${c.unfilled.length ? 'bad' : 'ok'}">${c.filled}/${c.total}</div></th>`;
+    h += `<th>${dayLabel(W, d)}<div class="cov ${c.unfilled.length ? 'bad' : 'ok'}">${c.filled}/${c.total}</div>${fg[d].length ? `<div class="fgap" title="Pas de femme de service">♀ ${fgTxt(fg[d])}</div>` : ''}</th>`;
   }
   h += '</tr></thead><tbody>';
   const vacRow = (v, cls, activeOn) => {
@@ -265,12 +274,13 @@ function viewOps() {
       if (activeOn && !activeOn(E.addDays(W, d))) { r += '<td class="cell off">·</td>'; continue; }
       const crew = E.whoAll(wk, v, d), cap = E.capOf(state, v);
       if (!crew.length && (E.removedOn(state, v, E.addDays(W, d)) || E.droppable(state).includes(v))) { r += '<td class="cell off" title="Vacation retirée">retirée</td>'; continue; }
-      if (!crew.length) { r += `<td class="cell unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`; continue; }
+      const nf = noFem(v, d) ? ' nofem' : '';
+      if (!crew.length) { r += `<td class="cell unfilled${nf}" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`; continue; }
       // JE1 tenu en horaire week-end (JE1WE, 07h45 – 15h15) : « WE » à côté de l'indicatif
-      if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, wk.cells[crew[0]][d] !== v ? `${crew[0]} · WE` : crew[0], cls); continue; }
+      if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, wk.cells[crew[0]][d] !== v ? `${crew[0]} · WE` : crew[0], cls + nf); continue; }
       // beaucoup de monde sur une même vacation (service d'ordre, mission express) : repliée en « 14 ▸ », dépliée en grille de 2 colonnes
-      if (crew.length > 4) { r += `<td class="cell crew many"><details><summary>${crew.length} <small>fonct.</small></summary><div class="mgrid">${crew.map(id => crewSpan(id, W, d, cls)).join('')}</div></details></td>`; continue; }
-      r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}">${crew.map(id => crewSpan(id, W, d, cls)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</span>` : ''}</td>`;
+      if (crew.length > 4) { r += `<td class="cell crew many${nf}"><details><summary>${crew.length} <small>fonct.</small></summary><div class="mgrid">${crew.map(id => crewSpan(id, W, d, cls)).join('')}</div></details></td>`; continue; }
+      r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}${nf}">${crew.map(id => crewSpan(id, W, d, cls)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</span>` : ''}</td>`;
     }
     return r + '</tr>';
   };
@@ -302,6 +312,11 @@ function viewOps() {
       const n = cov[d].dispo[sh];
       h += `<td class="cell ${n >= E.dispoNeed(wk) ? '' : 'warn'}" data-act="day" data-d="${d}">${n}</td>`;
     }
+    h += '</tr>';
+  }
+  if (state.settings.femCover !== false) {
+    h += '<tr><th class="sticky">Femme de service</th>';
+    for (let d = 0; d < 7; d++) h += fg[d].length ? `<td class="cell fembad" data-act="day" data-d="${d}">⚠ ${fgTxt(fg[d]).replace(/ – /g, '–')}</td>` : '<td class="cell femok">✓</td>';
     h += '</tr>';
   }
   for (const [label, codes] of [['Repos', ['R', 'RC']], ['CA / M / AT', ['CA', 'M', 'AT']]]) {
@@ -643,3 +658,8 @@ addCss(`.cell.crew.many { white-space: normal; vertical-align: top; }
 .cell.crew.many details[open] summary::before { content: '▾ '; }
 .cell.crew.many summary small { opacity: .7; font-weight: 400; }
 .cell.crew.many .mgrid { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; }`);
+addCss(`.grid th .fgap { margin-top: 3px; font-size: 10.5px; font-weight: 800; color: #fff; background: #c2185b; border-radius: 5px; padding: 1px 4px; white-space: nowrap; }
+  .grid td.nofem { box-shadow: inset 0 0 0 2px #ec4899; }
+  .grid td.fembad { color: #fff; background: rgba(194,24,91,.75); font-weight: 700; font-size: 11px; white-space: nowrap; } .grid td.femok { color: var(--muted); }
+  .femcard { background: rgba(236,72,153,.12); border-color: rgba(236,72,153,.6); border-left-color: #ec4899; } .femcard .gh { color: #f9a8d4; }
+  html.jour .femcard .gh { color: #9d174d; }`);

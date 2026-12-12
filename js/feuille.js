@@ -38,7 +38,8 @@ function viewFeuille() {
     b += `<tr class="fd-bl"><td colspan="2">Disponibles</td></tr>${disp.map(([c, ids]) => `<tr><th>${codeLabel(c)}</th><td>${ids.map(name).join(', ') || '—'}</td></tr>`).join('')}`;
     return b + '</tbody></table></section>';
   };
-  h += `<div class="fd"><div class="fd-head"><b>Feuille de service</b><span>${longDay}</span></div>${block('M')}${block('A')}`;
+  const fg = state.settings.femCover === false ? [] : E.femGaps(state, W, d);
+  h += `<div class="fd"><div class="fd-head"><b>Feuille de service</b><span>${longDay}</span></div>${fg.length ? `<div class="fd-fem">♀ Pas de femme de service de ${fg.map(x => `${x.from.replace(':', 'h')} à ${x.to.replace(':', 'h')}`).join(', de ')}</div>` : ''}${block('M')}${block('A')}`;
   // services d'urgence / CHPG, hors rotation, absents
   const urg = (state.urgents || []).filter(u => u.from <= date && date <= E.uEnd(u));
   if (urg.length) h += `<section class="fd-sh"><h3>Services d'urgence et CHPG</h3><table class="fd-t"><tbody>${[...new Set(urg.map(u => u.code))].map(c => { const u = urg.find(x => x.code === c);
@@ -60,7 +61,7 @@ addCss(`.fd { background: var(--card); border-radius: var(--radius); padding: 14
   .fd-sh { margin-top: 10px; break-inside: avoid; } .fd-sh h3 { margin: 0 0 4px; font-size: 15px; }
   .fd-t { width: 100%; border-collapse: collapse; font-size: 14px; } .fd-t th, .fd-t td { border: 1px solid var(--line, #555); padding: 4px 6px; text-align: left; vertical-align: top; }
   .fd-t th { width: 32%; white-space: nowrap; } .fd-t th small { font-weight: 400; opacity: .7; } .fd-bl td { background: var(--card2); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
-  .fd-miss { color: var(--danger); } .fd-foot { margin-top: 10px; font-size: 11px; color: var(--muted); }
+  .fd-miss { color: var(--danger); } .fd-fem { margin: 4px 0 6px; padding: 5px 8px; border: 2px solid #ec4899; border-radius: 6px; font-weight: 800; color: #c2185b; } .fd-foot { margin-top: 10px; font-size: 11px; color: var(--muted); }
   @media print {
     @page { size: A4 portrait; margin: 10mm; }
     html, body { background: #fff !important; color: #000 !important; }

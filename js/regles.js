@@ -24,7 +24,8 @@ function rulesFold(s) {
     ]],
     ['Patrouilles (PS)', [
       `PS1 à PS4 (PS11 à PS14 l'après-midi)${xps.length ? ', et ' + esc(xps.join(', ')) : ''} : équipages de 2. Jamais deux gradés, jamais deux filles, jamais deux juniors dans un même PS ; toujours un titulaire.`,
-      `Au moins ${v(s.minFemPS, 1)} fille dans les 4 PS du matin et dans ceux de l'après-midi, dès qu'une fille travaille.`,
+      `Au moins ${v(s.minFemPS, 1)} fille dans les 4 PS du matin et dans ceux de l'après-midi${+v(s.femPSEvery, 1) > 1 ? ', un jour sur deux' : ', chaque jour'}, dès qu'une fille travaille.`,
+      ...(s.femCover !== false ? ['Règle absolue : une femme de service à chaque heure, de la première prise de service à la dernière fin (en général 05h00 → 21h45), pour pouvoir palper une femme auteur d\'infraction. Si une heure n\'est pas couverte, une fille échange sa vacation ou une fille au repos (au-delà de son repos minimum) est rappelée ; s\'il n\'y a vraiment personne, le jour et le créneau sans femme sont signalés en rose dans le tableau et sur la feuille de service.'] : []),
       'Rotation : les plus anciens passent d\'abord, mais chaque PS déjà fait dans la semaine (et la moitié de ceux de la semaine passée) fait passer un collègue moins ancien devant.',
       `Juniors : 1 PS toutes les 2 semaines en principe, ${v(s.jrPsMax, 3)} au maximum sur 2 semaines.`,
       'Agents de confiance : légère priorité en PS (liste réglable, vide = aucun effet).',
@@ -40,6 +41,7 @@ function rulesFold(s) {
       `ACPM / ACPAM : tout le monde y tourne, ${v(s.acpMax, 2)} au maximum par semaine et par agent.`,
       'SBM, MV et WURT : un titulaire dans chaque secteur (pas que des juniors, pas que des filles).',
       'SBM et MV : jamais deux jours d\'affilée (SBM puis SBM, MV puis MV, SBM puis MV, MV puis SBM) quand c\'est évitable ; le haut du classement en fait moins, et chacun en fait peu par semaine.',
+      ...(s.heavyCap != null && s.heavyCap !== '' ? [`Les ${v(s.heavyTopN, 10)} premiers agents de chaque groupe : au plus ${s.heavyCap} SBM / MV sur 4 semaines glissantes (dépassé seulement quand l'effectif ne laisse pas le choix).`] : []),
       'WURT3, JE3 et SR3 : légère priorité aux titulaires.',
       'Vacations finissant à 21h45 (SR4, SR5, WURT4, WURT5, JE4, JE5) : le haut du classement en fait le moins possible ; elles sont réparties sur les moins anciens.',
       'CHPG (transfèrement) et missions express : agents en repos, jamais de gradé en CHPG.',
@@ -58,7 +60,14 @@ function rulesFold(s) {
       'Archives : les semaines de plus de 6 mois sortent du planning partagé (environ une fois par mois) et restent consultables dans « Archives » ; les compteurs CA / RC de l\'année en tiennent compte.',
     ]],
   ];
-  return fold('regles', 'Règles du planning', `<p class="hint">Les règles appliquées par la génération et les contrôles. Les chiffres viennent des réglages ci-dessus (« Cycle et règles ») et changent avec eux.</p>` +
+  const form = `<div class="rset"><div class="row">
+      <label class="f">Fille dans les PS<select id="rgFemPS"><option value="1" ${+v(s.femPSEvery, 1) === 1 ? 'selected' : ''}>Tous les jours</option><option value="2" ${+v(s.femPSEvery, 1) === 2 ? 'selected' : ''}>Un jour sur deux</option></select></label>
+      <label class="f">SBM / MV max sur 4 semaines<input type="number" id="rgCap" min="0" max="8" value="${s.heavyCap != null ? s.heavyCap : ''}" placeholder="aucun"></label>
+      <label class="f">… pour les N premiers agents<input type="number" id="rgTop" min="0" max="60" value="${v(s.heavyTopN, 10)}"></label></div>
+    <label class="chk"><input type="checkbox" id="rgCover" ${s.femCover !== false ? 'checked' : ''}> Une femme de service à chaque heure (05h00 → 21h45)</label>
+    <div class="actions"><button class="btn primary" data-act="saverules">Enregistrer</button></div>
+    <p class="hint">Régénère les semaines à venir après une modification.</p></div>`;
+  return fold('regles', 'Règles du planning', `<p class="hint">Les règles appliquées par la génération et les contrôles. Les chiffres viennent des réglages ci-dessus (« Cycle et règles ») et de ceux-ci, et changent avec eux.</p>` + form +
     R.map(([t, l]) => `<h3 class="sub">${t}</h3><ul class="rules">${l.map(x => `<li>${x}</li>`).join('')}</ul>`).join(''));
 }
 addCss(`ul.rules { margin: 4px 0 10px; padding-left: 18px; } ul.rules li { margin: 4px 0; line-height: 1.4; font-size: 14px; }`);
@@ -66,3 +75,15 @@ addCss(`ul.rules { margin: 4px 0 10px; padding-left: 18px; } ul.rules li { margi
 { const base = PAGES.reglages;
   PAGES.reglages = (...a) => { const h = base(...a), f = rulesFold(state.settings), at = h.indexOf('<details class="card fold" data-fold="prio"');
     return at < 0 ? h + f : h.slice(0, at) + f + h.slice(at); }; }
+Object.assign(ACTIONS, {
+  saverules() {
+    const s = state.settings, cap = $('#rgCap').value;
+    s.femPSEvery = Math.max(1, Math.min(2, +$('#rgFemPS').value || 1));
+    s.heavyCap = cap === '' ? null : Math.max(0, Math.min(8, Math.round(+cap)));
+    s.heavyTopN = Math.max(0, Math.min(60, Math.round(+$('#rgTop').value || 0)));
+    s.femCover = $('#rgCover').checked;
+    E.log(state, by(), 'Réglages', `Fille en PS ${s.femPSEvery === 2 ? 'un jour sur deux' : 'tous les jours'}, SBM/MV max ${s.heavyCap == null ? 'aucun' : s.heavyCap} sur 4 sem. pour les ${s.heavyTopN} premiers, femme à chaque heure ${s.femCover ? 'oui' : 'non'}`);
+    commit('Règles du planning'); render(); toast('Règles enregistrées — régénère les semaines à venir');
+  },
+});
+addCss(`.rset { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin: 6px 0 10px; }`);
