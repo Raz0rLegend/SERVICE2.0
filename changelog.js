@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.0.5', date: '2026-12-12',
+    items: [
+      'Femme de service : la ligne des effectifs du jour indique combien de filles sont de service (✓ 3 ♀) ; un toucher montre lesquelles, avec leur vacation et leurs horaires (une fille en DISPO compte, même si elle n\'apparaît pas dans une vacation du tableau)',
+      'Tableau : le « F » des filles s\'affiche aussi sur les vacations à un agent (MV, SBM, SR, JE, WURT…), plus seulement dans les PS',
+    ],
+  },
+  {
     v: '2.0.4', date: '2026-12-12',
     items: [
       'Règle absolue : une femme de service à chaque heure, de 05h00 à 21h45, pour pouvoir palper une femme auteur d\'infraction. La génération échange au besoin la vacation d\'une fille, ou rappelle une fille au repos (au-delà de son repos minimum)',
