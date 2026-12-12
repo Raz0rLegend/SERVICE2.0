@@ -122,6 +122,10 @@
         jrPsMax: 3,                         // PS au maximum par junior sur 2 semaines (visé : 1)
         gradeDays: 4,                       // jours travaillés visés par semaine pour un gradé (le surplus va en PS2 / PS3)
         caPerYear: 27,                      // droit annuel de congés (remis à zéro au 1er janvier)
+        femPSEvery: 2,                      // fille dans les PS : 1 = tous les jours, 2 = un jour sur deux
+        femCover: true,                     // au moins une fille de service à chaque heure (05h00 → 21h45) : règle absolue
+        heavyCap: 1,                        // SBM / MV au maximum sur 4 semaines glissantes pour le haut du classement
+        heavyTopN: 10,                      // haut du classement : les N premiers agents de chaque groupe
       },
       order: { A: [], B: [] },
       info: {},
@@ -391,6 +395,9 @@
     const wi = weekIndex(s, W);
     const morning = morningGroup(s, W);
     const cells = {};
+    // fille dans les PS un jour sur N (réglage), en tournant d'une semaine à l'autre
+    const femEvery = Math.max(1, +st.femPSEvery || 1);
+    const minFemOn = d => (mod(wi * 7 + d, femEvery) === 0 ? Math.max(0, st.minFemPS != null ? +st.minFemPS : 1) : 0);
 
     // Créneau imposé (droits particuliers) : l'agent rejoint le créneau voulu quelle que soit la semaine
     const lockShift = st.shiftLock || {};
@@ -579,8 +586,7 @@
       while (ex > 0 && more) { more = false; for (let k = 0; k < 7 && ex > 0; k++) { const d = mod(k + wi * 5, 7); if (gExtra[d] < psSlots(d).length - gpsSlots(d).length) { gExtra[d]++; ex--; more = true; } } }
       const gShort = pick(grades, d => gNeed(d) + gExtra[d], d => restricted(d).length);
       const gOnPS = d => Math.max(0, gNeed(d) + gExtra[d] - gShort[d] - restricted(d).length - planG(d));
-      const minF = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
-      pick(agents, d => 2 * psSlots(d).length - Math.min(gOnPS(d), psSlots(d).length) + others(d).length + DC.length + planA(d), null, d => psSlots(d).length ? minF : 0);
+      pick(agents, d => 2 * psSlots(d).length - Math.min(gOnPS(d), psSlots(d).length) + others(d).length + DC.length + planA(d), null, d => Math.max(psSlots(d).length ? minFemOn(d) : 0, st.femCover ? (shift === 'A' ? 2 : 1) : 0));
       order.forEach(id => grid[id].forEach((c, d) => { if (c === null) grid[id][d] = 'R'; }));
 
       // 3. Attribution journalière : ancienneté (+ bonus gradé) avec une part d'aléatoire
@@ -681,7 +687,12 @@
         const isLate = c => { const x = vacOf(s, c || ''); return !!x && x.end >= '21:00'; };
         const latePen = (id, v) => (isLate(v) ? 2.5 * (1 - (aRank[id] || 0)) + 0.4 * grid[id].filter(isLate).length : 0);
         // SBM / MV : le haut du classement en fait moins, chacun en fait peu par semaine, et jamais la veille ou le lendemain d'un autre SBM / MV
-        const heavyPen = (id, v) => (HEAVY.test(v) ? 0.8 * (1 - (aRank[id] || 0)) + 1.2 * grid[id].filter(c => HEAVY.test(c || '')).length
+        // haut du classement (les N premiers agents du groupe) : au plus heavyCap SBM / MV sur 4 semaines glissantes
+        const topN = Math.max(0, st.heavyTopN != null ? +st.heavyTopN : 10), hCap = st.heavyCap != null && st.heavyCap !== '' ? +st.heavyCap : null;
+        const isTop = id => (s.order[groupOf(id, s)] || []).filter(x => !isGrade(s, x)).indexOf(id) < topN;
+        const hv4 = id => { let t = grid[id].filter(c => HEAVY.test(c || '')).length; for (let k = 1; k <= 3; k++) { const pw = s.weeks[addDays(W, -7 * k)]; if (pw && pw.cells[id]) t += pw.cells[id].filter(c => HEAVY.test(c || '')).length; } return t; };
+        const capPen = id => (hCap != null && isTop(id) && hv4(id) >= hCap ? 12 : 0);
+        const heavyPen = (id, v) => (HEAVY.test(v) ? capPen(id) + 0.8 * (1 - (aRank[id] || 0)) + 1.2 * grid[id].filter(c => HEAVY.test(c || '')).length
           + (HEAVY.test(prevCode(id) || '') || (d < 6 && HEAVY.test(grid[id][d + 1] || '')) ? 6 : 0) : 0);
         // un titulaire par secteur d'abord (le moins ancien des titulaires dispo, pour ne pas priver les plus anciens des meilleures vacations)
         const seenSec = new Set();
@@ -696,7 +707,7 @@
         }
         // filles dans les PS du créneau : le minimum demandé passe avant tout le reste (si une fille travaille ce jour-là)
         const fInPS = () => psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
-        const minFd = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
+        const minFd = minFemOn(d);
         while (fInPS() < minFd) {
           const ps = agentSlots.filter(x => isPS(s, x) && free(x) > 0 && !(holders[x] || []).some(y => y !== '?' && isF(s, y)));
           const crewOf = x => (holders[x] || []).filter(y => y !== '?');
@@ -735,7 +746,7 @@
             const peerIds = peers.flatMap(x => (holders[x] || []).filter(y => y !== '?'));
             const lastOfSec = sec && peers.every(x => free(x) <= 0) && free(v) === 1 && peerIds.length > 0;
             const nF = psOfShift.reduce((t, x) => t + (holders[x] || []).filter(y => y !== '?' && isF(s, y)).length, 0);
-            const needF = isPS(s, v) && nF < (st.minFemPS != null ? +st.minFemPS : 1);
+            const needF = isPS(s, v) && nF < minFemOn(d);
             const pen = id => heavyPen(id, v) + acpPen(id, v) + jrPsPen(id, v) + psPen(id, v) + latePen(id, v)
               + (TIT3.test(v) && isJr(s, id) && cands.some(x => !isJr(s, x)) ? 0.5 : 0)
               + (isPS(s, v) && isJr(s, id) && crew.some(x => isJr(s, x)) ? 4 : 0)
@@ -788,7 +799,6 @@
         };
         const free_ = (id, d) => grid[id][d] === 'R' && !s.locks[key(id, addDays(W, d))] && !(rf[id] || []).includes(d) && !wishOn(s, id, addDays(W, d));
         const movable = (id, d) => { const c = grid[id][d]; return (vacOf(s, c) || DC.includes(c)) && !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d)); };
-        const minFd = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
         const okSwap = (hi, lo, d) => {
           const c = grid[lo][d];
           if (!canHold(s, hi, c) || sautG(hi, d, c)) return false;
@@ -798,7 +808,7 @@
             if (isJr(s, hi) && crew.some(x => isJr(s, x))) return false;
             if (isF(s, lo) && !isF(s, hi)) {   // ne pas retirer la seule fille des PS du créneau
               const nF = order.filter(x => x !== lo && isPS(s, grid[x][d] || '') && isF(s, x)).length;
-              if (nF < minFd) return false;
+              if (nF < minFemOn(d)) return false;
             }
           }
           return true;
@@ -837,7 +847,6 @@
     //    PS respectés ; agents entre eux, gradés entre eux ; les plus anciens gardent leur 4e repos en dernier.
     {
       const fixed = st.fixed || {}, rf = st.restFixed || {};
-      const minFd = Math.max(0, st.minFemPS != null ? +st.minFemPS : 1);
       const all = Object.keys(cells);
       const ids = all.filter(id => !fixed[id] && !cells[id].some(c => c === 'CA' || c === 'M' || c === 'AT'));
       const restN = id => cells[id].filter(c => REST_CODES.has(c)).length;
@@ -860,7 +869,7 @@
           if (isF(s, lo) && !isF(s, hi)) {   // ne pas retirer la seule fille des PS du créneau
             const sh = vacOf(s, c).shift;
             const nF = all.filter(x => x !== lo && isPS(s, cells[x][d] || '') && vacOf(s, cells[x][d]).shift === sh && isF(s, x)).length;
-            if (nF < minFd) return false;
+            if (nF < minFemOn(d)) return false;
           }
         }
         return true;
@@ -935,6 +944,10 @@
         };
         const mov = (id, d) => !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d));
         const nHv = id => cells[id].filter(hv).length;
+        // plafond SBM / MV du haut du classement (4 semaines glissantes)
+        const hCap = st.heavyCap != null && st.heavyCap !== '' ? +st.heavyCap : null, topN = Math.max(0, st.heavyTopN != null ? +st.heavyTopN : 10);
+        const capOver = id => { if (hCap == null || (s.order[groupOf(id, s)] || []).filter(x => !isGrade(s, x)).indexOf(id) >= topN) return 0;
+          let t = nHv(id); for (let k = 1; k <= 3; k++) { const pw = s.weeks[addDays(W, -7 * k)]; if (pw && pw.cells[id]) t += pw.cells[id].filter(hv).length; } return t >= hCap ? 1 : 0; };
         for (let pass = 0; pass < 2; pass++) for (const id of all) for (let d = 0; d < 7; d++) {
           const c = cells[id][d], vc = vacOf(s, c);
           if (!hv(c) || !vc || !glued(id, d) || !mov(id, d)) continue;
@@ -948,10 +961,81 @@
             const ok = !saut(x, d, c) && !saut(id, d, cx);
             cells[id][d] = c; cells[x][d] = cx;
             if (!ok || !secOk(d, c, id, x) || !secOk(d, cx, x, id)) continue;
-            const sc = nHv(x) * 2 + (1 - rank(x)) * 1.5;   // de préférence un moins ancien qui en a peu fait
+            const sc = nHv(x) * 2 + (1 - rank(x)) * 1.5 + capOver(x) * 10;   // de préférence un moins ancien qui en a peu fait, hors plafond du haut du classement
             if (sc < ps) { ps = sc; pick = x; }
           }
           if (pick) { cells[id][d] = cells[pick][d]; cells[pick][d] = c; }
+        }
+      }
+      // 8. Une fille de service à chaque heure de la journée (de la première prise de service à la dernière fin, en général
+      //    05h00 → 21h45) : en cas d'urgence, une femme peut palper une femme auteur d'infraction. Règle absolue : si une heure
+      //    n'est pas couverte, une fille échange sa vacation (ou sa DISPO) avec un collègue du même créneau dont la vacation
+      //    couvre ce trou ; verrous, vacations imposées, repos minimum, règles des PS et des secteurs respectés.
+      if (st.femCover) {
+        const toM = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+        const span = (id, d) => { const c = cells[id][d], h = c && isWork(c) ? hoursFor(s, id, W, c) : null; return h ? [toM(h.start), toM(h.end) < toM(h.start) ? toM(h.end) + 1440 : toM(h.end)] : null; };
+        const secOf = v => { const m = /^(SBM|MV|WURT)\d/.exec(v || ''); return m ? m[1] + '|' + (vacOf(s, v) || {}).block : null; };
+        const mov = (id, d) => !s.locks[key(id, addDays(W, d))] && !forcedOn(s, id, addDays(W, d));
+        const holes = d => {   // minutes non couvertes par une fille, dans l'amplitude des vacations tenues ce jour-là
+          const all_ = all.map(id => { const v = vacOf(s, cells[id][d]); return v && v.block !== 'U' && v.block !== 'H' ? span(id, d) : null; }).filter(Boolean);   // amplitude : vacations habituelles (pas les services d'urgence)
+          if (!all_.length) return [];
+          const lo = Math.min(...all_.map(x => x[0])), hi = Math.max(...all_.map(x => x[1]));
+          const fs = all.filter(id => isF(s, id)).map(id => span(id, d)).filter(Boolean).sort((a, b) => a[0] - b[0]);
+          const out = []; let t = lo;
+          for (const [a, b] of fs) { if (a > t) out.push([t, Math.min(a, hi)]); t = Math.max(t, b); if (t >= hi) break; }
+          if (t < hi) out.push([t, hi]);
+          return out.filter(([a, b]) => b > a);
+        };
+        const gapLen = d => holes(d).reduce((t, [a, b]) => t + b - a, 0);
+        const hvAt = (id, d) => HEAVY.test((d < 0 ? (s.weeks[addDays(W, -7)] && (s.weeks[addDays(W, -7)].cells[id] || [])[6]) : d > 6 ? null : cells[id][d]) || '');
+        const glue = (id, d, c) => HEAVY.test(c || '') && (hvAt(id, d - 1) || hvAt(id, d + 1));   // pas de SBM / MV collés
+        const psOk = (inn, out, d, v) => {
+          if (!isPS(s, v)) return true;
+          const crew = all.filter(y => y !== out && cells[y][d] === v);
+          return !((isF(s, inn) && crew.some(y => isF(s, y))) || (isJr(s, inn) && crew.some(y => isJr(s, y))) || (isGrade(s, inn) && crew.some(y => isGrade(s, y))));
+        };
+        const secOk = (inn, out, d, v) => {
+          const sec = secOf(v); if (!sec) return true;
+          const peers = all.filter(y => y !== out && secOf(cells[y][d]) === sec);
+          return !(isJr(s, inn) && !isJr(s, out) && !peers.some(y => !isJr(s, y)));
+        };
+        for (let d = 0; d < 7; d++) {
+          for (let guard = 0; guard < 6 && gapLen(d) > 0; guard++) {
+            const g0 = gapLen(d); let best = null, bg = g0;
+            for (const f of all) {
+              const cf = cells[f][d]; if (!isF(s, f) || !mov(f, d) || !(vacOf(s, cf) || DC.includes(cf))) continue;
+              const shF = vacOf(s, cf) ? vacOf(s, cf).shift : null;
+              for (const x of all) {
+                const cx = cells[x][d], vx = vacOf(s, cx);
+                if (x === f || isF(s, x) || !vx || !mov(x, d) || isRestricted(s, cx) || vx.block === 'U' || vx.block === 'H') continue;
+                if (shF ? vx.shift !== shF : shOf(f) !== vx.shift || shOf(x) !== vx.shift) continue;
+                if (!canHold(s, f, cx) || !canHold(s, x, cf)) continue;
+                if (!psOk(f, x, d, cx) || !psOk(x, f, d, cf) || !secOk(f, x, d, cx) || !secOk(x, f, d, cf)) continue;
+                if (glue(f, d, cx) || glue(x, d, cf)) continue;
+                cells[f][d] = cx; cells[x][d] = cf;
+                const ok = !saut(f, d, cx) && !saut(x, d, cf), g = ok ? gapLen(d) : Infinity;
+                cells[f][d] = cf; cells[x][d] = cx;
+                if (g < bg) { bg = g; best = [f, x]; }
+              }
+            }
+            // sinon : une fille au repos qui a plus que son repos minimum vient tenir la vacation d'un collègue, qui passe au repos
+            if (!best) for (const f of ids) {
+              if (!isF(s, f) || !free_(f, d) || restN(f) <= st.restDays) continue;
+              for (const x of all) {
+                const cx = cells[x][d], vx = vacOf(s, cx);
+                if (isF(s, x) || !vx || !mov(x, d) || isRestricted(s, cx) || vx.block === 'U' || vx.block === 'H' || vx.shift !== shOf(f) || fixed[x]) continue;
+                if (!canHold(s, f, cx) || !psOk(f, x, d, cx) || !secOk(f, x, d, cx) || glue(f, d, cx) || saut(f, d, cx)) continue;
+                cells[f][d] = cx; cells[x][d] = 'R';
+                const g = gapLen(d);
+                cells[f][d] = 'R'; cells[x][d] = cx;
+                if (g < bg) { bg = g; best = [f, x, true]; }
+              }
+            }
+            if (!best) break;
+            const [f, x, recall] = best;
+            if (recall) { cells[f][d] = cells[x][d]; cells[x][d] = 'R'; }
+            else { const cf = cells[f][d]; cells[f][d] = cells[x][d]; cells[x][d] = cf; }
+          }
         }
       }
     }
@@ -1000,6 +1084,24 @@
       if (isPS(s, v) && crew.filter(id => isJr(s, id)).length > 1) out.push(`${v} : deux juniors (${crew.join(' + ')})`);
     }
     return out;
+  }
+
+  // Heures sans femme de service un jour donné (dans l'amplitude des vacations tenues, en général 05h00 → 21h45) :
+  // [{ from: '13:00', to: '14:15' }, …] — vide si une fille est de service à chaque heure
+  function femGaps(s, W, d) {
+    const wk = s.weeks[W]; if (!wk) return [];
+    const toM = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const hm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const span = (id, c) => { const h = c && isWork(c) ? hoursFor(s, id, W, c) : null; if (!h) return null; const a = toM(h.start); let b = toM(h.end); if (b < a) b += 1440; return [a, b]; };
+    const ids = Object.keys(wk.cells);
+    const all = ids.map(id => { const v = vacOf(s, wk.cells[id][d]); return v && v.block !== 'U' && v.block !== 'H' ? span(id, wk.cells[id][d]) : null; }).filter(Boolean);   // amplitude : vacations habituelles
+    if (!all.length) return [];
+    const lo = Math.min(...all.map(x => x[0])), hi = Math.max(...all.map(x => x[1]));
+    const fs = ids.filter(id => isF(s, id)).map(id => span(id, wk.cells[id][d])).filter(Boolean).sort((a, b) => a[0] - b[0]);
+    const out = []; let t = lo;
+    for (const [a, b] of fs) { if (a > t) out.push([t, Math.min(a, hi)]); t = Math.max(t, b); if (t >= hi) break; }
+    if (t < hi) out.push([t, hi]);
+    return out.filter(([a, b]) => b > a).map(([a, b]) => ({ from: hm(a), to: hm(b) }));
   }
 
   // DISPO attendues par créneau et par jour : 2 (DISPO + DISPO2), 1 si la semaine est un service réel importé ou générée sans DISPO2
@@ -1429,7 +1531,7 @@
     generateWeek, whoHas, coverage, hoursFor, setCell, setLock, removeLock,
     reqDates, swapDay, applySwaps, addRequest, decideRequest,
     sickOn, sickCode, bridgeDays, applyBridge, addSick, endSick, delSick, swapIds,
-    sautWith, swapSaut, cellAt, wishOn, wishStats, tooShort,
+    sautWith, swapSaut, cellAt, wishOn, wishStats, tooShort, femGaps,
     OCC, DROPPABLE, droppable, removedOn, staffUrgent, addUrgent, delUrgent, endUrgent, uEnd, fillGaps, usedDays, balance, setBalance,
     ARCH_KEEP, archCutoff, archiveSlice, archiveApply,
   };
