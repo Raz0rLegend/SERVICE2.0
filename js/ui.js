@@ -221,7 +221,8 @@ function cellTd(id, W, d, content, extra) {
   const date = E.addDays(W, d), k = E.key(id, date);
   const L = state.locks[k], ed = state.edits[k];
   const tip = lockTip(L, ed);
-  return `<td class="cell ${extra || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(content)}${ed ? '<i class="dot"></i>' : ''}</td>`;
+  const fem = (state.info[id] || {}).f && String(content).split(' ')[0] === id ? '<sup>F</sup>' : '';   // fille : « F » à côté de l'indicatif, comme dans les PS
+  return `<td class="cell ${extra || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(content)}${fem}${ed ? '<i class="dot"></i>' : ''}</td>`;
 }
 
 function crewSpan(id, W, d, cls) {
@@ -316,7 +317,8 @@ function viewOps() {
   }
   if (state.settings.femCover !== false) {
     h += '<tr><th class="sticky">Femme de service</th>';
-    for (let d = 0; d < 7; d++) h += fg[d].length ? `<td class="cell fembad" data-act="day" data-d="${d}">⚠ ${fgTxt(fg[d]).replace(/ – /g, '–')}</td>` : '<td class="cell femok">✓</td>';
+    for (let d = 0; d < 7; d++) { const n = femOn(wk, d).length;
+      h += fg[d].length ? `<td class="cell fembad" data-act="femday" data-d="${d}">⚠ ${fgTxt(fg[d]).replace(/ – /g, '–')}</td>` : `<td class="cell femok" data-act="femday" data-d="${d}">✓ ${n} ♀</td>`; }
     h += '</tr>';
   }
   for (const [label, codes] of [['Repos', ['R', 'RC']], ['CA / M / AT', ['CA', 'M', 'AT']]]) {
@@ -526,6 +528,19 @@ function openBal(id, year) {
     <div class="actions"><button class="btn" data-act="close">Fermer</button><button class="btn primary" data-act="savebal" data-id="${id}">Enregistrer</button></div>`);
 }
 
+// filles de service un jour donné (vacation ou DISPO), avec leurs horaires, triées par heure de prise de service
+function femOn(wk, d) {
+  return Object.keys(wk.cells).filter(id => (state.info[id] || {}).f).map(id => { const c = wk.cells[id][d], h = E.hoursFor(state, id, ui.week, c);
+    return h && !E.ABSENT.has(c) ? { id, c, h } : null; }).filter(Boolean).sort((a, b) => a.h.start.localeCompare(b.h.start) || a.h.end.localeCompare(b.h.end));
+}
+function openFemDay(d) {
+  const W = ui.week, wk = state.weeks[W], list = femOn(wk, d), g = E.femGaps(state, W, d);
+  openModal(`<h3>♀ Femmes de service — ${dayLabel(W, d)}</h3>
+    ${g.length ? `<p class="fembox">Pas de femme de ${g.map(x => `${hm(x.from)} à ${hm(x.to)}`).join(', de ')}</p>` : '<p class="hint">Une femme est de service à chaque heure de la journée.</p>'}
+    <ul class="list">${list.map(x => `<li><span><b>${esc(x.id)}</b> · <span class="pill ${catClass(x.c)}">${esc(codeLabel(x.c))}</span></span><span>${hm(x.h.start)} – ${hm(x.h.end)}</span></li>`).join('') || '<li><small>Aucune fille de service ce jour-là.</small></li>'}</ul>
+    <p class="hint">Une fille en DISPO compte : elle est de service, même si elle n'apparaît pas dans une vacation du tableau. Les filles se cochent « F » dans Réglages → Effectif.</p>
+    <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
+}
 function openDay(d) {
   const W = ui.week, wk = state.weeks[W];
   const with_ = code => Object.keys(wk.cells).filter(id => wk.cells[id][d] === code);
@@ -629,6 +644,7 @@ Object.assign(ACTIONS, {
   cell(el) { openEdit(el.dataset.id, +el.dataset.d); },
   fill(el) { openFill(el.dataset.v, +el.dataset.d); },
   day(el) { openDay(+el.dataset.d); },
+  femday(el) { openFemDay(+el.dataset.d); },
   bal(el) { if (isGrade()) openBal(el.dataset.id, el.dataset.y); },
   savebal(el) {
     const ca = Math.max(0, +$('#balCa').value || 0), rc = Math.max(0, +$('#balRc').value || 0);
@@ -660,6 +676,7 @@ addCss(`.cell.crew.many { white-space: normal; vertical-align: top; }
 .cell.crew.many .mgrid { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; }`);
 addCss(`.grid th .fgap { margin-top: 3px; font-size: 10.5px; font-weight: 800; color: #fff; background: #c2185b; border-radius: 5px; padding: 1px 4px; white-space: nowrap; }
   .grid td.nofem { box-shadow: inset 0 0 0 2px #ec4899; }
+  .grid td.femok { cursor: pointer; font-size: 11px; } .fembox { padding: 6px 8px; border: 2px solid #ec4899; border-radius: 6px; font-weight: 700; color: #c2185b; }
   .grid td.fembad { color: #fff; background: rgba(194,24,91,.75); font-weight: 700; font-size: 11px; white-space: nowrap; } .grid td.femok { color: var(--muted); }
   .femcard { background: rgba(236,72,153,.12); border-color: rgba(236,72,153,.6); border-left-color: #ec4899; } .femcard .gh { color: #f9a8d4; }
   html.jour .femcard .gh { color: #9d174d; }`);
