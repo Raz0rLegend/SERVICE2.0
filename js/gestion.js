@@ -63,7 +63,7 @@ function openTile(id) {
     <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="tsave" data-id="${esc(id)}">Enregistrer</button></div>`);
 }
 let delArm = null, delT;
-// glisser-déposer des tuiles (souris : toute la tuile ; doigt : la poignée ⠿)
+// glisser-déposer des tuiles (souris : toute la tuile ; doigt : la poignée ⠿) — effectif, et priorité des vacations (dans son créneau)
 (function () {
   let drag = null;
   const pageBody = () => $('#pageBody');
@@ -71,7 +71,7 @@ let delArm = null, delT;
     const t = e.target.closest('.tile'); if (!t || e.button > 0) return;
     if (e.target.closest('button')) return;
     if (e.pointerType !== 'mouse' && !e.target.closest('.hd')) return;
-    drag = { t, id: t.dataset.id, x: e.clientX, y: e.clientY, on: false, pid: e.pointerId };
+    drag = { t, id: t.dataset.id, vac: t.closest('.vtiles'), x: e.clientX, y: e.clientY, on: false, pid: e.pointerId };
   });
   document.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.pid) return;
@@ -93,7 +93,7 @@ let delArm = null, delT;
     const under = document.elementFromPoint(e.clientX, e.clientY);
     drag.ghost.style.display = '';
     const col = under && under.closest('.bcol');
-    let box = col ? col.querySelector('.tiles') : null;
+    let box = drag.vac || (col ? col.querySelector('.tiles') : null);   // une vacation reste dans son créneau
     if (!box) {
       const boxes = [...document.querySelectorAll('.board .tiles')], hit = boxes.find(b => { const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right; });
       if (!hit) return;
@@ -114,6 +114,16 @@ let delArm = null, delT;
     if (!d.on) return;
     if (cancel) { d.ghost.remove(); d.ph.remove(); d.t.classList.remove('lift'); return; }   // glissement interrompu : rien ne bouge
     d.ghost.remove(); d.t.classList.remove('lift');
+    if (d.vac) {   // priorité des vacations : nouvel ordre du créneau, l'autre créneau ne bouge pas
+      const list = [...d.vac.children].filter(x => x !== d.t).map(x => (x === d.ph ? d.id : x.dataset.id)).filter(Boolean);
+      d.ph.remove();
+      const sh = d.vac.dataset.sh, p = state.settings.priority, inSh = v => E.vacOf(state, v) && E.vacOf(state, v).shift === sh;
+      const old = p.filter(inSh); if (old.join() === list.join()) return render();
+      let k = 0; state.settings.priority = p.map(v => (inSh(v) ? list[k++] : v));
+      const rk = list.indexOf(d.id) + 1;
+      E.log(state, by(), 'Priorité vacations', `${d.id} → rang ${rk} (${sh === 'M' ? 'matin' : 'après-midi'})`);
+      commit('Priorité des vacations'); render(); toast(`${d.id} : rang ${rk}`); return;
+    }
     const box = d.ph.closest('.tiles'), g = box.dataset.g;
     const idx = [...box.children].filter(x => x !== d.t).indexOf(d.ph);
     d.ph.remove();
@@ -230,12 +240,10 @@ function viewReglages() {
   for (const [sh, titre] of [['M', 'matin'], ['A', 'après-midi']]) {
     const list = s.priority.filter(v => E.vacOf(state, v) && E.vacOf(state, v).shift === sh);
     pv += `<h3 class="sub">${titre === 'matin' ? 'Matin' : 'Après-midi'}</h3>
-      <p class="hint">1 = la plus recherchée du ${titre === 'matin' ? 'matin' : "l'après-midi"}. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste.</p>
-      <ul class="list prio">${list.map((v, i) => `<li><span><span class="num">${i + 1}.</span><b class="${catClass(v)}" style="padding:1px 5px;border-radius:4px">${v}</b> <small>${esc(vacLabel(v))}</small></span>
-        <span><button class="btn small" data-act="prio" data-v="${v}" data-dir="-1" ${i === 0 ? 'disabled' : ''}>↑</button>
-        <button class="btn small" data-act="prio" data-v="${v}" data-dir="1" ${i === list.length - 1 ? 'disabled' : ''}>↓</button></span></li>`).join('')}</ul>`;
+      <div class="tiles vtiles" data-sh="${sh}">${list.map((v, i) => `<div class="tile vt" data-id="${v}"><span class="hd" aria-label="Déplacer">⠿</span><span class="rk">${i + 1}</span>
+        <b class="vcode ${catClass(v)}">${v}</b><small class="vlab">${esc(vacLabel(v))}</small></div>`).join('')}</div>`;
   }
-  h += fold('prio', 'Priorité des vacations', pv);
+  h += fold('prio', 'Priorité des vacations', `<p class="hint">1 = la plus recherchée du créneau. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste. <b>Glisse une vacation</b> par sa poignée ⠿ (ou toute la ligne à la souris) pour la classer dans son créneau.</p><div class="vboard">${pv.replace(/<h3 class="sub">/g, '</div><div class="vcol"><h3 class="sub">').replace(/^<\/div>/, '')}</div></div>`);
 
   h += fold('partage', `Partage des données`, `
     <p class="hint">Les modifications sont enregistrées dans le dépôt GitHub (branche « data »), chiffrées avec le code service. Pour écrire, chaque appareil de gradé a besoin d'un jeton GitHub (accès au seul dépôt SERVICE2.0, droit « Contents : Read and write »). Le jeton reste sur cet appareil.</p>
@@ -780,3 +788,5 @@ Object.assign(ACTIONS, {
     E.log(state, by(), 'Agents de confiance', `${id} retiré`); commit(`Agent de confiance ${id} retiré`); render();
   },
 });
+addCss(`.vtiles .vt { height: 36px; } .vt .vcode { padding: 1px 6px; border-radius: 4px; font-size: 13px; } .vt .vlab { flex: 1; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .vboard { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } .vcol h3.sub { margin-top: 4px; }`);

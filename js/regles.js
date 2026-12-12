@@ -38,7 +38,8 @@ function rulesFold(s) {
     ]],
     ['Autres vacations', [
       `ACPM / ACPAM : tout le monde y tourne, ${v(s.acpMax, 2)} au maximum par semaine et par agent.`,
-      'SBM, MV et WURT : un titulaire dans chaque secteur (pas que des juniors, pas que des filles) ; pas SBM ou MV deux jours d\'affilée si l\'effectif le permet.',
+      'SBM, MV et WURT : un titulaire dans chaque secteur (pas que des juniors, pas que des filles).',
+      'SBM et MV : jamais deux jours d\'affilée (SBM puis SBM, MV puis MV, SBM puis MV, MV puis SBM) quand c\'est évitable ; le haut du classement en fait moins, et chacun en fait peu par semaine.',
       'WURT3, JE3 et SR3 : légère priorité aux titulaires.',
       'Vacations finissant à 21h45 (SR4, SR5, WURT4, WURT5, JE4, JE5) : le haut du classement en fait le moins possible ; elles sont réparties sur les moins anciens.',
       'CHPG (transfèrement) et missions express : agents en repos, jamais de gradé en CHPG.',
