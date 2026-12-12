@@ -1,6 +1,14 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.0.3', date: '2026-12-12',
+    items: [
+      'Génération : SBM et MV ne se suivent plus d\'un jour à l\'autre (SBM puis SBM, MV puis MV, SBM puis MV, MV puis SBM, semaine précédente comprise) — une dernière passe corrige les cas recréés par les DISPO, l\'équilibrage des repos ou les rappels',
+      'Génération : le haut du classement fait environ deux fois moins de SBM / MV (0,7 par semaine au lieu de 1,2 sur 8 semaines simulées) ; chacun en fait peu par semaine',
+      'Réglages → Priorité des vacations : on glisse les vacations par leur poignée ⠿ (ou toute la ligne à la souris), comme les tuiles de l\'effectif ; matin et après-midi côte à côte sur grand écran',
+    ],
+  },
+  {
     v: '2.0.2', date: '2026-12-11',
     items: [
       'Chef de section : la vacation HB s\'appelle maintenant « Responsable SPG », en 09h00 – 16h30 (au lieu de « Horaire de bureau » 09h00 – 17h00) ; « RSPG » dans le tableau, nom et horaires sur la feuille de service',
