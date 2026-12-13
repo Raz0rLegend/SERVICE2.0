@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.0.7', date: '2026-12-13',
+    items: [
+      'Mon planning : quand tu es en PS, ton binôme s\'affiche en discret sous la vacation (« avec A12 », ★ pour un gradé)',
+      'Menu ☰ → Application : « Mon planning : binôme en PS » pour l\'afficher ou le masquer ; réglage propre à chaque téléphone ou ordinateur, affiché par défaut',
+    ],
+  },
+  {
     v: '2.0.6', date: '2026-12-12',
     items: [
       'Femme de service : une fille en DISPO (ou DISPO2) ne compte plus comme femme de service. La génération la fait passer au besoin sur une vacation pour couvrir chaque heure, et les alertes roses, la ligne « Femme de service » et la feuille de service en tiennent compte',

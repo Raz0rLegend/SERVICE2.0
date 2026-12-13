@@ -69,6 +69,7 @@ const ICON = {
   plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   alert: '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  duo: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -92,6 +93,7 @@ function renderDrawer() {
   else if (ui.me) { h += go('newreq', 'plus', 'Faire une demande (RC, échange)'); h += go('notifs', 'bell', 'Notifications', notifCount() || ''); }
   HOOKS.drawerAll.forEach(f => { h += f(go) || ''; });
   h += '<div class="dsect">Application</div>';
+  if (ui.me || isGrade()) h += `<button class="ditem" data-act="matetog">${ico('duo')}<span>Mon planning : binôme en PS</span><span class="tagv">${showMate() ? 'affiché' : 'masqué'}</span></button>`;
   h += `<button class="ditem" data-act="theme">${ico('sun')}<span>Affichage jour / nuit</span><span class="tagv">${Theme.label()}</span></button>`;
   if (ui.me) h += it('mypin', 'key', 'Changer mon code personnel');
   h += it('checkupd', 'refresh', 'Rechercher une mise à jour');
@@ -357,6 +359,9 @@ function viewAgents() {
 }
 
 // ---------- Mon planning (consultation) ----------
+// Réglage de l'appareil (menu ☰ → Application) : afficher le binôme sous chaque PS. Activé par défaut.
+const MATE_KEY = 'planningOp.mate';
+const showMate = () => lsGet(MATE_KEY) !== '0';
 function viewMoi() {
   const ids = E.allAgents(state);
   let h;
@@ -386,7 +391,8 @@ function viewMoi() {
     for (let d = 0; d < 7; d++) {
       const date = E.addDays(W, d), c = wk.cells[ui.me][d], hr = E.hoursFor(state, ui.me, W, c);
       const L = state.locks[E.key(ui.me, date)];
-      h += `<li><span>${dayLabel(W, d)}<br><small>${esc(vacLabel(c))}${hr && !E.vacOf(state, c) ? ` · ${hr.start}–${hr.end}` : ''}</small></span>
+      const mate = showMate() && E.isPS(state, c || '') ? E.whoAll(wk, c, d).filter(x => x !== ui.me) : [];   // binôme du PS (réglage de l'appareil)
+      h += `<li><span>${dayLabel(W, d)}<br><small>${esc(vacLabel(c))}${hr && !E.vacOf(state, c) ? ` · ${hr.start}–${hr.end}` : ''}</small>${mate.length ? `<small class="mate-me">avec ${mate.map(x => `${esc(x)}${(state.info[x] || {}).grade ? ' ★' : ''}`).join(' + ')}</small>` : ''}</span>
         <span class="code ${catClass(c)} ${L ? 'locked' : ''}">${codeLabel(c)}</span></li>`;
     }
     h += '</ul></div>';
@@ -629,6 +635,7 @@ Object.assign(ACTIONS, {
     ACTIONS[el.dataset.do](el, true);
   },
   theme() { Theme.next(); renderDrawer(); toast(Theme.hint()); },
+  matetog() { lsSet(MATE_KEY, showMate() ? '0' : '1'); renderDrawer(); render(); toast(showMate() ? 'Mon planning : ton binôme s\'affiche sous tes PS' : 'Mon planning : binôme masqué'); },
   idpick() { showIdPick(); },
   // logo / titre de l'en-tête : retour à l'accueil (Opérationnel, semaine en cours), comme CIF 2.0
   home() { closeMenu(); closeModal(); ui.page = null; ui.view = 'ops'; ui.week = E.mondayOf(E.todayISO()); render(); },
@@ -676,7 +683,7 @@ addCss(`.cell.crew.many { white-space: normal; vertical-align: top; }
 .cell.crew.many .mgrid { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; }`);
 addCss(`.grid th .fgap { margin-top: 3px; font-size: 10.5px; font-weight: 800; color: #fff; background: #c2185b; border-radius: 5px; padding: 1px 4px; white-space: nowrap; }
   .grid td.nofem { box-shadow: inset 0 0 0 2px #ec4899; }
-  .grid td.femok { cursor: pointer; font-size: 11px; } .fembox { padding: 6px 8px; border: 2px solid #ec4899; border-radius: 6px; font-weight: 700; color: #c2185b; }
+  .grid td.femok { cursor: pointer; font-size: 11px; } .daylist .mate-me { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; opacity: .55; } .fembox { padding: 6px 8px; border: 2px solid #ec4899; border-radius: 6px; font-weight: 700; color: #c2185b; }
   .grid td.fembad { color: #fff; background: rgba(194,24,91,.75); font-weight: 700; font-size: 11px; white-space: nowrap; } .grid td.femok { color: var(--muted); }
   .femcard { background: rgba(236,72,153,.12); border-color: rgba(236,72,153,.6); border-left-color: #ec4899; } .femcard .gh { color: #f9a8d4; }
   html.jour .femcard .gh { color: #9d174d; }`);
