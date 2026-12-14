@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.0.9', date: '2026-12-14',
+    items: [
+      'Campagnes : bouton « ✉️ Envoyer par mail » à côté du bilan Excel. Sur le téléphone, la feuille de partage s\'ouvre avec le classeur déjà en pièce jointe, plus un objet et un message prêts : choisis Mail, Outlook ou Gmail, il ne reste que le destinataire. Sur un ordinateur sans partage, le classeur est téléchargé et un nouveau mail s\'ouvre, prêt à recevoir la pièce jointe',
+    ],
+  },
+  {
     v: '2.0.8', date: '2026-12-14',
     items: [
       'Campagnes (gradés) : bouton « 📊 Bilan Excel », pendant ou après la campagne. Le classeur s\'ouvre sur un en-tête stylisé (intitulé, période, lieux, motifs de verbalisation, agents concernés, bilan validé, auteur) puis trois feuilles : Bilan par fonctionnaire, Détail (qui a verbalisé, quel jour, combien, par motif) et Par équipage avec les totaux',

@@ -105,7 +105,7 @@ window.Camp = (() => {
           <p class="hint">Une déclaration compte pour chaque membre de l'équipage ; le total de la campagne, lui, ne la compte qu'une fois.</p>
           <ul class="list">${ok.slice().sort((a, b) => b.date.localeCompare(a.date)).map(r => `<li><span><b>${dm(r.date)}</b> · ${crew(r).join(' + ')}<br><small>${countsTxt(c, r.counts)} — validée par ${esc(r.dec.by)}</small></span></li>`).join('')}</ul>` : '<p class="hint">Rien de validé pour l\'instant.</p>'}
       </details>
-      <div class="actions"><button class="btn small primary" data-act="cpxlsx" data-c="${c.id}">📊 Bilan Excel</button>${ok.length ? `<button class="btn small" data-act="cpcsv" data-c="${c.id}">.csv</button>` : ''}
+      <div class="actions"><button class="btn small primary" data-act="cpxlsx" data-c="${c.id}">📊 Bilan Excel</button><button class="btn small" data-act="cpmail" data-c="${c.id}">✉️ Envoyer par mail</button>${ok.length ? `<button class="btn small" data-act="cpcsv" data-c="${c.id}">.csv</button>` : ''}
         ${!over(c) ? `<button class="btn small" data-act="cpend" data-c="${c.id}">Clôturer aujourd'hui</button>` : c.closed && c.to >= today() ? `<button class="btn small" data-act="cpreopen" data-c="${c.id}">Rouvrir</button>` : ''}
         <button class="btn small danger" data-act="cpdelc" data-c="${c.id}">Supprimer</button></div></div>`;
   }
@@ -232,8 +232,25 @@ window.Camp = (() => {
       closeModal(); render(); toast(`« ${y.c.title} » restaurée avec ses déclarations`);
     },
     // Bilan Excel (.xlsx) pour les autorités : en-tête de la campagne, puis 3 feuilles triables (filtres sur les en-têtes)
-    cpxlsx(el) {
-      const c = byId(el.dataset.c); if (!c) return;
+    cpxlsx(el) { const x = actions._xlsx(el); if (!x) return; download(x.name, x.bytes, XMIME); toast('Bilan Excel téléchargé'); },
+    // v2.0.9 : envoi rapide par mail — la feuille de partage du téléphone (Mail, Outlook, Gmail…) reçoit le classeur en pièce jointe.
+    // Sans partage de fichier (certains ordinateurs) : le classeur est téléchargé et un nouveau mail s'ouvre, à compléter avec la pièce jointe.
+    async cpmail(el) {
+      const x = actions._xlsx(el); if (!x) return;
+      const subject = `Bilan de campagne — ${x.c.title} (${dmy(x.c.from)} au ${dmy(x.c.to)})`;
+      const body = `Bonjour,\n\nVeuillez trouver ci-joint le bilan de la campagne « ${x.c.title} » (${dmy(x.c.from)} au ${dmy(x.c.to)}) : ${x.n} verbalisation${x.n > 1 ? 's' : ''} validée${x.n > 1 ? 's' : ''}.\n\nCordialement,\n${by()}`;
+      let file = null;
+      try { file = new File([x.bytes], x.name, { type: XMIME }); } catch (e) { /* très vieux navigateur */ }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: subject, text: body }); return; }
+        catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      download(x.name, x.bytes, XMIME);
+      location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body + '\n\n(Pièce jointe : ' + x.name + ')')}`;
+      toast('Classeur téléchargé : joins-le au mail qui s\'ouvre');
+    },
+    _xlsx(el) {      // construit le classeur (utilisé par cpxlsx et cpmail)
+      const c = byId(el.dataset.c); if (!c) return null;
       const ok = okReps(c).slice().sort((a, b) => a.date.localeCompare(b.date) || crew(a).join().localeCompare(crew(b).join())), t = sum(ok, c);
       const nI = c.infr.length, W = Math.max(6, 4 + nI);                       // largeur du tableau (colonnes)
       const L = Xlsx.colName, wd = d => E.DAYS[(E.parse(d).getUTCDay() + 6) % 7];
@@ -299,8 +316,7 @@ window.Camp = (() => {
         { name: 'Détail par agent', ...s2, cols: [24, 7, 13, 16, ...wInf, 9, 12, 28], filter: ok.length ? f2 : null, freeze: h2 + 1 },
         { name: 'Par équipage', ...s3, cols: [24, 7, 18, ...wInf, 9, 12, 28], filter: ok.length ? f3 : null, freeze: h3 + 1 },
       ], { title: c.title });
-      download(`Campagne ${c.title.replace(/[^\wÀ-ÿ -]+/g, ' ').replace(/\s+/g, ' ').trim()} ${today()}.xlsx`, book, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      toast('Bilan Excel téléchargé');
+      return { c, n: total(t), bytes: book, name: `Campagne ${c.title.replace(/[^\wÀ-ÿ -]+/g, ' ').replace(/\s+/g, ' ').trim()} ${today()}.xlsx` };
     },
     cpcsv(el) {
       const c = byId(el.dataset.c); if (!c) return;
@@ -440,6 +456,7 @@ window.Camp = (() => {
   PAGE_TITLES.campagnes = 'Campagnes';
   PAGES.campagnes = view;
   ICON.flag = '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>';
+  const XMIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   Object.assign(ACTIONS, actions);
   HOOKS.drawerAll.push(go => go('campagnes', 'flag', 'Campagnes', badge() || ''));
   HOOKS.notifCount.push(() => (isGrade() ? pending().length : unseen()));
