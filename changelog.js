@@ -1,6 +1,16 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.1.0', date: '2026-12-14',
+    items: [
+      'Nouveau : Diffusions de recherche (menu ☰), une liste commune à tous les utilisateurs. Personnes (nom, prénom, date de naissance, motif, date de la diffusion) et véhicules (voiture ou 2 roues, plaque, pays, description, motif)',
+      'Tout le monde peut ajouter, modifier et retirer une diffusion (le retrait est confirmé). Chaque fiche indique qui l\'a saisie et quand',
+      '« Diffusion déjà renseignée » : alerte en direct si le nom et le prénom (accents, majuscules et tirets ignorés), ou la plaque et le pays, figurent déjà dans la liste',
+      'Rangée dans les données partagées chiffrées avec le code service ; les enregistrements sur GitHub ne portent aucun nom en clair. Aucune photo n\'est enregistrée ici',
+      'CIF 2.0 (v3.1.0) reçoit la liste par sa liaison SERVICE 2.0 pour ses alertes rouges, sans rien envoyer. « Importer un fichier de CIF 2.0 » pour verser la liste d\'un téléphone (sans photo, doublons écartés)',
+    ],
+  },
+  {
     v: '2.0.9', date: '2026-12-14',
     items: [
       'Campagnes : bouton « ✉️ Envoyer par mail » à côté du bilan Excel. Sur le téléphone, la feuille de partage s\'ouvre avec le classeur déjà en pièce jointe, plus un objet et un message prêts : choisis Mail, Outlook ou Gmail, il ne reste que le destinataire. Sur un ordinateur sans partage, le classeur est téléchargé et un nouveau mail s\'ouvre, prêt à recevoir la pièce jointe',
