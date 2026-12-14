@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.0.8', date: '2026-12-14',
+    items: [
+      'Campagnes (gradés) : bouton « 📊 Bilan Excel », pendant ou après la campagne. Le classeur s\'ouvre sur un en-tête stylisé (intitulé, période, lieux, motifs de verbalisation, agents concernés, bilan validé, auteur) puis trois feuilles : Bilan par fonctionnaire, Détail (qui a verbalisé, quel jour, combien, par motif) et Par équipage avec les totaux',
+      'Toutes les feuilles se trient et se filtrent par les flèches des en-têtes (date, fonctionnaire, motif…) ; les dates sont de vraies dates Excel. S\'ouvre dans Excel, Numbers, LibreOffice et Google Sheets ; l\'export .csv reste disponible',
+    ],
+  },
+  {
     v: '2.0.7', date: '2026-12-13',
     items: [
       'Mon planning : quand tu es en PS, ton binôme s\'affiche en discret sous la vacation (« avec A12 », ★ pour un gradé)',

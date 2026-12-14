@@ -105,7 +105,7 @@ window.Camp = (() => {
           <p class="hint">Une déclaration compte pour chaque membre de l'équipage ; le total de la campagne, lui, ne la compte qu'une fois.</p>
           <ul class="list">${ok.slice().sort((a, b) => b.date.localeCompare(a.date)).map(r => `<li><span><b>${dm(r.date)}</b> · ${crew(r).join(' + ')}<br><small>${countsTxt(c, r.counts)} — validée par ${esc(r.dec.by)}</small></span></li>`).join('')}</ul>` : '<p class="hint">Rien de validé pour l\'instant.</p>'}
       </details>
-      <div class="actions">${ok.length ? `<button class="btn small" data-act="cpcsv" data-c="${c.id}">Exporter (.csv)</button>` : ''}
+      <div class="actions"><button class="btn small primary" data-act="cpxlsx" data-c="${c.id}">📊 Bilan Excel</button>${ok.length ? `<button class="btn small" data-act="cpcsv" data-c="${c.id}">.csv</button>` : ''}
         ${!over(c) ? `<button class="btn small" data-act="cpend" data-c="${c.id}">Clôturer aujourd'hui</button>` : c.closed && c.to >= today() ? `<button class="btn small" data-act="cpreopen" data-c="${c.id}">Rouvrir</button>` : ''}
         <button class="btn small danger" data-act="cpdelc" data-c="${c.id}">Supprimer</button></div></div>`;
   }
@@ -230,6 +230,77 @@ window.Camp = (() => {
       camps().push(y.c); const ids = new Set(reps().map(q => q.id)); y.reps.forEach(q => { if (!ids.has(q.id)) reps().push(q); });
       E.log(state, by(), 'Campagne', `${y.c.title} restaurée`); commit(`Campagne ${y.c.title} restaurée`);
       closeModal(); render(); toast(`« ${y.c.title} » restaurée avec ses déclarations`);
+    },
+    // Bilan Excel (.xlsx) pour les autorités : en-tête de la campagne, puis 3 feuilles triables (filtres sur les en-têtes)
+    cpxlsx(el) {
+      const c = byId(el.dataset.c); if (!c) return;
+      const ok = okReps(c).slice().sort((a, b) => a.date.localeCompare(b.date) || crew(a).join().localeCompare(crew(b).join())), t = sum(ok, c);
+      const nI = c.infr.length, W = Math.max(6, 4 + nI);                       // largeur du tableau (colonnes)
+      const L = Xlsx.colName, wd = d => E.DAYS[(E.parse(d).getUTCDay() + 6) % 7];
+      const now = new Date(), stamp = `${dmy(now.toISOString().slice(0, 10))} à ${String(now.getHours()).padStart(2, '0')}h${String(now.getMinutes()).padStart(2, '0')}`;
+      const nDays = Math.round((E.parse(c.to) - E.parse(c.from)) / 864e5) + 1, nWait = reps().filter(r => r.camp === c.id && r.status === 'wait').length;
+      const per = {};
+      ok.forEach(r => crew(r).forEach(id => { per[id] = per[id] || { days: new Set(), c: {} }; per[id].days.add(r.date); c.infr.forEach(i => { per[id].c[i.id] = (per[id].c[i.id] || 0) + +(r.counts[i.id] || 0); }); }));
+      const ids = Object.keys(per).sort((a, b) => total(per[b].c) - total(per[a].c) || a.localeCompare(b, 'fr', { numeric: true }));
+      // en-tête stylisé (titre, période, lieux, motifs…) : libellé en A, valeur fusionnée de B à la dernière colonne
+      const top = (sub, w) => {
+        const last = L(w - 1);
+        const rows = [[{ v: `CAMPAGNE — ${c.title.toUpperCase()}`, s: 'title' }], [{ v: sub, s: 'sub' }], null], merges = [`A1:${last}1`, `A2:${last}2`], heights = { 0: 34, 1: 20 };
+        const line = (lab, val, h) => { const r = rows.length; rows.push([{ v: lab, s: 'label' }, { v: val, s: 'value' }].concat(Array(w - 2).fill({ v: '', s: 'value' }))); merges.push(`B${r + 1}:${last}${r + 1}`); if (h) heights[r] = h; };
+        line('Période', `du ${dmy(c.from)} au ${dmy(c.to)} (${nDays} jour${nDays > 1 ? 's' : ''}) — campagne ${status(c)}`);
+        line(c.places.length > 1 ? 'Lieux' : 'Lieu', c.places.join(' · '), c.places.length > 2 ? 15 * Math.ceil(c.places.length / 2) : 0);
+        line('Motifs de verbalisation', c.infr.map((i, k) => `${k + 1}. ${i.label}`).join('\n'), Math.max(15, 15 * nI));
+        line('Agents concernés', c.agents && c.agents.length ? c.agents.join(', ') : 'Campagne ouverte à tous les agents');
+        line('Bilan validé', `${total(t)} verbalisation${total(t) > 1 ? 's' : ''} · ${ok.length} déclaration${ok.length > 1 ? 's' : ''} d'équipage · ${ids.length} fonctionnaire${ids.length > 1 ? 's' : ''}${nWait ? ` — ${nWait} déclaration${nWait > 1 ? 's' : ''} en attente de validation, non comptée${nWait > 1 ? 's' : ''}` : ''}`);
+        line('Campagne lancée par', `${c.by}${c.at ? ' le ' + dmy(c.at.slice(0, 10)) : ''} · document édité le ${stamp} par ${by()}`);
+        rows.push(null);
+        return { rows, merges, heights };
+      };
+      const th = list => list.map(v => ({ v, s: 'th' }));
+      const sumRow = (r0, r1, firstCol, label) => { const row = [{ v: label, s: 'totl' }]; for (let k = 1; k < firstCol; k++) row.push({ v: '', s: 'totl' });
+        for (let k = firstCol; k < firstCol + nI + 1; k++) row.push(r1 >= r0 ? { f: `SUBTOTAL(9,${L(k)}${r0}:${L(k)}${r1})`, s: 'tot' } : { v: 0, s: 'tot' }); return row; };
+
+      // 1. Bilan par fonctionnaire
+      const s1 = top('Bilan par fonctionnaire', W);
+      s1.rows.push([{ v: 'Total par motif', s: 'sub' }]);
+      s1.rows.push(th(['', ...c.infr.map(i => i.label), 'Total']));
+      s1.rows.push([{ v: 'Campagne', s: 'totl' }, ...c.infr.map(i => ({ v: t[i.id], s: 'tot' })), { v: total(t), s: 'tot' }]);
+      s1.rows.push(null);
+      s1.rows.push([{ v: 'Par fonctionnaire (une déclaration d\'équipage compte pour chacun de ses membres)', s: 'sub' }]);
+      const h1 = s1.rows.length;
+      s1.rows.push(th(['Fonctionnaire', ...c.infr.map(i => i.label), 'Total', 'Jours de participation']));
+      ids.forEach(id => { const r = s1.rows.length + 1; s1.rows.push([{ v: id, s: 'tdc' }, ...c.infr.map(i => per[id].c[i.id] || 0), { f: `SUM(B${r}:${L(nI)}${r})`, s: 'tot' }, per[id].days.size]); });
+      const f1 = `A${h1 + 1}:${L(nI + 2)}${s1.rows.length}`;
+      s1.heights[h1] = 46; s1.heights[h1 - 4] = 46;
+
+      // 2. Détail par fonctionnaire et par jour (une ligne par agent et par déclaration) : tri par date ou par agent
+      const s2 = top('Détail — qui a verbalisé, quand et combien', 7 + nI);
+      s2.rows.push([{ v: 'Trier ou filtrer : flèches des en-têtes (date, fonctionnaire, motif…)', s: 'note' }]);
+      const h2 = s2.rows.length;
+      s2.rows.push(th(['Date', 'Jour', 'Fonctionnaire', 'Avec', ...c.infr.map(i => i.label), 'Total', 'Validée par', 'Remarque']));
+      ok.forEach(r => crew(r).forEach(id => { const n = s2.rows.length + 1;
+        s2.rows.push([{ date: r.date }, { v: wd(r.date), s: 'tdc' }, { v: id, s: 'tdc' }, crew(r).filter(x => x !== id).join(' + ') || 'seul', ...c.infr.map(i => +(r.counts[i.id] || 0)), { f: `SUM(E${n}:${L(3 + nI)}${n})`, s: 'tot' }, { v: r.dec.by, s: 'tdc' }, r.note ? r.note : { v: '', s: 'td' }]); }));
+      const f2 = `A${h2 + 1}:${L(6 + nI)}${s2.rows.length}`;
+      s2.heights[h2] = 46; s2.merges.push(`A${h2}:${L(6 + nI)}${h2}`);
+
+      // 3. Par déclaration (équipage) : le total de la campagne, chaque PV compté une seule fois
+      const s3 = top('Déclarations d\'équipage — chaque verbalisation comptée une fois', 6 + nI);
+      const h3 = s3.rows.length;
+      s3.rows.push(th(['Date', 'Jour', 'Équipage', ...c.infr.map(i => i.label), 'Total', 'Validée par', 'Remarque']));
+      ok.forEach(r => { const n = s3.rows.length + 1;
+        s3.rows.push([{ date: r.date }, { v: wd(r.date), s: 'tdc' }, crew(r).join(' + '), ...c.infr.map(i => +(r.counts[i.id] || 0)), { f: `SUM(D${n}:${L(2 + nI)}${n})`, s: 'tot' }, { v: r.dec.by, s: 'tdc' }, r.note ? r.note : { v: '', s: 'td' }]); });
+      const f3 = `A${h3 + 1}:${L(5 + nI)}${s3.rows.length}`;
+      if (ok.length) s3.rows.push(sumRow(h3 + 2, s3.rows.length, 3, 'Total'));
+      s3.heights[h3] = 46;
+
+      const wInf = c.infr.map(i => Math.min(28, Math.max(12, Math.ceil(i.label.length / 2.2))));
+      const book = Xlsx.build([
+        { name: 'Bilan', ...s1, cols: [24, ...wInf, 10, 14].concat(Array(Math.max(0, W - nI - 3)).fill(12)), filter: ids.length ? f1 : null },
+        { name: 'Détail par agent', ...s2, cols: [24, 7, 13, 16, ...wInf, 9, 12, 28], filter: ok.length ? f2 : null, freeze: h2 + 1 },
+        { name: 'Par équipage', ...s3, cols: [24, 7, 18, ...wInf, 9, 12, 28], filter: ok.length ? f3 : null, freeze: h3 + 1 },
+      ], { title: c.title });
+      download(`Campagne ${c.title.replace(/[^\wÀ-ÿ -]+/g, ' ').replace(/\s+/g, ' ').trim()} ${today()}.xlsx`, book, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      toast('Bilan Excel téléchargé');
     },
     cpcsv(el) {
       const c = byId(el.dataset.c); if (!c) return;
