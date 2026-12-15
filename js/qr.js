@@ -93,5 +93,21 @@ const QR = (() => {
     .qrv video { width: 100%; height: 100%; object-fit: cover; display: block; }
     .qrframe { position: absolute; inset: 14%; border: 3px solid rgba(255,255,255,.8); border-radius: 16px; pointer-events: none; }
     .qrst { color: #ddd; text-align: center; font-size: 15px; margin: 0; }`);
-  return { pack, unpack, show, scan, libs };
+  // v2.2.8 : QR lu dans une image (capture d'écran, photo) — pour un PC sans caméra
+  async function fromImage(file) {
+    await libs();
+    const u = URL.createObjectURL(file);
+    try {
+      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
+      for (const max of [1600, 900, 2400]) {
+        const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+        const r = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'attemptBoth' });
+        if (r && r.data) return r.data;
+      }
+      return null;
+    } finally { URL.revokeObjectURL(u); }
+  }
+  return { pack, unpack, show, scan, libs, fromImage };
 })();

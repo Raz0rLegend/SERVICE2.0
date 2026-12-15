@@ -35,6 +35,7 @@
     <h2>Accès aux données</h2>
     <p>Les données sont dans un espace privé. Demande à un gradé d'afficher le <b>QR code d'accès</b> sur son téléphone, puis scanne-le (une seule fois sur ce téléphone).</p>
     <button class="btn" type="button" id="tkScan">Scanner le QR code d'accès</button>
+    <button class="btn ghost" type="button" id="tkImg">Sur ordinateur : lire une image du QR</button><input type="file" id="tkFile" accept="image/*" hidden>
     <details class="tkman"><summary>Administrateur : saisir un jeton GitHub</summary>
       <input id="tkMan" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Jeton GitHub">
       <button class="btn" type="button" id="tkManOk">Enregistrer le jeton</button></details>

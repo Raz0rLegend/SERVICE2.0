@@ -186,6 +186,21 @@ $('#tkScan').addEventListener('click', async () => {
   }
   $('#lockErr').textContent = 'Connexion…'; lockTry();
 });
+// v2.2.8 : PC sans caméra — capture d'écran (ou photo) du QR montré par le gradé
+$('#tkImg').addEventListener('click', () => $('#tkFile').click());
+$('#tkFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('#lockErr').textContent = 'Lecture de l\'image…';
+  let txt = null; try { txt = await QR.fromImage(f); } catch (er) { $('#lockErr').textContent = er.message; return; }
+  if (!txt) { $('#lockErr').textContent = 'Aucun QR code lisible dans cette image.'; return; }
+  if (Guard.wait('svc')) { $('#lockErr').textContent = Guard.blocked('svc'); return; }
+  try { await saveToken(await QR.unpack(txt)); Guard.ok('svc'); }
+  catch (er) {
+    if (er.code === 'BADKEY') { await Crypt.set(''); lockStep(); $('#lockErr').textContent = Guard.fail('svc', 'Code service incorrect (le QR ne s\'ouvre pas avec ce code)'); return; }
+    $('#lockErr').textContent = er.message; return;
+  }
+  $('#lockErr').textContent = 'Connexion…'; lockTry();
+});
 $('#tkManOk').addEventListener('click', async () => {
   const t = $('#tkMan').value.trim(); if (!t) return;
   await saveToken(t); $('#tkMan').value = ''; $('#lockErr').textContent = 'Connexion…'; lockTry();

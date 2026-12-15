@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.2.8', date: '2026-12-15',
+    items: [
+      'Ordinateur sans caméra : à l\'écran « Accès aux données », « Sur ordinateur : lire une image du QR » lit une capture d\'écran (ou une photo) du QR code d\'accès. Le QR reste chiffré avec le code service : efface la capture après usage et ne l\'envoie jamais par messagerie',
+    ],
+  },
+  {
     v: '2.2.7', date: '2026-12-15',
     items: [
       'Noms des fonctionnaires affichés « A1 - NOM » partout où l\'indicatif apparaît : tableau opérationnel, feuille de service (écran et impression), lignes par agent, binôme de Mon planning, choix d\'un agent pour pourvoir un poste et fenêtres d\'une case. Sans nom renseigné, l\'indicatif seul reste affiché',
