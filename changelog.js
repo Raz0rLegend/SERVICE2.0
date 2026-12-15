@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.1.7', date: '2026-12-15',
+    items: [
+      'Notifications : une notification déjà vue (réponse de campagne, bourse aux échanges) peut s\'effacer avec son ✕, ou toutes d\'un coup avec « 🧹 Effacer les notifications déjà vues ». L\'effacement est propre à ton téléphone',
+      'En bas de la page, un lien discret « 🗂 Archives des notifications » regroupe les réponses à tes demandes, tes campagnes et la bourse, effacées comprises, sur les 60 derniers jours (les plus anciennes ne sont pas gardées)',
+    ],
+  },
+  {
     v: '2.1.6', date: '2026-12-15',
     items: [
       'iPhone : l\'en-tête est maintenant fixe, comme dans CIF 2.0. Il ne bouge plus quand on fait défiler ou qu\'on tire la page, et iOS ne pose plus son flou sur le logo et le titre',

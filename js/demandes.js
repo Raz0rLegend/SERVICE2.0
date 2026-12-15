@@ -40,6 +40,36 @@ function rqPreview(r) {
     return `${j} : ${r.by} ${ca} ⇄ ${r.with} ${cb}${w.length ? ' ⚠ ' + w.join(', ') : ''}`;
   });
 }
+// ---------- v2.1.7 : notifications déjà vues effaçables (propre au téléphone) + archives ----------
+// Chaque rubrique déclare ses notifications : HOOKS.notifClear → clés vues encore affichées (effaçables),
+// HOOKS.notifArch → [{ at, html }] pour les archives. Les archives ne gardent que les 60 derniers jours.
+const CLR_KEY = 'planningOp.notifClr';
+const clrSet = () => { try { return new Set(JSON.parse(lsGet(CLR_KEY) || '[]')); } catch (e) { return new Set(); } };
+const isClr = k => clrSet().has(k);
+function clrAdd(keys) { const s = clrSet(); keys.forEach(k => s.add(k)); lsSet(CLR_KEY, JSON.stringify([...s].slice(-800))); }
+const xBtn = k => `<button class="nclr" data-act="nclr" data-k="${esc(k)}" aria-label="Effacer cette notification">✕</button>`;
+HOOKS.notifClear = HOOKS.notifClear || []; HOOKS.notifArch = HOOKS.notifArch || [];
+const ARCH_DAYS = 60;
+function notifFoot() {
+  const keys = [].concat(...HOOKS.notifClear.map(f => f() || []));
+  const lim = Date.now() - ARCH_DAYS * 864e5;
+  const arch = [].concat(...HOOKS.notifArch.map(f => f() || [])).filter(x => !x.at || Date.parse(x.at) >= lim).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  let h = keys.length ? `<button class="nclrall" data-act="nclrall">🧹 Effacer les notifications déjà vues (${keys.length})</button>` : '';
+  if (arch.length) h += archD('narch', `🗂 Archives des notifications (${arch.length})`, `<ul class="list narch">${arch.map(x => x.html).join('')}</ul><p class="hint">Les ${ARCH_DAYS} derniers jours, y compris les notifications effacées.</p>`);
+  return h;
+}
+Object.assign(ACTIONS, {
+  nclr(el) { clrAdd([el.dataset.k]); render(); },
+  nclrall() { const keys = [].concat(...HOOKS.notifClear.map(f => f() || [])); clrAdd(keys); render(); toast(`${keys.length} notification${keys.length > 1 ? 's' : ''} effacée${keys.length > 1 ? 's' : ''} · toujours dans les archives`); },
+});
+// demandes : réponses passées → archives (les nouvelles réponses ne s'affichent qu'une fois, puis passent aux archives)
+HOOKS.notifArch.push(() => {
+  const reqs = state.requests || [];
+  const done = isGrade() ? reqs.filter(r => r.status !== 'wait' && (isAdmin() || [r.by, r.with].some(x => x && E.groupOf(x, state) === myGroup())))
+    : ui.me ? agentNotifs().filter(r => r.status !== 'wait') : [];
+  return done.map(r => ({ at: (r.dec && r.dec.at) || r.at, html: archLine(r) }));
+});
+
 // ---------- Page des notifications : « Changements en attente » en gros, réponses rangées dans « Archives » ----------
 const nDay = date => `${E.DAYS[(E.parse(date).getUTCDay() + 6) % 7]} ${dmy(date)}`;
 const when = r => r.from === r.to ? nDay(r.from) : `du ${nDay(r.from)} au ${nDay(r.to)}`;
@@ -63,7 +93,7 @@ const archLine = r => `<li><span><span class="nline">${who(r)} · ${kind(r).toLo
   <small>${r.dec ? `par ${esc(r.dec.by)} le ${fmtDT(r.dec.at)}${r.dec.note ? ' — ' + esc(r.dec.note) : ''}` : ''}</small></span>${stat(r)}</li>`;
 // archives : simple lien discret en bas de page, déplié à la demande
 const archD = (k, title, inner) => `<details class="arch-d" data-fold="${k}" ${folds[k] ? 'open' : ''}><summary>${title}</summary>${inner}</details>`;
-const archives = list => list.length ? archD('narch', `Archives (${list.length})`, `<ul class="list narch">${list.map(archLine).join('')}</ul>`) : '';
+
 
 function viewNotifs() {
   const reqs = state.requests || [];
@@ -74,7 +104,7 @@ function viewNotifs() {
       <p class="hint">Demandes des agents de ton groupe (et celles qui le concernent par un échange). À la validation, le RC est verrouillé ou l'échange appliqué, puis l'agent est prévenu.</p></div>`;
     h += p.map(pendingCard).join('');
     const done = reqs.filter(r => r.status !== 'wait' && (isAdmin() || [r.by, r.with].some(x => x && E.groupOf(x, state) === myGroup()))).slice(-60).reverse();
-    return HOOKS.notifTop.map(f => f()).join('') + h + archives(done);
+    return HOOKS.notifTop.map(f => f()).join('') + h + notifFoot();
   }
   if (!ui.me) return '<div class="card empty">Choisis d\'abord ton indicatif.<br><button class="btn primary" data-act="idpick">Choisir mon indicatif</button></div>';
   const mine = agentNotifs().concat(reqs.filter(r => r.by === ui.me && r.status === 'wait'));
@@ -83,13 +113,16 @@ function viewNotifs() {
     ${wait.length ? `<ul class="list narch">${wait.map(archLine).join('')}</ul>` : '<div class="nempty">✓ Rien en attente</div>'}</div>`;
   const fresh = done.filter(r => !seenSet().has(r.id + ':' + r.status));
   if (fresh.length) h += `<div class="card"><div class="nhead"><h2>Nouvelles réponses</h2><span class="ncount on">${fresh.length}</span></div><ul class="list narch">${fresh.map(archLine).join('')}</ul></div>`;
-  h += archives(done);
-  return HOOKS.notifTop.map(f => f()).join('') + h + `<button class="btn primary wide" data-act="go" data-p="newreq">＋ Faire une demande</button>`;
+  return HOOKS.notifTop.map(f => f()).join('') + h + `<button class="btn primary wide" data-act="go" data-p="newreq">＋ Faire une demande</button>` + notifFoot();
 }
 
 const NOTIF_CSS = `.arch-d { margin: 16px 4px 6px; color: var(--muted); } .arch-d > summary { list-style: none; cursor: pointer; font-size: 12px; letter-spacing: .05em; padding: 6px 0; }
   .arch-d > summary::-webkit-details-marker { display: none; } .arch-d > summary::before { content: '▸ '; } .arch-d[open] > summary::before { content: '▾ '; }
   .arch-d .list { opacity: .75; font-size: 13px; }
+  .nclr { flex: none; border: 0; background: none; color: var(--muted); font-size: 16px; padding: 4px 8px; margin: -4px -6px -4px 4px; border-radius: 8px; cursor: pointer; }
+  .nclr:active { background: var(--card2); }
+  .nclrall { display: block; margin: 14px auto 0; border: 0; background: none; color: var(--muted); font-size: 13px; padding: 8px 12px; border-radius: 10px; cursor: pointer; }
+  .nclrall:active { background: var(--card2); }
   .nhead { display: flex; align-items: center; gap: 10px; } .nhead h2 { flex: 1; margin: 0; font-size: 15px; letter-spacing: .06em; color: var(--text); }
   .ncount { min-width: 32px; height: 32px; padding: 0 10px; border-radius: 16px; display: grid; place-items: center; font-weight: 800; font-size: 17px; background: var(--card2); color: var(--muted); }
   .ncount.on { background: var(--red); color: #fff; }

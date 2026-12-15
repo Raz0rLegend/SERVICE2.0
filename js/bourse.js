@@ -122,10 +122,14 @@ HOOKS.notifCount.push(() => { if (isGrade() || !ui.me) return 0; const s = boSee
 HOOKS.seen.push(() => { if (isGrade() || !ui.me) return; const s = boSeen(); boNews().forEach(o => s.add(o.id + ':' + offerState(o))); lsSet(BO_SEEN, JSON.stringify([...s].slice(-300))); });
 HOOKS.notifTop.push(() => {
   if (isGrade() || !ui.me) return '';
-  const list = boNews().filter(o => o.date >= E.todayISO());
-  return list.length ? `<div class="card"><h2>🔁 Bourse aux échanges</h2><ul class="list">${list.map(o => { const r = offerReq(o);
-    return `<li><span>${esc(r.with)} prend ton ${dayTxt(o.date)}<br><small>${offerState(o) === 'done' ? '✅ échange validé' : '⏳ en attente du gradé'}</small></span></li>`; }).join('')}</ul></div>` : '';
+  const list = boNews().filter(o => o.date >= E.todayISO() && !isClr(boKey(o))), s = boSeen();
+  return list.length ? `<div class="card"><h2>🔁 Bourse aux échanges</h2><ul class="list">${list.map(o => boLi(o, s.has(o.id + ':' + offerState(o)))).join('')}</ul></div>` : '';
 });
+// v2.1.7 : ✕ sur une notification déjà vue ; toutes restent dans les archives des notifications
+const boKey = o => 'b:' + o.id + ':' + offerState(o);
+const boLi = (o, x) => { const r = offerReq(o); return `<li><span>${esc(r.with)} prend ton ${dayTxt(o.date)}<br><small>${offerState(o) === 'done' ? '✅ échange validé' : '⏳ en attente du gradé'}</small></span>${x ? xBtn(boKey(o)) : ''}</li>`; };
+HOOKS.notifClear.push(() => { if (isGrade() || !ui.me) return []; const s = boSeen(); return boNews().filter(o => o.date >= E.todayISO() && s.has(o.id + ':' + offerState(o)) && !isClr(boKey(o))).map(boKey); });
+HOOKS.notifArch.push(() => isGrade() || !ui.me ? [] : boNews().map(o => { const r = offerReq(o); return { at: (r && r.dec && r.dec.at) || (r && r.at) || o.at, html: boLi(o, false) }; }));
 
 Object.assign(ACTIONS, {
   boadd() {

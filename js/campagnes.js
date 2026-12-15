@@ -344,10 +344,13 @@ window.Camp = (() => {
       const n = pending().length;
       return n ? `<div class="card"><h2>🚩 Campagnes — à valider (${n})</h2><button class="btn primary wide" data-act="go" data-p="campagnes">Ouvrir les campagnes</button></div>` : '';
     }
-    const list = myDecided().slice(-20).reverse();
-    return list.length ? `<div class="card"><h2>🚩 Mes campagnes</h2><ul class="list">${list.map(r => { const c = byId(r.camp);
-      return `<li><span><b>${esc(c ? c.title : 'Campagne')}</b> · ${dm(r.date)}<br><small>${repStatus(r)}</small></span></li>`; }).join('')}</ul></div>` : '';
+    const list = myDecided().filter(r => !isClr(seenKey(r))).slice(-20).reverse(), s = seen();
+    return list.length ? `<div class="card"><h2>🚩 Mes campagnes</h2><ul class="list">${list.map(r => repLi(r, s.has(seenKey(r)))).join('')}</ul></div>` : '';
   }
+  // v2.1.7 : ✕ sur une réponse déjà vue ; toutes les réponses restent dans les archives des notifications
+  const repLi = (r, x) => { const c = byId(r.camp); return `<li><span><span class="nline"><b>${esc(c ? c.title : 'Campagne')}</b> · ${dm(r.date)}</span><small style="display:block">${repStatus(r)}</small></span>${x ? xBtn(seenKey(r)) : ''}</li>`; };
+  HOOKS.notifClear.push(() => { if (isGrade() || !ui.me) return []; const s = seen(); return myDecided().filter(r => s.has(seenKey(r)) && !isClr(seenKey(r))).map(seenKey); });
+  HOOKS.notifArch.push(() => isGrade() || !ui.me ? [] : myDecided().map(r => ({ at: (r.dec && r.dec.at) || r.at, html: repLi(r, false) })));
 
   const CSS = `.cphead { display: flex; align-items: center; gap: 8px; } .cphead b { flex: 1; font-size: 16px; }
     .cpst { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--card2); color: var(--muted); }
