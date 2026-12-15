@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.3.1', date: '2026-12-15',
+    items: [
+      'Bandeau de mise à jour rangé dans l\'en-tête, sous le titre, sur toute la largeur : il pousse le contenu vers le bas au lieu de flotter par-dessus, plus de risque de toucher les flèches de semaine ou le tableau en dessous. Couleurs de CIF 2.0 (bleu)',
+    ],
+  },
+  {
     v: '2.3.0', date: '2026-12-15',
     items: [
       'Génération — SBM / MV du haut du classement étalés sur 4 semaines : chacun des 10 premiers agents a sa semaine du cycle, si bien que 2 ou 3 au plus en prennent un la même semaine (avant, beaucoup le recevaient la même semaine, souvent la première générée)',

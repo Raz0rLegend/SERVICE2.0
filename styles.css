@@ -246,10 +246,14 @@ table.grid, .cov, .cell.bal, .pill { font-variant-numeric: tabular-nums; }
 .msheet h3 { margin: 0 0 12px; font-size: 17px; }
 /* v2.1.2 : sur iPhone, l'en-tête flouté (backdrop-filter) passait par-dessus le bandeau et prenait les appuis.
    Le bandeau a désormais sa propre couche au tout premier plan, plus bas que l'en-tête, avec une zone d'appui plus grande. */
-#updBanner { position: fixed; left: 12px; right: 12px; top: calc(70px + env(safe-area-inset-top)); z-index: 2147483000; border: 0; border-radius: 14px;
-  background: var(--chrome); background-color: #f2f2f2; color: #111; font-weight: 600; font-size: 15px; padding: 16px 14px; min-height: 56px;
-  box-shadow: 0 0 0 2px var(--red), 0 10px 28px rgba(0,0,0,.6); -webkit-transform: translate3d(0,0,0); transform: translate3d(0,0,0);
-  isolation: isolate; will-change: transform; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+/* v2.3.1 : bandeau de mise à jour DANS l'en-tête (pleine largeur, sous le titre) : il pousse le contenu au lieu de le recouvrir,
+   donc rien en dessous ne peut recevoir le toucher par erreur. Couleurs de CIF 2.0 (bleu). */
+header { flex-wrap: wrap; }
+#updBanner { order: 99; flex: 1 0 100%; margin: 4px 4px 2px; border: 0; border-radius: 12px; background: #2d4a7a; color: #fff;
+  font: inherit; font-weight: 600; font-size: 15px; padding: 12px 14px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,.35);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+#updBanner:active { background: #24406c; }
+#updBanner.hidden { display: none; }
 #toast { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); background: #f2f5fa; color: #111;
   padding: 10px 16px; border-radius: 22px; font-size: 14px; z-index: 95; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 88vw; text-align: center; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
 #toast.on { opacity: 1; }
