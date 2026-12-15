@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.1.5', date: '2026-12-15',
+    items: [
+      'iPhone : en plus de la 2.1.4, une bande pleine de la couleur de l\'en-tête occupe le tout haut de l\'écran (même méthode que CIF 2.0). iOS en prend la teinte au lieu de poser son flou sur le logo et le titre',
+    ],
+  },
+  {
     v: '2.1.4', date: '2026-12-15',
     items: [
       'iPhone (iOS 27) : fin du dégradé flou en haut de l\'écran. Comme CIF 2.0, l\'appli démarre maintenant sous la barre de l\'heure et de la batterie au lieu de passer dessous. Si le flou est encore là après la mise à jour, ferme complètement l\'appli et rouvre-la',
