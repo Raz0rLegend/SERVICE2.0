@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.1.6', date: '2026-12-15',
+    items: [
+      'iPhone : l\'en-tête est maintenant fixe, comme dans CIF 2.0. Il ne bouge plus quand on fait défiler ou qu\'on tire la page, et iOS ne pose plus son flou sur le logo et le titre',
+    ],
+  },
+  {
     v: '2.1.5', date: '2026-12-15',
     items: [
       'iPhone : en plus de la 2.1.4, une bande pleine de la couleur de l\'en-tête occupe le tout haut de l\'écran (même méthode que CIF 2.0). iOS en prend la teinte au lieu de poser son flou sur le logo et le titre',

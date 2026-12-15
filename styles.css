@@ -13,7 +13,8 @@ button, input, select, label, a, .cell, .mate { touch-action: manipulation; }
 html, body { margin: 0; background: var(--bg); color: var(--text);
   font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
-body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+body { padding-top: var(--hh, calc(env(safe-area-inset-top) + 52px)); padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+html, body { overscroll-behavior-y: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
 .hidden { display: none !important; }
 [hidden] { display: none !important; }
@@ -40,7 +41,9 @@ svg { display: block; }
 .meid { font-size: 30px; font-weight: 800; letter-spacing: .04em; }
 
 /* En-tête */
-header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 2px;
+/* v2.1.6 : en-tête fixe, comme dans CIF 2.0 : il ne bouge plus au défilement ni quand on tire la page,
+   et iOS le reconnaît comme barre du haut (plus de flou posé dessus). Le contenu commence sous lui (--hh, mesuré dans main.js). */
+header { position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center; gap: 2px;
   padding: calc(env(safe-area-inset-top) + 4px) 6px 4px; background: #1e1e1e; }
 /* v2.1.3 : en-tête opaque, sans flou (sur iPhone, le flou rendait le haut de l'appli trouble et passait devant le bandeau) ;
    la zone de l'heure et de la batterie reste couverte, même quand on tire la page vers le bas */
