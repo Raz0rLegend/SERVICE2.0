@@ -417,3 +417,11 @@ html.jour .v-X { background: rgba(217,70,239,0.16); color: #8b1aa0; }
 html.jour .grid th.sticky.v-X { background: linear-gradient(90deg, rgba(217,70,239,0.24), transparent 85%), var(--sticky); color: #8b1aa0; }
 html.jour .v-CS { background: rgba(227,185,76,0.16); color: #7a5500; }
 html.jour .grid th.sticky.v-CS { background: linear-gradient(90deg, rgba(227,185,76,0.24), transparent 85%), var(--sticky); color: #7a5500; }
+
+/* v2.2.6 : cadenas de l'effectif et de la priorité des vacations */
+.lkbar { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; flex-wrap: wrap; }
+.lkbar small { color: var(--muted); }
+.lkbtn { display: inline-flex; align-items: center; gap: 6px; }
+.btn.lkbtn.on { background: var(--lock) !important; color: #fff !important; border-color: var(--lock) !important; }
+.is-locked .hd, .is-locked .tx, .is-locked .tadd { display: none !important; }
+.is-locked .tile { cursor: default; opacity: .92; }

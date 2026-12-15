@@ -27,6 +27,13 @@ function viewDemandes() {
   return h + '</ul></div>';
 }
 
+// ---------- v2.2.6 : cadenas de l'effectif et de la priorité des vacations (contre les erreurs d'inadvertance) ----------
+// Partagé : verrouillé pour tous les gradés tant qu'un gradé ne l'a pas rouvert. Les codes personnels restent réinitialisables.
+const isLk = k => !!(state.settings && state.settings[k === 'prio' ? 'lockPrio' : 'lockEff']);
+const lkBtn = k => { const on = isLk(k);
+  return `<div class="lkbar"><button class="btn small lkbtn ${on ? 'on' : ''}" data-act="lktog" data-k="${k}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${on ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-1.9'}"/></svg><span>${on ? 'Verrouillé' : 'Déverrouillé'}</span></button><small>${on ? 'Aucune modification possible. Touche le cadenas pour déverrouiller.' : 'Touche le cadenas pour bloquer toute modification.'}</small></div>`; };
+const lkStop = k => { if (!isLk(k)) return false; toast(k === 'prio' ? 'Priorité des vacations verrouillée : déverrouille le cadenas d\'abord' : 'Effectif verrouillé : déverrouille le cadenas d\'abord'); return true; };
+
 // ---------- Effectif : tuiles déplaçables (priorité, groupe, indicatif, création, suppression) ----------
 const FLAGS = [['grade', '★', 'Gradé'], ['cp', 'CP', 'Habilité CP'], ['f', 'F', 'Fille'], ['chef', 'CG', 'Chef de groupe'], ['jr', 'Jr', 'Junior']];
 function effectifBoard() {
@@ -40,9 +47,9 @@ function effectifBoard() {
       <div class="tadd"><input id="nw${g}" placeholder="Nouvel indicatif" autocapitalize="characters" autocomplete="off"><button class="tb blue" data-act="tadd" data-g="${g}">＋ Ajouter</button></div></div>`;
   };
   const nb = g => state.order[g].length;
-  return fold('eff', 'Effectif et priorité', `
+  return fold('eff', 'Effectif et priorité', `${lkBtn('eff')}
     <p class="hint">Du plus prioritaire (en haut) au moins prioritaire. <b>Glisse une tuile</b> par sa poignée ⠿ pour la classer ou la faire passer dans l'autre groupe. <b>Touche l'indicatif</b> pour le renommer, changer son groupe, son rang ou ses cases (★ gradé, CP, F, chef, junior) et ses jours de repos fixes. <b>✕</b> deux fois pour supprimer. Après un changement de groupe, régénère les semaines à venir.</p>
-    <div class="board">${col('A')}${col('B')}</div>`, `A ${nb('A')} · B ${nb('B')}`);
+    <div class="board ${isLk('eff') ? 'is-locked' : ''}">${col('A')}${col('B')}</div>`, `${isLk('eff') ? 'Verrouillé · ' : ''}A ${nb('A')} · B ${nb('B')}`);
 }
 function openTile(id) {
   const inf = state.info[id] || {}, g = E.groupOf(id, state), rf = (state.settings.restFixed || {})[id] || [], cs = ((state.settings.fixed || {})[id] || {}).code === 'CS';
@@ -61,7 +68,11 @@ function openTile(id) {
     <p class="hint">Nouvel indicatif déjà pris : les deux fonctionnaires échangent leurs indicatifs. Planning, verrous, maladies, demandes et droits suivent la personne ; son téléphone bascule tout seul.</p>
     <h3 class="sub">Code personnel</h3><p class="hint">Gardé uniquement sur ses appareils. Code oublié : réinitialise-le, il en choisira un nouveau à sa prochaine ouverture.${(state.pinReset || {})[id] ? ` Dernière réinitialisation : ${fmtDT(state.pinReset[id])}.` : ''}</p>
     <div class="actions" style="justify-content:flex-start;margin-top:0"><button class="btn small danger" data-act="pinreset" data-id="${esc(id)}">Réinitialiser son code</button></div>
-    <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="tsave" data-id="${esc(id)}">Enregistrer</button></div>`);
+    <div class="actions"><button class="btn" data-act="close">${isLk('eff') ? 'Fermer' : 'Annuler'}</button>${isLk('eff') ? '' : `<button class="btn primary" data-act="tsave" data-id="${esc(id)}">Enregistrer</button>`}</div>`);
+  if (isLk('eff')) {   // effectif verrouillé : fiche en lecture seule (la réinitialisation du code personnel reste possible)
+    document.querySelectorAll('#sheet input, #sheet select').forEach(x => { x.disabled = true; });
+    $('#sheet h3').insertAdjacentHTML('afterend', '<p class="hint" style="color:var(--warn)">Effectif verrouillé : lecture seule. Déverrouille le cadenas pour modifier.</p>');
+  }
 }
 let delArm = null, delT;
 // glisser-déposer des tuiles (souris : toute la tuile ; doigt : la poignée ⠿) — effectif, et priorité des vacations (dans son créneau)
@@ -70,6 +81,7 @@ let delArm = null, delT;
   const pageBody = () => $('#pageBody');
   document.addEventListener('pointerdown', e => {
     const t = e.target.closest('.tile'); if (!t || e.button > 0) return;
+    if (isLk(t.closest('.vtiles') ? 'prio' : 'eff')) return;
     if (e.target.closest('button')) return;
     if (e.pointerType !== 'mouse' && !e.target.closest('.hd')) return;
     drag = { t, id: t.dataset.id, vac: t.closest('.vtiles'), x: e.clientX, y: e.clientY, on: false, pid: e.pointerId };
@@ -244,7 +256,7 @@ function viewReglages() {
       <div class="tiles vtiles" data-sh="${sh}">${list.map((v, i) => `<div class="tile vt" data-id="${v}"><span class="hd" aria-label="Déplacer">⠿</span><span class="rk">${i + 1}</span>
         <b class="vcode ${catClass(v)}">${v}</b><small class="vlab">${esc(vacLabel(v))}</small></div>`).join('')}</div>`;
   }
-  h += fold('prio', 'Priorité des vacations', `<p class="hint">1 = la plus recherchée du créneau. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste. <b>Glisse une vacation</b> par sa poignée ⠿ (ou toute la ligne à la souris) pour la classer dans son créneau.</p><div class="vboard">${pv.replace(/<h3 class="sub">/g, '</div><div class="vcol"><h3 class="sub">').replace(/^<\/div>/, '')}</div></div>`);
+  h += fold('prio', 'Priorité des vacations', `${lkBtn('prio')}<p class="hint">1 = la plus recherchée du créneau. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste. <b>Glisse une vacation</b> par sa poignée ⠿ (ou toute la ligne à la souris) pour la classer dans son créneau.</p><div class="vboard ${isLk('prio') ? 'is-locked' : ''}">${pv.replace(/<h3 class="sub">/g, '</div><div class="vcol"><h3 class="sub">').replace(/^<\/div>/, '')}</div></div>`, isLk('prio') ? 'Verrouillé' : '');
 
   h += fold('partage', `Accès aux données`, `
     <p class="hint">Les données partagées sont dans un dépôt GitHub <b>privé</b> (SERVICE2.0-data), chiffrées avec le code service. Chaque téléphone a besoin du jeton d'accès : un gradé l'affiche en QR code, l'agent le scanne devant lui. Le QR est chiffré avec le code service : sans ce code, une photo du QR ne sert à rien. Ne le publie jamais (page de téléchargement, messagerie…).</p>
@@ -432,7 +444,15 @@ Object.assign(ACTIONS, {
     const id = el.dataset.id; state.settings.restFixed = Object.assign({}, state.settings.restFixed); delete state.settings.restFixed[id];
     E.log(state, by(), 'Repos fixes', `${id} : retirés`); commit(`Repos fixes ${id} retirés`); render();
   },
+  lktog(el) {
+    const k = el.dataset.k, key = k === 'prio' ? 'lockPrio' : 'lockEff', on = isLk(k), what = k === 'prio' ? 'la priorité des vacations' : 'l\'effectif et le classement';
+    if (on && !confirm(`Déverrouiller ${what} ? Les modifications redeviennent possibles pour tous les gradés.`)) return;
+    state.settings = Object.assign({}, state.settings, { [key]: !on });
+    E.log(state, by(), 'Verrou', `${on ? 'Déverrouillage' : 'Verrouillage'} de ${what}`);
+    commit(`${on ? 'Déverrouillage' : 'Verrouillage'} : ${what}`); render(); toast(on ? 'Déverrouillé' : 'Verrouillé');
+  },
   tadd(el) {
+    if (lkStop('eff')) return;
     const g = el.dataset.g, inp = $('#nw' + g), id = normId(inp.value);
     if (!id) { inp.focus(); return toast('Saisis l\'indicatif à créer'); }
     const r = E.addAgent(state, id, { group: g }, by());
@@ -440,6 +460,7 @@ Object.assign(ACTIONS, {
     commit(`Création ${r.id}`); render(); toast(`${r.id} créé dans le groupe ${g} — touche-le pour ses cases (★, CP, F…)`);
   },
   tdel(el) {
+    if (lkStop('eff')) return;
     const id = el.dataset.id;
     if (session && normId(session) === id) return toast('Tu ne peux pas supprimer ton propre indicatif');
     clearTimeout(delT);
@@ -455,6 +476,7 @@ Object.assign(ACTIONS, {
     commit(`Suppression ${id}`); render(); toast(r.freed.length ? `${id} supprimé — ${r.freed.length} poste(s) à pourvoir` : `${id} supprimé`);
   },
   tsave(el) {
+    if (lkStop('eff')) return;
     let id = el.dataset.id;
     const nid = normId($('#teId').value), g = $('#teG').value, msgs = [];
     if (!nid) return toast('Indicatif vide');
