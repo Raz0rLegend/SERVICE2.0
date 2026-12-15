@@ -1,6 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.2.0', date: '2026-12-15',
+    items: [
+      'Sécurité — les données partagées (planning, diffusions et leurs photos, répertoire des infractions, archives) quittent le dépôt public : elles sont maintenant dans un dépôt GitHub privé, toujours chiffrées avec le code service. Sans jeton d\'accès, plus rien ne se télécharge, même chiffré',
+      'Jeton d\'accès par QR code : un gradé l\'affiche (☰ → Réglages → Accès aux données → « Afficher le QR code d\'accès »), l\'agent le scanne devant lui, une seule fois, après avoir saisi le code service. Le QR est chiffré avec le code service : une photo du QR ne sert à rien sans ce code, et ne s\'ouvre pas avec un mauvais code (compté comme un essai faux)',
+      'À la première ouverture après la mise à jour, chaque téléphone demande le QR code d\'accès. L\'ancien « jeton partagé » rangé dans les données est supprimé',
+      'Si le jeton est changé (téléphone perdu, départ), l\'appli le détecte et redemande simplement de scanner le nouveau QR',
+    ],
+  },
+  {
     v: '2.1.9', date: '2026-12-15',
     items: [
       'Sécurité — code personnel : 6 chiffres minimum, à changer tous les 2 mois, jamais deux fois le même d\'affilée. Il n\'est plus rangé dans les données partagées : il est vérifié sur l\'appareil seulement, avec une empreinte lente. À la première ouverture après la mise à jour, chacun saisit son code actuel puis en choisit un nouveau',

@@ -55,8 +55,8 @@ window.Diff = (() => {
   async function phGet(id) {
     if (PH.has(id)) return PH.get(id);
     if (phLoading.has(id)) return null; phLoading.add(id);
-    try { const r = await fetch(`https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/${phPath(id)}`);
-      if (!r.ok) return null; const bytes = await decBin(JSON.parse(await r.text()));
+    try { const t = Sync.tk() ? await repoGet(phPath(id)) : null;
+      if (!t) return null; const bytes = await decBin(JSON.parse(t));
       const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })); PH.set(id, url); return url; }
     catch (e) { return null; } finally { phLoading.delete(id); }
   }

@@ -16,13 +16,10 @@ async function archRead(y, withSha) {
     if (r.status === 404) return null;
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
-    const data = await Crypt.decrypt(JSON.parse(b64dec(j.content)));
+    const data = await Crypt.decrypt(JSON.parse(j.content ? b64dec(j.content) : await repoGet(archPath(y))));
     return withSha ? { data, sha: j.sha } : data;
   }
-  const r = await fetch(`https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/${archPath(y)}?t=${Date.now()}`, { cache: 'no-store' });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return Crypt.decrypt(JSON.parse(await r.text()));
+  return null;   // v2.2.0 : dépôt privé, rien à lire sans jeton d'accès
 }
 // ajout à une année d'archives (fusion avec ce qui y est déjà ; une nouvelle tentative si un autre gradé écrit en même temps)
 async function archWrite(y, part) {

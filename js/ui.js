@@ -133,29 +133,61 @@ $('#idForm').addEventListener('submit', e => {
   pinGate();
 });
 
-// Écran du code service (données chiffrées)
+// Écran d'accès : 1. code service (données chiffrées), 2. jeton d'accès au dépôt privé, remis par QR code (v2.2.0)
+function lockStep() {
+  const tk = !!Crypt.code;                                   // code service déjà saisi → il reste le jeton
+  $('#lockCode').hidden = tk; $('#lockTk').hidden = !tk;
+  setTimeout(() => { const i = tk ? null : $('#svcIn'); if (i) i.focus(); }, 80);
+}
 function showLock(why) {
-  $('#lockErr').textContent = why === 'BADKEY' ? 'Code service incorrect ou modifié : saisis le code en vigueur.' : '';
-  $('#lock').classList.remove('hidden');
-  setTimeout(() => $('#svcIn').focus(), 80);
+  $('#lockErr').textContent = why === 'BADKEY' ? 'Code service incorrect ou modifié : saisis le code en vigueur.'
+    : why === 'NOTOKEN' && Sync.token ? 'Accès refusé ou expiré : scanne le nouveau QR code d\'accès.' : '';
+  if (why === 'BADKEY') Crypt.set('');
+  $('#lock').classList.remove('hidden'); lockStep();
+}
+async function lockFinish() {
+  const rem = await Sync.pull();
+  if (rem) Sync.adopt(rem);
+  await saveToken(Sync.token);                               // jeton rangé chiffré avec la clé du code service
+  $('#lock').classList.add('hidden'); $('#svcIn').value = ''; $('#lockErr').textContent = '';
+  Sync.setStatus('ok'); render(); toast('Accès aux données activé sur ce téléphone');
+  pinGate();
+}
+async function lockTry() {
+  try { await lockFinish(); }
+  catch (err) {
+    if (err.code === 'BADKEY') { await Crypt.set(''); lockStep(); $('#lockErr').textContent = Guard.fail('svc', 'Code service incorrect'); return; }
+    if (err.code === 'NOTOKEN') { $('#lockErr').textContent = 'Jeton d\'accès refusé : demande un QR code à jour.'; await saveToken(''); return; }
+    $('#lockErr').textContent = 'Connexion impossible : ' + err.message;
+  }
 }
 $('#lockForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const code = $('#svcIn').value.trim();
-  if (!code) return;
-  if (Guard.wait('svc')) { $('#lockErr').textContent = Guard.blocked('svc'); return; }
-  await Crypt.set(code);
-  try {
-    const rem = await Sync.pull();
-    if (rem) Sync.adopt(rem);
-    Guard.ok('svc'); $('#lock').classList.add('hidden'); $('#svcIn').value = '';
-    Sync.setStatus(Sync.tk() ? 'ok' : 'read'); render(); toast('Code service enregistré sur ce téléphone');
-    pinGate();
-  } catch (err) {
-    if (err.code === 'BADKEY') await Crypt.set('');
-    $('#lockErr').textContent = err.code === 'BADKEY' ? Guard.fail('svc', 'Code service incorrect') : 'Connexion impossible : ' + err.message;
+  if (!$('#lockCode').hidden) {
+    const code = $('#svcIn').value.trim();
+    if (!code) return;
+    if (Guard.wait('svc')) { $('#lockErr').textContent = Guard.blocked('svc'); return; }
+    $('#lockErr').textContent = 'Vérification…';
+    await Crypt.set(code); $('#lockErr').textContent = '';
+    if (!Sync.token) return lockStep();                       // étape suivante : le QR code d'accès
+    return lockTry();
   }
 });
+$('#tkScan').addEventListener('click', async () => {
+  const txt = await QR.scan('Vise le QR code d\'accès affiché par le gradé'); if (!txt) return;
+  if (Guard.wait('svc')) { $('#lockErr').textContent = Guard.blocked('svc'); return; }
+  try { await saveToken(await QR.unpack(txt)); Guard.ok('svc'); }
+  catch (er) {
+    if (er.code === 'BADKEY') { await Crypt.set(''); lockStep(); $('#lockErr').textContent = Guard.fail('svc', 'Code service incorrect (le QR ne s\'ouvre pas avec ce code)'); return; }
+    $('#lockErr').textContent = er.message; return;
+  }
+  $('#lockErr').textContent = 'Connexion…'; lockTry();
+});
+$('#tkManOk').addEventListener('click', async () => {
+  const t = $('#tkMan').value.trim(); if (!t) return;
+  await saveToken(t); $('#tkMan').value = ''; $('#lockErr').textContent = 'Connexion…'; lockTry();
+});
+$('#tkBack').addEventListener('click', async () => { await Crypt.set(''); $('#lockErr').textContent = ''; lockStep(); });
 
 function notGenerated() {
   return `<div class="card empty">Cette semaine n'est pas encore générée.${isGrade()

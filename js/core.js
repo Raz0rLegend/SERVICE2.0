@@ -22,7 +22,15 @@ E.SPECIALS.HB = { label: 'Responsable SPG', work: true };
 const ALIAS = {};
 Object.keys(E.VACS).forEach(c => { const p = E.VACS[c].of; if (p) (ALIAS[p] = ALIAS[p] || []).push(c); });
 { const base = E.whoAll; E.whoAll = (wk, code, d) => (ALIAS[code] ? [code, ...ALIAS[code]].flatMap(c => base(wk, c, d)) : base(wk, code, d)); }
-const REPO = { owner: 'Raz0rLegend', repo: 'SERVICE2.0', branch: 'data', path: 'planning.json' };
+// v2.2.0 : données partagées dans un dépôt PRIVÉ. Sans jeton d'accès (remis par QR code), rien ne se télécharge.
+const REPO = { owner: 'Raz0rLegend', repo: 'SERVICE2.0-data', branch: 'main', path: 'planning.json' };
+// lecture d'un fichier du dépôt privé (texte brut) : null si absent
+async function repoGet(path) {
+  const r = await Sync.api(`contents/${path}?ref=${REPO.branch}`, { headers: { Accept: 'application/vnd.github.raw' } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.text();
+}
 
 let state = load();
 const ui = { page: null, view: 'ops', week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || '', icsAbs: true };
@@ -148,7 +156,7 @@ const Crypt = {
 
 const Sync = {
   token: lsGet(TK_KEY) || '',
-  tk() { return this.token || (state.cfg && state.cfg.tk) || ''; },
+  tk() { return this.token || ''; },   // v2.2.0 : jeton propre à l'appareil, remis par QR code (plus de jeton partagé dans les données)
   sha: null, busy: false, queued: null, branchOk: false, status: 'local', at: null, pending: [], timer: null,
   base: null,   // dernière version partagée connue (sert à fusionner si un autre gradé enregistre en même temps)
   lastBy: '',   // auteur de la dernière modification partagée (affiché dans le bandeau)
@@ -161,19 +169,21 @@ const Sync = {
   },
   etag: '',   // version déjà reçue : la relecture de fond ne retélécharge pas un planning inchangé (réponse 304, gratuite pour le quota GitHub)
   async pull(cond) {
-    if (this.tk()) {
-      const r = await this.api(`contents/${REPO.path}?ref=${REPO.branch}`, cond && this.etag ? { headers: { 'If-None-Match': this.etag } } : {});
-      if (r.status === 304) return { same: true };
-      if (r.status === 404) return null;
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
-      this.etag = r.headers.get('ETag') || '';
-      return { state: await Crypt.decrypt(JSON.parse(b64dec(j.content))), sha: j.sha };
-    }
-    const r = await fetch(`https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/${REPO.path}?t=${Date.now()}`, { cache: 'no-store' });
-    if (r.status === 404) return null;
+    const noTk = m => { const e = new Error(m); e.code = 'NOTOKEN'; return e; };
+    if (!this.tk()) throw noTk('jeton d\'accès manquant');
+    const r = await this.api(`contents/${REPO.path}?ref=${REPO.branch}`, cond && this.etag ? { headers: { 'If-None-Match': this.etag } } : {});
+    if (r.status === 304) return { same: true };
+    if (r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0') throw new Error('trop de requêtes, réessai plus tard');
+    if (r.status === 401 || r.status === 403) throw noTk('jeton d\'accès refusé ou expiré');
+    if (r.status === 404) { const a = await this.api(''); if (!a.ok) throw noTk('jeton d\'accès sans droit sur les données'); return null; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    return { state: await Crypt.decrypt(JSON.parse(await r.text())), sha: null };
+    const j = await r.json();
+    this.etag = r.headers.get('ETag') || '';
+    // le contenu d'un gros fichier n'est pas renvoyé en JSON : relecture en brut
+    const txt = j.content ? b64dec(j.content) : await repoGet(REPO.path);
+    const st = await Crypt.decrypt(JSON.parse(txt));
+    if (st && st.cfg && st.cfg.tk) delete st.cfg.tk;   // ancien jeton partagé (dépôt public) : abandonné
+    return { state: st, sha: j.sha };
   },
   async ensureBranch() {
     if (this.branchOk) return;
@@ -248,7 +258,7 @@ const Sync = {
     b.className = 'banner' + (st === 'ok' || st === 'read' ? ' ok' : st === 'err' ? ' err' : '');
     b.textContent = {
       ok: `🔒 Données partagées chiffrées · à jour à ${t}${this.lastBy ? ' · dernière modif. ' + this.lastBy : ''}`,
-      read: `🔒 Données partagées chiffrées · à jour à ${t}${isGrade() ? ' — jeton GitHub à ajouter (menu ☰ → Réglages) pour enregistrer' : ''}`,
+      read: `🔒 Données partagées chiffrées · à jour à ${t}`,
       envoi: 'Enregistrement en cours…',
       err: `Synchronisation impossible (${detail || 'erreur'}) — modifications gardées sur cet appareil`,
       local: 'Mode local — données sur cet appareil uniquement',

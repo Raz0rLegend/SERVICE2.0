@@ -19,7 +19,7 @@ function viewDev() {
       <li><small>Version</small><b>${esc(VERSION)}</b></li>
       <li><small>Données</small><b>${(json.length / 1024).toFixed(1)} Ko · ${n('weeks')} sem. · ${n('locks')} verrous · ${state.log.length} logs</b></li>
       <li><small>Dépôt</small><b>${REPO.owner}/${REPO.repo} @ ${REPO.branch}</b></li>
-      <li><small>Synchro</small><b>${esc(Sync.status)} · jeton ${Sync.token ? 'local' : state.cfg && state.cfg.tk ? 'partagé' : 'non'} · sha ${esc((Sync.sha || '—').slice(0, 7))}</b></li>
+      <li><small>Synchro</small><b>${esc(Sync.status)} · jeton ${Sync.token ? 'oui' : 'non'} · sha ${esc((Sync.sha || '—').slice(0, 7))}</b></li>
       <li><small>Semaine / index</small><b>${ui.week} · ${E.weekIndex(state, ui.week)} · matin ${E.morningGroup(state, ui.week)}</b></li>
     </ul>
     <h3 class="sub">Code oublié : réinitialiser un code personnel</h3>

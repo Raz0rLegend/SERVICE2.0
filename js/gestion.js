@@ -245,14 +245,13 @@ function viewReglages() {
   }
   h += fold('prio', 'Priorité des vacations', `<p class="hint">1 = la plus recherchée du créneau. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste. <b>Glisse une vacation</b> par sa poignée ⠿ (ou toute la ligne à la souris) pour la classer dans son créneau.</p><div class="vboard">${pv.replace(/<h3 class="sub">/g, '</div><div class="vcol"><h3 class="sub">').replace(/^<\/div>/, '')}</div></div>`);
 
-  h += fold('partage', `Partage des données`, `
-    <p class="hint">Les modifications sont enregistrées dans le dépôt GitHub (branche « data »), chiffrées avec le code service. Pour écrire, chaque appareil de gradé a besoin d'un jeton GitHub (accès au seul dépôt SERVICE2.0, droit « Contents : Read and write »). Le jeton reste sur cet appareil.</p>
-    <label class="f">Jeton GitHub<input type="password" id="tkIn" value="${esc(Sync.token)}" autocomplete="off" placeholder="github_pat_…"></label>
-    <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div>
-    ${isAdmin() ? `<h2 style="margin-top:14px">Jeton partagé</h2>
-      <p class="hint">${state.cfg && state.cfg.tk ? '✅ Un jeton est partagé : tous les téléphones (gradés et agents) peuvent enregistrer, sans saisir de jeton. Nécessaire pour les demandes des agents.' : 'Aucun jeton partagé : seuls les téléphones avec un jeton peuvent enregistrer, et les agents ne peuvent pas envoyer de demandes.'}
-      Le jeton est stocké chiffré avec le code service : toute personne qui connaît ce code peut techniquement le récupérer. À réserver à la phase de test.</p>
-      <div class="actions">${state.cfg && state.cfg.tk ? '<button class="btn danger" data-act="tkunshare">Arrêter le partage</button>' : `<button class="btn primary" data-act="tkshare" ${Sync.token ? '' : 'disabled'}>Partager mon jeton avec tous</button>`}</div>` : ''}`);
+  h += fold('partage', `Accès aux données`, `
+    <p class="hint">Les données partagées sont dans un dépôt GitHub <b>privé</b> (SERVICE2.0-data), chiffrées avec le code service. Chaque téléphone a besoin du jeton d'accès : un gradé l'affiche en QR code, l'agent le scanne devant lui. Le QR est chiffré avec le code service : sans ce code, une photo du QR ne sert à rien. Ne le publie jamais (page de téléchargement, messagerie…).</p>
+    <div class="actions" style="justify-content:flex-start"><button class="btn primary" data-act="tkqr" ${Sync.token && Crypt.code ? '' : 'disabled'}>📱 Afficher le QR code d'accès</button></div>
+    ${isAdmin() ? `<h3 class="sub">Jeton GitHub (administrateur)</h3>
+    <p class="hint">Jeton « fine-grained » limité au seul dépôt SERVICE2.0-data, droit « Contents : Read and write ». En cas de départ ou de téléphone perdu : crée un nouveau jeton, enregistre-le ici, supprime l'ancien sur GitHub, puis fais rescanner le QR à tous.</p>
+    <label class="f">Jeton GitHub<input type="password" id="tkIn" value="" autocomplete="off" placeholder="${Sync.token ? 'jeton enregistré (laisser vide pour le garder)' : 'github_pat_…'}"></label>
+    <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer de ce téléphone</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div>` : ''}`);
 
   if (isAdmin()) {
     h += fold('admin', `Accès gradés`, `<ul class="list">${state.users.map((u, i) => `<li><span><b>${esc(u.login)}</b> — ${esc(u.name)}
@@ -728,8 +727,14 @@ Object.assign(ACTIONS, {
     state = E.defaultState(); E.log(state, me || '?', 'Réinitialisation', 'Toutes les données');
     commit('Réinitialisation complète'); render();
   },
+  async tkqr() {
+    if (!Sync.token || !Crypt.code) return toast('Ce téléphone n\'a pas d\'accès à partager');
+    try { await QR.show(await QR.pack(Sync.token), 'QR code d\'accès', 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code service. Ne le photographie pas et ne l\'envoie pas.'); }
+    catch (e) { toast(e.message); }
+  },
   async tksave() {
-    await saveToken($('#tkIn').value.trim()); Sync.branchOk = false;
+    const v = $('#tkIn').value.trim(); if (!v && Sync.token) return toast('Jeton inchangé');
+    await saveToken(v); Sync.branchOk = false;
     if (!Sync.token) return render();
     try {
       const r = await Sync.api('');
@@ -742,20 +747,6 @@ Object.assign(ACTIONS, {
       else { Sync.queue('Initialisation des données partagées'); }
       Sync.setStatus('ok'); render(); toast('Jeton enregistré : partage actif');
     } catch (e) { Sync.setStatus('err', e.message); toast('Jeton refusé (' + e.message + ')'); }
-  },
-  tkshare() {
-    if (!Sync.token) return toast('Enregistre d\'abord ton jeton');
-    if (!Crypt.code) return toast('Définis d\'abord le code service');
-    if (!confirm('Partager ce jeton (chiffré) avec tous les téléphones qui ont le code service ?')) return;
-    state.cfg = Object.assign({}, state.cfg, { tk: Sync.token });
-    E.log(state, by(), 'Partage', 'Jeton partagé avec tous les appareils');
-    commit('Jeton partagé'); render(); toast('Jeton partagé : les agents peuvent envoyer des demandes');
-  },
-  tkunshare() {
-    if (!confirm('Arrêter le partage du jeton ? Les agents ne pourront plus envoyer de demandes.')) return;
-    state.cfg = Object.assign({}, state.cfg); delete state.cfg.tk;
-    E.log(state, by(), 'Partage', 'Partage du jeton arrêté');
-    commit('Partage du jeton arrêté'); render();
   },
   async tkdel() { await saveToken(''); Sync.sha = null; Sync.refresh(true); render(); },
   resetcode(el) {

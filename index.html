@@ -25,11 +25,22 @@
   <form class="box" id="lockForm" autocomplete="off">
     <img class="biglogo" src="IMG_3730.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="">
     <div class="app">SERVICE 2.0</div>
+    <div id="lockCode">
     <h2>Code service</h2>
     <p>Le planning est chiffré. Saisis le code service communiqué par ta hiérarchie (une seule fois sur ce téléphone).</p>
     <input id="svcIn" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="Code service" aria-label="Code service">
-    <div id="lockErr"></div>
     <button class="btn" type="submit">Valider</button>
+    </div>
+    <div id="lockTk" hidden>
+    <h2>Accès aux données</h2>
+    <p>Les données sont dans un espace privé. Demande à un gradé d'afficher le <b>QR code d'accès</b> sur son téléphone, puis scanne-le (une seule fois sur ce téléphone).</p>
+    <button class="btn" type="button" id="tkScan">📷 Scanner le QR code d'accès</button>
+    <details class="tkman"><summary>Administrateur : saisir un jeton GitHub</summary>
+      <input id="tkMan" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Jeton GitHub">
+      <button class="btn" type="button" id="tkManOk">Enregistrer le jeton</button></details>
+    <button class="btn ghost" type="button" id="tkBack">Changer le code service</button>
+    </div>
+    <div id="lockErr"></div>
   </form>
 </div>
 
@@ -111,6 +122,7 @@
 <script src="engine.js?v=1.8.0"></script>
 <script src="js/core.js?v=1.8.0"></script>
 <script src="js/ui.js?v=1.8.0"></script>
+<script src="js/qr.js?v=2.2.0"></script>
 <script src="js/gestion.js?v=1.8.0"></script>
 <script src="js/acces.js?v=1.8.0"></script>
 <script src="js/demandes.js?v=1.8.0"></script>

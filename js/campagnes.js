@@ -376,7 +376,7 @@ window.Camp = (() => {
   const INFR_REF = [];   // rempli par le répertoire commun ci-dessous (plus de liste interne)
   // v2.0.1 : répertoire commun CIF 2.0 / SERVICE 2.0 (infractions.json, branche data, chiffré avec le code service).
   // Une correction ou un ajout dans ce fichier vaut pour les deux applis.
-  const INFR_SRC = `https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/infractions.json`, INFR_LS = 'svc.infrDoc';
+  const INFR_LS = 'svc.infrDoc';   // v2.2.0 : répertoire lu dans le dépôt privé (repoGet)
   let infrBusy = false, infrAt = 0;
   async function infrOpen(doc) {
     if (!doc || !doc.enc) return doc;
@@ -401,7 +401,7 @@ window.Camp = (() => {
     if (infrBusy || Date.now() - infrAt < 10 * 60e3) return; infrBusy = true;
     try {
       let doc = null; try { doc = JSON.parse(lsGet(INFR_LS) || 'null'); } catch (e) {}
-      try { const r = await fetch(INFR_SRC + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { const d = await r.json(); if (d && (d.enc || d.items)) { doc = d; lsSet(INFR_LS, JSON.stringify(d)); } } } catch (e) {}
+      try { const t = Sync.tk() ? await repoGet('infractions.json') : null; if (t) { const d = JSON.parse(t); if (d && (d.enc || d.items)) { doc = d; lsSet(INFR_LS, JSON.stringify(d)); } } } catch (e) {}
       if (doc && infrUse(await infrOpen(doc).catch(() => null))) {
         infrAt = Date.now();
         const a = document.activeElement; if (a && a.classList && a.classList.contains('cpIn')) showSug(a);
