@@ -21,6 +21,8 @@ window.Diff = (() => {
   const canWrite = () => !!Sync.tk() && !!Crypt.code;
   const COMMIT = 'Diffusions de recherche mises à jour';
   const PERSON_SVG = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".55"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
+  // v2.2.9 : icônes des véhicules (comme dans CIF 2.0)
+  const VIC = { VL: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.3 16H2.8a.8.8 0 0 1-.8-.8v-2.4c0-.6.4-1.1 1-1.3l3-.9 2.6-3a2 2 0 0 1 1.5-.6h4.6a2 2 0 0 1 1.5.7l2.7 2.9 2.2.5c.6.2 1 .7 1 1.3v2.8a.8.8 0 0 1-.8.8h-1.5M9 16h6"/><path d="M7 10.6h12.5"/><path d="M12 7.2v3.4"/><circle cx="6.7" cy="16.2" r="2.2"/><circle cx="17.3" cy="16.2" r="2.2"/></svg>', '2RM': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="16.5" r="3"/><circle cx="19" cy="16.5" r="3"/><path d="M5 16.5 8.5 12h6l1.5 1.5"/><path d="M7.5 12 9 9.5h4.5l1 2.5z" fill="currentColor"/><path d="M9.5 16.5h4.5l1.5-3"/><path d="M19 16.5 16.5 8H18.5"/><path d="M15.5 6.5h3.5"/></svg>' };
   const ui2 = { tab: 'p', q: '', edit: null, ph: null, phOff: false };   // ph : nouvelle photo { b64, url } · phOff : photo retirée
   const dupP = (nom, prenom, not) => P().filter(d => d.id !== not && nk(d.nom) === nk(nom) && nk(d.prenom) === nk(prenom));
   const dupV = (plaque, pays, not) => V().filter(d => d.id !== not && pk(d.plaque) === pk(plaque) && (d.pays || 'F') === (pays || 'F'));
@@ -69,7 +71,7 @@ window.Diff = (() => {
   function view() {
     const tab = ui2.tab, q = nk(ui2.q) || pk(ui2.q), e = ui2.edit;
     const ed = e && (tab === 'p' ? P() : V()).find(x => x.id === e) || null;
-    let h = `<div class="dftabs"><button class="${tab === 'p' ? 'on' : ''}" data-act="dftab" data-t="p">Personnes (${P().length})</button><button class="${tab === 'v' ? 'on' : ''}" data-act="dftab" data-t="v">Véhicules (${V().length})</button></div>`;
+    let h = `<div class="dftabs"><button class="${tab === 'p' ? 'on' : ''}" data-act="dftab" data-t="p">${PERSON_SVG}Personnes (${P().length})</button><button class="${tab === 'v' ? 'on' : ''}" data-act="dftab" data-t="v">${VIC.VL}Véhicules (${V().length})</button></div>`;
     if (!canWrite()) h += `<div class="card"><p class="hint" style="color:var(--warn);margin:0">Consultation seule sur cet appareil (enregistrement partagé non activé) : ajout et retrait impossibles.</p></div>`;
     else if (tab === 'p') h += `<div class="card" id="dfForm"><h3 class="sub" style="margin-top:0">${ed ? '✎ Modifier la diffusion' : 'Ajouter une personne recherchée'}</h3>
         <label class="f">Nom<input id="dfNom" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(ed ? ed.nom : '')}"></label>
@@ -81,7 +83,7 @@ window.Diff = (() => {
         <div id="dfDup"></div>
         <div class="actions">${ed ? '<button class="btn" data-act="dfcancel">Annuler</button>' : ''}<button class="btn primary" data-act="dfsave">${ed ? '✓ Enregistrer' : '＋ Ajouter à la diffusion'}</button></div></div>`;
     else h += `<div class="card" id="dfForm"><h3 class="sub" style="margin-top:0">${ed ? '✎ Modifier la diffusion' : 'Ajouter un véhicule recherché'}</h3>
-        <div class="dftabs sm"><button class="${!ed || ed.type !== '2RM' ? 'on' : ''}" data-act="dftype" data-t="VL">Voiture</button><button class="${ed && ed.type === '2RM' ? 'on' : ''}" data-act="dftype" data-t="2RM">2 roues</button></div>
+        <div class="dftabs sm"><button class="${!ed || ed.type !== '2RM' ? 'on' : ''}" data-act="dftype" data-t="VL">${VIC.VL}Voiture</button><button class="${ed && ed.type === '2RM' ? 'on' : ''}" data-act="dftype" data-t="2RM">${VIC['2RM']}2 roues</button></div>
         <div class="dfrow"><label class="f">Pays<select id="dfPays">${COUNTRIES.map(c => `<option${(ed ? ed.pays || 'F' : 'F') === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
           <label class="f" style="flex:1">Plaque<input id="dfPl" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(ed ? ed.plaque : '')}"></label></div>
         <label class="f">Description (facultatif)<input id="dfDesc" maxlength="80" placeholder="Marque, modèle, couleur" value="${esc(ed ? ed.desc || '' : '')}"></label>
@@ -92,7 +94,7 @@ window.Diff = (() => {
     const all = (tab === 'p' ? P().slice().sort((a, b) => pName(a).localeCompare(pName(b), 'fr')) : V().slice().sort((a, b) => pk(a.plaque).localeCompare(pk(b.plaque))));
     const list = q ? all.filter(d => tab === 'p' ? (nk(d.nom + d.prenom).includes(nk(ui2.q)) || (d.dn || '').includes(ui2.q.trim())) : pk(d.plaque + d.desc).includes(pk(ui2.q))) : all;
     h += `<div class="card"><input id="dfQ" class="dfq" type="search" placeholder="${tab === 'p' ? 'Rechercher un nom…' : 'Rechercher une plaque…'}" value="${esc(ui2.q)}" autocomplete="off">
-      ${list.length ? `<ul class="list">${list.map(d => `<li class="${d.id === e ? 'dfed' : ''}">${tab === 'p' ? `<span class="dfth">${d.ph ? `<img data-dfph="${esc(d.ph)}" alt="">` : PERSON_SVG}</span>` : ''}<span class="dfx"><b>${tab === 'p' ? esc(pName(d)) : esc(vName(d)) + (d.type === '2RM' ? ' · 2 roues' : '')}</b>${tab === 'p' ? (d.dn ? ` · né(e) le ${esc(d.dn)}` : '') : (d.desc ? ' · ' + esc(d.desc) : '')}
+      ${list.length ? `<ul class="list">${list.map(d => `<li class="${d.id === e ? 'dfed' : ''}">${tab === 'p' ? (d.ph ? `<span class="dfth"><img data-dfph="${esc(d.ph)}" alt=""></span>` : '') : `<span class="dfvi">${VIC[d.type === '2RM' ? '2RM' : 'VL']}</span>`}<span class="dfx"><b>${tab === 'p' ? esc(pName(d)) : esc(vName(d))}</b>${tab === 'p' ? (d.dn ? ` · né(e) le ${esc(d.dn)}` : '') : (d.desc ? ' · ' + esc(d.desc) : '')}
         <br><small>${esc(d.motif || 'Diffusion')}${d.le ? ' · établie le ' + esc(d.le) : ''} · saisie par ${esc(d.by || '?')}${d.at ? ' le ' + atFR(d.at) : ''}${d.mod ? ` · modifiée par ${esc(d.mod)}` : ''}</small></span>
         ${canWrite() ? `<span class="rqb"><button class="btn small" data-act="dfedit" data-id="${d.id}" aria-label="Modifier">✎</button><button class="btn small danger" data-act="dfdel" data-id="${d.id}" aria-label="Retirer">✕</button></span>` : ''}</li>`).join('')}</ul>`
         : `<p class="hint">${q ? 'Aucun résultat.' : tab === 'p' ? 'Aucune personne en diffusion.' : 'Aucun véhicule en diffusion.'}</p>`}</div>`;
@@ -106,8 +108,8 @@ window.Diff = (() => {
 
   function phBox(ed) {
     const cur = ui2.ph ? ui2.ph.url : (!ui2.phOff && ed && ed.ph) ? null : '';
-    const img = ui2.ph ? `<img src="${ui2.ph.url}" alt="" class="ok">` : (!ui2.phOff && ed && ed.ph) ? `<img data-dfph="${esc(ed.ph)}" alt="">` : PERSON_SVG;
-    return `<div class="dfphrow"><span class="dfph">${img}</span><div><button class="btn small" data-act="dfphoto">${cur === '' ? 'Ajouter une photo' : 'Changer la photo'}</button>${cur !== '' ? '<button class="btn small" data-act="dfphoff">Retirer la photo</button>' : ''}<br><small class="hint">Réduite et chiffrée avant l'envoi.</small></div></div><input type="file" id="dfPhFile" accept="image/*" hidden>`;
+    const img = ui2.ph ? `<img src="${ui2.ph.url}" alt="" class="ok">` : (!ui2.phOff && ed && ed.ph) ? `<img data-dfph="${esc(ed.ph)}" alt="">` : '';
+    return `<div class="dfphrow">${img ? `<span class="dfph">${img}</span>` : ''}<div><button class="btn small" data-act="dfphoto">${cur === '' ? 'Ajouter une photo' : 'Changer la photo'}</button>${cur !== '' ? '<button class="btn small" data-act="dfphoff">Retirer la photo</button>' : ''}<br><small class="hint">Réduite et chiffrée avant l'envoi.</small></div></div><input type="file" id="dfPhFile" accept="image/*" hidden>`;
   }
   function dupHtml(list, kind) {
     return list.length ? `<div class="dfwarn"><b>Diffusion déjà renseignée</b> : ${list.map(d => `${esc(kind === 'p' ? pName(d) : vName(d))}${kind === 'p' && d.dn ? ' (né(e) le ' + esc(d.dn) + ')' : ''}, saisie par ${esc(d.by || '?')}${d.at ? ' le ' + atFR(d.at) : ''}`).join(' ; ')}</div>` : '';
@@ -225,7 +227,9 @@ window.Diff = (() => {
   document.addEventListener('change', e => { if (e.target.id === 'dfPays') liveDup(); });
   document.addEventListener('focusout', e => { if (e.target.id === 'dfDn' || e.target.id === 'dfLe') e.target.value = dateFix(e.target.value); });
 
-  addCss(`.dftabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  addCss(`.dftabs button { display: flex !important; align-items: center; justify-content: center; gap: 8px; } .dftabs svg { width: 20px !important; height: 20px !important; flex: none; } .dftabs svg[opacity] { opacity: 1; }
+    .dfvi { flex: 0 0 auto; width: 40px; display: flex; align-items: center; justify-content: center; margin-right: 10px; } .dfvi svg { width: 32px; height: 32px; }
+    .dftabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .dftabs button { border: 1px solid var(--line, #444); background: var(--card2, #222); color: var(--muted); border-radius: 12px; padding: 11px 4px; font: inherit; font-size: 15px; cursor: pointer; }
     .dftabs button.on { background: #c62828; border-color: #c62828; color: #fff; font-weight: 700; }
     .dftabs.sm button { padding: 8px 4px; font-size: 14px; } .dftabs.sm button.on { background: var(--text, #f2f2f2); border-color: var(--text, #f2f2f2); color: var(--bg, #111); }

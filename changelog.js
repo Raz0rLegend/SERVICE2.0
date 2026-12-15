@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.2.9', date: '2026-12-15',
+    items: [
+      'Diffusions de recherche : icônes dessinées de retour (personne, voiture, 2 roues) sur les onglets, les boutons et la liste des véhicules. Sans photo, plus de carré noir : rien ne s\'affiche',
+    ],
+  },
+  {
     v: '2.2.8', date: '2026-12-15',
     items: [
       'Ordinateur sans caméra : à l\'écran « Accès aux données », « Sur ordinateur : lire une image du QR » lit une capture d\'écran (ou une photo) du QR code d\'accès. Le QR reste chiffré avec le code service : efface la capture après usage et ne l\'envoie jamais par messagerie',
