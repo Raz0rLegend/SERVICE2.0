@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.1.2', date: '2026-12-15',
+    items: [
+      'Bandeau « Nouvelle version disponible » : de retour au premier plan sur téléphone (l\'en-tête passait par-dessus et prenait les appuis). Il est placé sous l\'en-tête, avec une zone d\'appui plus grande',
+    ],
+  },
+  {
     v: '2.1.1', date: '2026-12-15',
     items: [
       'Diffusions de recherche : photo des personnes (📷 sur la fiche). Recadrée et réduite à 240 × 300 (environ 10 à 20 Ko), chiffrée avec le code service dans son propre fichier, à part du planning : chaque téléphone ne la télécharge qu\'une fois',
