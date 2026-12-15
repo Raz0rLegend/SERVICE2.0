@@ -1,6 +1,14 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.1.1', date: '2026-12-15',
+    items: [
+      'Diffusions de recherche : photo des personnes (📷 sur la fiche). Recadrée et réduite à 240 × 300 (environ 10 à 20 Ko), chiffrée avec le code service dans son propre fichier, à part du planning : chaque téléphone ne la télécharge qu\'une fois',
+      'CIF 2.0 (v3.1.1) reçoit les photos et les garde chiffrées sur le téléphone ; l\'import d\'un fichier de CIF reprend les photos, réduites',
+      'Retirer une fiche ou sa photo supprime le fichier photo ; sa version chiffrée reste toutefois dans l\'historique du dépôt',
+    ],
+  },
+  {
     v: '2.1.0', date: '2026-12-14',
     items: [
       'Nouveau : Diffusions de recherche (menu ☰), une liste commune à tous les utilisateurs. Personnes (nom, prénom, date de naissance, motif, date de la diffusion) et véhicules (voiture ou 2 roues, plaque, pays, description, motif)',

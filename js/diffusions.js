@@ -20,9 +20,48 @@ window.Diff = (() => {
   const atFR = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
   const canWrite = () => !!Sync.tk() && !!Crypt.code;
   const COMMIT = 'Diffusions de recherche mises à jour';
-  const ui2 = { tab: 'p', q: '', edit: null };
+  const ui2 = { tab: 'p', q: '', edit: null, ph: null, phOff: false };   // ph : nouvelle photo { b64, url } · phOff : photo retirée
   const dupP = (nom, prenom, not) => P().filter(d => d.id !== not && nk(d.nom) === nk(nom) && nk(d.prenom) === nk(prenom));
   const dupV = (plaque, pays, not) => V().filter(d => d.id !== not && pk(d.plaque) === pk(plaque) && (d.pays || 'F') === (pays || 'F'));
+  // ---------- photos (v2.1.1) : 240 × 300, JPEG compressé (~10-20 Ko), chiffrées une par une dans data/diff/<id>.json ----------
+  // Un fichier par photo, à part du planning : chaque téléphone ne la télécharge qu'une fois. Retirer une fiche supprime le
+  // fichier, mais la version chiffrée reste dans l'historique du dépôt.
+  const PH = new Map();                                   // id → URL d'affichage (déchiffrée en mémoire)
+  const phPath = id => `diff/${id}.json`;
+  const u8b64 = u => { let x = ''; for (let i = 0; i < u.length; i += 0x8000) x += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(x); };
+  const b64u8 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+  const shrink = blob => new Promise((res, rej) => {     // recadrage 4:5 au centre, 240 × 300, JPEG qualité 0,62 → base64 (~12-20 Ko)
+    const u = URL.createObjectURL(blob), im = new Image();
+    im.onload = () => { const W = 240, H = 300, r = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * r, h = im.naturalHeight * r;
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+      g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); URL.revokeObjectURL(u); res(cv.toDataURL('image/jpeg', 0.6).split(',')[1]); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('image')); }; im.src = u;
+  });
+  // fichier photo : { enc:'AES-GCM', bin:1, iv, ct } — les octets du JPEG chiffrés directement (pas de double base64)
+  async function encBin(u8) { const key = await Crypt.getKey(), iv = crypto.getRandomValues(new Uint8Array(12));
+    return { enc: 'AES-GCM', bin: 1, iv: u8b64(iv), ct: u8b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, u8))) }; }
+  async function decBin(doc) { const key = await Crypt.getKey(); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u8(doc.iv) }, key, b64u8(doc.ct))); }
+  async function phPut(id, b64) {
+    const r = await Sync.api(`contents/${phPath(id)}`, { method: 'PUT', body: JSON.stringify({ message: 'Diffusions : photo ajoutée', content: b64enc(JSON.stringify(await encBin(b64u8(b64)))), branch: REPO.branch }) });
+    if (!r.ok) throw new Error('photo ' + r.status);
+    PH.set(id, URL.createObjectURL(new Blob([b64u8(b64)], { type: 'image/jpeg' })));
+  }
+  async function phDel(id) {
+    try { const r = await Sync.api(`contents/${phPath(id)}?ref=${REPO.branch}`); if (!r.ok) return;
+      await Sync.api(`contents/${phPath(id)}`, { method: 'DELETE', body: JSON.stringify({ message: 'Diffusions : photo retirée', sha: (await r.json()).sha, branch: REPO.branch }) }); } catch (e) { /* hors ligne : tant pis */ }
+    PH.delete(id);
+  }
+  const phLoading = new Set();
+  async function phGet(id) {
+    if (PH.has(id)) return PH.get(id);
+    if (phLoading.has(id)) return null; phLoading.add(id);
+    try { const r = await fetch(`https://raw.githubusercontent.com/${REPO.owner}/${REPO.repo}/${REPO.branch}/${phPath(id)}`);
+      if (!r.ok) return null; const bytes = await decBin(JSON.parse(await r.text()));
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })); PH.set(id, url); return url; }
+    catch (e) { return null; } finally { phLoading.delete(id); }
+  }
+  // après chaque affichage : vignettes de la liste et de la fiche en cours
+  function hydrate() { document.querySelectorAll('img[data-dfph]').forEach(async im => { const u = await phGet(im.dataset.dfph); if (u && im.isConnected) { im.src = u; im.classList.add('ok'); } }); }
   const COUNTRIES = ['F', 'MC', 'I', 'CH', 'D', 'B', 'E', 'NL', 'GB', 'L', 'A', 'P', 'PL', 'RO', 'Autre'];
 
   // ---------- page ----------
@@ -37,6 +76,7 @@ window.Diff = (() => {
         <label class="f">Date de naissance<input id="dfDn" inputmode="numeric" placeholder="JJ/MM/AAAA" autocomplete="off" value="${esc(ed ? ed.dn || '' : '')}"></label>
         <label class="f">Motif (facultatif)<input id="dfMot" maxlength="80" placeholder="Fiche de recherche, mandat…" value="${esc(ed ? ed.motif || '' : '')}"></label>
         <label class="f">Diffusion établie le<input id="dfLe" inputmode="numeric" placeholder="JJ/MM/AAAA" value="${esc(ed ? ed.le || '' : todayFR())}"></label>
+        ${phBox(ed)}
         <div id="dfDup"></div>
         <div class="actions">${ed ? '<button class="btn" data-act="dfcancel">Annuler</button>' : ''}<button class="btn primary" data-act="dfsave">${ed ? '✓ Enregistrer' : '＋ Ajouter à la diffusion'}</button></div></div>`;
     else h += `<div class="card" id="dfForm"><h3 class="sub" style="margin-top:0">${ed ? '✎ Modifier la diffusion' : 'Ajouter un véhicule recherché'}</h3>
@@ -51,17 +91,23 @@ window.Diff = (() => {
     const all = (tab === 'p' ? P().slice().sort((a, b) => pName(a).localeCompare(pName(b), 'fr')) : V().slice().sort((a, b) => pk(a.plaque).localeCompare(pk(b.plaque))));
     const list = q ? all.filter(d => tab === 'p' ? (nk(d.nom + d.prenom).includes(nk(ui2.q)) || (d.dn || '').includes(ui2.q.trim())) : pk(d.plaque + d.desc).includes(pk(ui2.q))) : all;
     h += `<div class="card"><input id="dfQ" class="dfq" type="search" placeholder="${tab === 'p' ? 'Rechercher un nom…' : 'Rechercher une plaque…'}" value="${esc(ui2.q)}" autocomplete="off">
-      ${list.length ? `<ul class="list">${list.map(d => `<li class="${d.id === e ? 'dfed' : ''}"><span><b>${tab === 'p' ? esc(pName(d)) : (d.type === '2RM' ? '🏍️ ' : '🚗 ') + esc(vName(d))}</b>${tab === 'p' ? (d.dn ? ` · né(e) le ${esc(d.dn)}` : '') : (d.desc ? ' · ' + esc(d.desc) : '')}
+      ${list.length ? `<ul class="list">${list.map(d => `<li class="${d.id === e ? 'dfed' : ''}">${tab === 'p' ? `<span class="dfth">${d.ph ? `<img data-dfph="${esc(d.ph)}" alt="">` : '👤'}</span>` : ''}<span class="dfx"><b>${tab === 'p' ? esc(pName(d)) : (d.type === '2RM' ? '🏍️ ' : '🚗 ') + esc(vName(d))}</b>${tab === 'p' ? (d.dn ? ` · né(e) le ${esc(d.dn)}` : '') : (d.desc ? ' · ' + esc(d.desc) : '')}
         <br><small>${esc(d.motif || 'Diffusion')}${d.le ? ' · établie le ' + esc(d.le) : ''} · saisie par ${esc(d.by || '?')}${d.at ? ' le ' + atFR(d.at) : ''}${d.mod ? ` · modifiée par ${esc(d.mod)}` : ''}</small></span>
         ${canWrite() ? `<span class="rqb"><button class="btn small" data-act="dfedit" data-id="${d.id}" aria-label="Modifier">✎</button><button class="btn small danger" data-act="dfdel" data-id="${d.id}" aria-label="Retirer">✕</button></span>` : ''}</li>`).join('')}</ul>`
         : `<p class="hint">${q ? 'Aucun résultat.' : tab === 'p' ? 'Aucune personne en diffusion.' : 'Aucun véhicule en diffusion.'}</p>`}</div>`;
     if (canWrite()) h += `<div class="card"><h3 class="sub" style="margin-top:0">Verser une liste de CIF 2.0</h3>
-      <p class="hint">Dans CIF 2.0 (Diffusion › « Verser dans la liste commune »), crée le fichier puis importe-le ici. Les doublons sont écartés et les photos ne sont jamais reprises.</p>
+      <p class="hint">Dans CIF 2.0 (Diffusion › « Verser dans la liste commune »), crée le fichier puis importe-le ici. Les doublons sont écartés ; les photos sont réduites (240 × 300) et chiffrées avant l'envoi.</p>
       <div class="actions" style="justify-content:flex-start"><button class="btn small" data-act="dfimp">📥 Importer un fichier de CIF 2.0</button></div><input type="file" id="dfFile" hidden></div>`;
-    h += `<p class="hint">🔒 Liste commune chiffrée avec le code service, lue par CIF 2.0 pour ses alertes. Aucune photo n'est enregistrée ici.</p>`;
+    h += `<p class="hint">🔒 Liste commune chiffrée avec le code service, lue par CIF 2.0 pour ses alertes. Photos réduites (240 × 300) et chiffrées une par une.</p>`;
+    setTimeout(hydrate, 0);
     return h;
   }
 
+  function phBox(ed) {
+    const cur = ui2.ph ? ui2.ph.url : (!ui2.phOff && ed && ed.ph) ? null : '';
+    const img = ui2.ph ? `<img src="${ui2.ph.url}" alt="" class="ok">` : (!ui2.phOff && ed && ed.ph) ? `<img data-dfph="${esc(ed.ph)}" alt="">` : '👤';
+    return `<div class="dfphrow"><span class="dfph">${img}</span><div><button class="btn small" data-act="dfphoto">📷 ${cur === '' ? 'Ajouter une photo' : 'Changer la photo'}</button>${cur !== '' ? '<button class="btn small" data-act="dfphoff">Retirer la photo</button>' : ''}<br><small class="hint">Réduite et chiffrée avant l'envoi.</small></div></div><input type="file" id="dfPhFile" accept="image/*" hidden>`;
+  }
   function dupHtml(list, kind) {
     return list.length ? `<div class="dfwarn">⚠ <b>Diffusion déjà renseignée</b> : ${list.map(d => `${esc(kind === 'p' ? pName(d) : vName(d))}${kind === 'p' && d.dn ? ' (né(e) le ' + esc(d.dn) + ')' : ''}, saisie par ${esc(d.by || '?')}${d.at ? ' le ' + atFR(d.at) : ''}`).join(' ; ')}</div>` : '';
   }
@@ -76,12 +122,15 @@ window.Diff = (() => {
 
   // ---------- actions ----------
   const actions = {
-    dftab(el) { ui2.tab = el.dataset.t; ui2.edit = null; ui2.q = ''; render(); },
+    dftab(el) { ui2.tab = el.dataset.t; ui2.edit = null; ui2.q = ''; ui2.ph = null; ui2.phOff = false; render(); },
+    dfphoto() { const f = $('#dfPhFile'); if (f) f.click(); },
+    dfphoff() { ui2.ph = null; ui2.phOff = true; keepForm(render); },
     dftype(el) { el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); },
-    dfcancel() { ui2.edit = null; render(); },
-    dfedit(el) { ui2.edit = el.dataset.id; render(); const f = $('#dfForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
-    dfsave() {
+    dfcancel() { ui2.edit = null; ui2.ph = null; ui2.phOff = false; render(); },
+    dfedit(el) { ui2.edit = el.dataset.id; ui2.ph = null; ui2.phOff = false; render(); const f = $('#dfForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+    async dfsave(el) {
       if (!canWrite()) return toast('Enregistrement partagé non activé sur cet appareil');
+      if (el && el.disabled) return;
       const at = new Date().toISOString(), me = by();
       if (ui2.tab === 'p') {
         const nom = $('#dfNom').value.trim().toUpperCase(), prenom = $('#dfPre').value.trim().replace(/\s+/g, ' '), dn = dateFix($('#dfDn').value), le = dateFix($('#dfLe').value), motif = $('#dfMot').value.trim();
@@ -90,8 +139,15 @@ window.Diff = (() => {
         const dup = dupP(nom, prenom, ui2.edit);
         if (dup.length) { $('#dfDup').innerHTML = dupHtml(dup, 'p'); return toast('Diffusion déjà renseignée'); }
         const old = ui2.edit && P().find(x => x.id === ui2.edit);
-        if (old) Object.assign(old, { nom, prenom, dn, le, motif, mod: me, modAt: at });
-        else P().push({ id: uid(), nom, prenom, dn, le, motif, by: me, at });
+        let ph = old ? old.ph || '' : '', drop = '';
+        if (ui2.ph) {           // nouvelle photo : envoyée d'abord, la fiche ensuite
+          const id = uid(); if (el) { el.disabled = true; el.textContent = 'Envoi de la photo…'; }
+          try { await phPut(id, ui2.ph.b64); } catch (e) { if (el) el.disabled = false; render(); return toast('Photo non envoyée (réseau ?) : réessaie, ou retire la photo'); }
+          drop = ph; ph = id;
+        } else if (ui2.phOff) { drop = ph; ph = ''; }
+        if (old) Object.assign(old, { nom, prenom, dn, le, motif, ph, mod: me, modAt: at });
+        else P().push({ id: uid(), nom, prenom, dn, le, motif, ph, by: me, at });
+        if (drop) phDel(drop);
         toast(old ? 'Diffusion modifiée' : `${pName({ nom, prenom })} ajouté(e) à la diffusion`);
       } else {
         const pays = $('#dfPays').value, plaque = $('#dfPl').value.trim().toUpperCase().replace(/\s+/g, ' '), desc = $('#dfDesc').value.trim(), motif = $('#dfMot').value.trim() || 'Vol', le = dateFix($('#dfLe').value);
@@ -105,13 +161,14 @@ window.Diff = (() => {
         else V().push({ id: uid(), type, plaque, pays, desc, motif, le, by: me, at });
         toast(old ? 'Diffusion modifiée' : `${plaque} ajouté à la diffusion`);
       }
-      ui2.edit = null; commit(COMMIT); render();
+      ui2.edit = null; ui2.ph = null; ui2.phOff = false; commit(COMMIT); render();
     },
     dfdel(el) {
       if (!canWrite()) return;
       const isP = ui2.tab === 'p', d = (isP ? P() : V()).find(x => x.id === el.dataset.id); if (!d) return;
       if (!confirm(`Retirer ${isP ? pName(d) : vName(d)} de la diffusion commune ?\nIl disparaîtra pour tous les utilisateurs, ici et dans CIF 2.0.`)) return;
       if (isP) state.diffP = P().filter(x => x !== d); else state.diffV = V().filter(x => x !== d);
+      if (d.ph) phDel(d.ph);
       if (ui2.edit === d.id) ui2.edit = null;
       commit(COMMIT); render(); toast('Retiré de la diffusion');
     },
@@ -125,11 +182,14 @@ window.Diff = (() => {
       const data = await Crypt.decrypt(doc);
       if (!data || data.kind !== 'cif-diffusion') throw new Error('format');
       const me = by(), at = new Date().toISOString(); let np = 0, nv = 0, skip = 0;
-      (data.p || []).forEach(x => {
-        const nom = String(x.nom || '').trim().toUpperCase(), prenom = String(x.prenom || '').trim(); if (!nom || !prenom) { skip++; return; }
-        if (dupP(nom, prenom).length) { skip++; return; }
-        P().push({ id: uid(), nom, prenom, dn: String(x.dn || ''), le: String(x.le || ''), motif: String(x.motif || ''), by: me, at, from: 'CIF' }); np++;
-      });
+      let nph = 0;
+      for (const x of data.p || []) {
+        const nom = String(x.nom || '').trim().toUpperCase(), prenom = String(x.prenom || '').trim(); if (!nom || !prenom) { skip++; continue; }
+        if (dupP(nom, prenom).length) { skip++; continue; }
+        let ph = '';
+        if (x.photo) { try { toast(`Envoi des photos… (${nph + 1})`); const b = await shrink(new Blob([b64u8(x.photo)], { type: 'image/jpeg' })); const id = uid(); await phPut(id, b); ph = id; nph++; } catch (e) { /* fiche gardée sans photo */ } }
+        P().push({ id: uid(), nom, prenom, dn: String(x.dn || ''), le: String(x.le || ''), motif: String(x.motif || ''), ph, by: me, at, from: 'CIF' }); np++;
+      }
       (data.v || []).forEach(x => {
         const plaque = String(x.plaque || '').trim().toUpperCase(), pays = String(x.pays || 'F'); if (pk(plaque).length < 3) { skip++; return; }
         if (dupV(plaque, pays).length) { skip++; return; }
@@ -137,11 +197,20 @@ window.Diff = (() => {
       });
       if (np || nv) commit(COMMIT);
       render();
-      toast(`${np} personne${np > 1 ? 's' : ''} et ${nv} véhicule${nv > 1 ? 's' : ''} ajouté${np + nv > 1 ? 's' : ''}${skip ? ` · ${skip} déjà présent${skip > 1 ? 's' : ''} ou incomplet${skip > 1 ? 's' : ''}` : ''}`);
+      toast(`${np} personne${np > 1 ? 's' : ''} et ${nv} véhicule${nv > 1 ? 's' : ''} ajouté${np + nv > 1 ? 's' : ''}${nph ? ` (${nph} photo${nph > 1 ? 's' : ''})` : ''}${skip ? ` · ${skip} déjà présent${skip > 1 ? 's' : ''} ou incomplet${skip > 1 ? 's' : ''}` : ''}`);
     } catch (e) {
       toast(e && e.code === 'BADKEY' ? 'Fichier illisible : il n\'a pas été créé avec ce code service' : 'Fichier non reconnu (fichier « Diffusions CIF » attendu)');
     }
   }
+  // garde ce qui est tapé quand la fiche se réaffiche (choix ou retrait de photo)
+  function keepForm(fn) { const ids = ['dfNom', 'dfPre', 'dfDn', 'dfMot', 'dfLe'], v = {}; ids.forEach(i => { const x = $('#' + i); if (x) v[i] = x.value; }); fn(); ids.forEach(i => { const x = $('#' + i); if (x && i in v) x.value = v[i]; }); liveDup(); }
+  document.addEventListener('change', async e => {
+    if (e.target.id !== 'dfPhFile' || !e.target.files[0]) return;
+    const f = e.target.files[0]; e.target.value = '';
+    try { const b64 = await shrink(f); if (ui2.ph) URL.revokeObjectURL(ui2.ph.url); ui2.ph = { b64, url: URL.createObjectURL(new Blob([b64u8(b64)], { type: 'image/jpeg' })) }; ui2.phOff = false;
+      keepForm(render); toast(`Photo prête (${Math.round(b64.length * 0.75 / 1024)} Ko)`); }
+    catch (er) { toast('Image illisible'); }
+  });
   document.addEventListener('change', e => { if (e.target.id === 'dfFile' && e.target.files[0]) { importFile(e.target.files[0]); e.target.value = ''; } });
   document.addEventListener('input', e => {
     if (e.target.id === 'dfQ') { ui2.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#dfQ'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } return; }
@@ -158,6 +227,10 @@ window.Diff = (() => {
     .dfrow { display: flex; gap: 8px; } .dfrow .f:first-child { flex: 0 0 96px; }
     .dfwarn { margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid #c62828; background: rgba(198,40,40,.16); font-size: 14px; line-height: 1.35; }
     .dfq { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+    .dfphrow { display: flex; gap: 12px; align-items: center; margin: 10px 0 4px; } .dfphrow .btn { margin: 0 6px 4px 0; }
+    .dfph, .dfth { flex: 0 0 auto; width: 64px; height: 80px; border-radius: 8px; background: #000; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+    .dfth { width: 44px; height: 55px; font-size: 20px; margin-right: 10px; } .dfph img, .dfth img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .2s; } .dfph img.ok, .dfth img.ok { opacity: 1; }
+    .list li .dfx { flex: 1; }
     .list li.dfed { outline: 2px solid var(--accent, #4a8fe7); outline-offset: 2px; border-radius: 6px; }`);
 
   // ---------- branchement sur l'appli ----------
