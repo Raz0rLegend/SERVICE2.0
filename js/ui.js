@@ -70,6 +70,7 @@ const ICON = {
   alert: '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   duo: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.5M17 21h4v-4M14 21v-3"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
@@ -79,6 +80,8 @@ function renderDrawer() {
   let h = `<div class="dhead"><img src="logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt=""><div><b>SERVICE 2.0</b><small>${isGrade() ? esc(by()) + ' · gradé' + (isAdmin() ? ' (admin)' : '') : 'Consultation'}</small></div></div>`;
   h += isGrade() ? it('logout', 'logout', 'Déconnexion') : it('user', 'login', 'Connexion gradés');
   if (isGrade()) {
+    // v2.2.2 : QR code d'accès des agents, en évidence en tête du menu des gradés
+    h += `<button class="ditem dqr" data-act="tkqr"${Sync.token && Crypt.code ? '' : ' disabled'}>${ico('qr')}<span>QR code d'accès<small>à faire scanner par un agent</small></span></button>`;
     h += '<div class="dsect">Gestion</div>';
     h += go('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
     h += go('urgence', 'alert', 'Services d\'urgence / CHPG', (state.urgents || []).filter(u => E.uEnd(u) >= E.todayISO()).length || '');

@@ -14,7 +14,10 @@ function viewDev() {
     <label class="f">Nouveau code<input type="password" id="dvNew" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
     <label class="f">Confirmer<input type="password" id="dvNew2" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
     <button class="btn wide" data-act="devcode">Changer le code développeur</button></div>`;
-  return devSec + `<div class="card devbox"><h2>Mode développeur</h2>
+  // v2.2.2 : le développeur peut aussi afficher le QR code d'accès (même QR que celui des gradés, chiffré avec le code service)
+  const qrSec = `<div class="card"><h2>QR code d'accès</h2><p class="hint">${Sync.token && Crypt.code ? 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code service. Ne le photographie pas et ne l\'envoie pas.' : 'Indisponible : ce téléphone n\'a pas encore le jeton d\'accès ou le code service.'}</p>
+    <button class="btn wide primary" data-act="tkqr" ${Sync.token && Crypt.code ? '' : 'disabled'}>Afficher le QR code d'accès</button></div>`;
+  return qrSec + devSec + `<div class="card devbox"><h2>Mode développeur</h2>
     <ul class="list">
       <li><small>Version</small><b>${esc(VERSION)}</b></li>
       <li><small>Données</small><b>${(json.length / 1024).toFixed(1)} Ko · ${n('weeks')} sem. · ${n('locks')} verrous · ${state.log.length} logs</b></li>

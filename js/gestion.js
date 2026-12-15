@@ -247,7 +247,7 @@ function viewReglages() {
 
   h += fold('partage', `Accès aux données`, `
     <p class="hint">Les données partagées sont dans un dépôt GitHub <b>privé</b> (SERVICE2.0-data), chiffrées avec le code service. Chaque téléphone a besoin du jeton d'accès : un gradé l'affiche en QR code, l'agent le scanne devant lui. Le QR est chiffré avec le code service : sans ce code, une photo du QR ne sert à rien. Ne le publie jamais (page de téléchargement, messagerie…).</p>
-    <div class="actions" style="justify-content:flex-start"><button class="btn primary" data-act="tkqr" ${Sync.token && Crypt.code ? '' : 'disabled'}>Afficher le QR code d'accès</button></div>
+    <p class="hint">Pour faire scanner un agent : menu ☰ → <b>QR code d'accès</b>, en haut du menu.</p>
     ${isAdmin() ? `<h3 class="sub">Jeton GitHub (administrateur)</h3>
     <p class="hint">Jeton « fine-grained » limité au seul dépôt SERVICE2.0-data, droit « Contents : Read and write ». En cas de départ ou de téléphone perdu : crée un nouveau jeton, enregistre-le ici, supprime l'ancien sur GitHub, puis fais rescanner le QR à tous.</p>
     <label class="f">Jeton GitHub<input type="password" id="tkIn" value="" autocomplete="off" placeholder="${Sync.token ? 'jeton enregistré (laisser vide pour le garder)' : 'github_pat_…'}"></label>
@@ -728,6 +728,7 @@ Object.assign(ACTIONS, {
     commit('Réinitialisation complète'); render();
   },
   async tkqr() {
+    closeMenu();
     if (!Sync.token || !Crypt.code) return toast('Ce téléphone n\'a pas d\'accès à partager');
     try { await QR.show(await QR.pack(Sync.token), 'QR code d\'accès', 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code service. Ne le photographie pas et ne l\'envoie pas.'); }
     catch (e) { toast(e.message); }

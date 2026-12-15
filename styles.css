@@ -110,6 +110,10 @@ nav.tabs button.active { background: var(--chrome); color: #111; box-shadow: ins
 .ditem .tagv { margin-left: auto; color: var(--muted); font-size: 12px; background: var(--card2); padding: 2px 8px; border-radius: 10px; }
 .ditem.dev svg, .ditem.dev { color: #f5a524; }
 .ditem.danger { color: var(--danger); }
+.ditem.dqr { width: calc(100% - 24px); margin: 8px 12px 6px; background: var(--red); color: #fff; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.ditem.dqr svg, html.jour .ditem.dqr svg { color: #fff; width: 26px; height: 26px; }
+.ditem.dqr span small { display: block; font-weight: 400; font-size: 12px; opacity: .85; }
+.ditem.dqr:disabled { opacity: .45; }
 
 /* Pages plein écran */
 .page { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; }

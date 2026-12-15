@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.2.2', date: '2026-12-15',
+    items: [
+      'QR code d\'accès mis en évidence : gros bouton rouge en haut du menu ☰ des gradés, pour le faire scanner à un agent en un geste',
+      'Mode développeur : le même QR code d\'accès s\'affiche aussi depuis l\'écran développeur',
+    ],
+  },
+  {
     v: '2.2.1', date: '2026-12-15',
     items: [
       'Diffusions de recherche : à l\'import d\'un fichier de CIF 2.0, une personne déjà dans la liste mais sans photo reçoit la photo du fichier (réduite à 240 × 300 et chiffrée). Si une photo ne part pas (réseau), le message le dit : il suffit de réimporter le fichier',
