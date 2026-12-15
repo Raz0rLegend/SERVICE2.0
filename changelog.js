@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.2.7', date: '2026-12-15',
+    items: [
+      'Noms des fonctionnaires affichés « A1 - NOM » partout où l\'indicatif apparaît : tableau opérationnel, feuille de service (écran et impression), lignes par agent, binôme de Mon planning, choix d\'un agent pour pourvoir un poste et fenêtres d\'une case. Sans nom renseigné, l\'indicatif seul reste affiché',
+    ],
+  },
+  {
     v: '2.2.6', date: '2026-12-15',
     items: [
       'Cadenas sur l\'effectif et le classement, et sur la priorité des vacations (Réglages) : une fois verrouillés, plus d\'ajout, de suppression, de glisser-déposer ni de modification de fiche, pour tous les gradés. La fiche d\'un fonctionnaire s\'ouvre en lecture seule ; son code personnel reste réinitialisable. Déverrouillage d\'un toucher, après confirmation, noté dans l\'historique',

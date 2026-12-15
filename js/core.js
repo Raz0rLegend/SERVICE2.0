@@ -286,6 +286,8 @@ const ownerUser = () => Object.assign({}, state.users.find(x => normId(x.login) 
 const currentUser = () => (!session ? null : normId(session) === OWNER ? ownerUser() : state.users.find(u => u.login === session) || null);
 const isGrade = () => !!currentUser();
 const isAdmin = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
+// v2.2.7 : indicatif suivi du nom du fonctionnaire quand il est renseigné (« A1 - NOM »)
+const idNom = id => { const n = ((state.info || {})[id] || {}).nom; return n ? `${id} - ${n}` : String(id); };
 const by = () => { const u = currentUser(); return u ? (u.name || u.login) : (ui.me || '?'); };
 const codeLabel = c => (c === 'DISPO' ? 'DISP' : c === 'DISPO2' ? 'DIS2' : c === 'HB' ? 'RSPG' : E.OCC[c] ? E.OCC[c].name : c || '');
 // famille de couleur d'une position (PS, CP, MV, SBM, SR, JE, WURT, dispo, urgence, CHPG, provisoire, absences)

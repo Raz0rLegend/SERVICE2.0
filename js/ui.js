@@ -272,7 +272,7 @@ function cellTd(id, W, d, content, extra) {
 function crewSpan(id, W, d, cls) {
   const k = E.key(id, E.addDays(W, d)), L = state.locks[k], ed = state.edits[k], inf = state.info[id] || {};
   const tip = lockTip(L, ed);
-  return `<span class="mate ${cls || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${id}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
+  return `<span class="mate ${cls || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(idNom(id))}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
 }
 
 // bouton protégé (actions destructrices) : 1er appui le cadenas s'ouvre, 2e il disparaît, 3e l'action est lancée
@@ -322,7 +322,7 @@ function viewOps() {
       const nf = noFem(v, d) ? ' nofem' : '';
       if (!crew.length) { r += `<td class="cell unfilled${nf}" data-act="fill" data-v="${v}" data-d="${d}">!</td>`; continue; }
       // JE1 tenu en horaire week-end (JE1WE, 07h45 – 15h15) : « WE » à côté de l'indicatif
-      if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, wk.cells[crew[0]][d] !== v ? `${crew[0]} · WE` : crew[0], cls + nf); continue; }
+      if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, wk.cells[crew[0]][d] !== v ? `${idNom(crew[0])} · WE` : idNom(crew[0]), cls + nf); continue; }
       // beaucoup de monde sur une même vacation (service d'ordre, mission express) : repliée en « 14 ▸ », dépliée en grille de 2 colonnes
       if (crew.length > 4) { r += `<td class="cell crew many${nf}"><details><summary>${crew.length} <small>fonct.</small></summary><div class="mgrid">${crew.map(id => crewSpan(id, W, d, cls)).join('')}</div></details></td>`; continue; }
       r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}${nf}">${crew.map(id => crewSpan(id, W, d, cls)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">!</span>` : ''}</td>`;
@@ -345,7 +345,7 @@ function viewOps() {
   if (fx.length) {
     h += '<tr class="blockrow"><td colspan="8" class="c-CS"><span class="bl">Hors rotation</span></td></tr>';
     fx.forEach(id => {
-      h += `<tr><th class="sticky v-CS">${id}</th>`;
+      h += `<tr><th class="sticky v-CS">${esc(idNom(id))}</th>`;
       for (let d = 0; d < 7; d++) { const c = wk.cells[id][d]; h += cellTd(id, W, d, codeLabel(c), catClass(c)); }
       h += '</tr>';
     });
@@ -391,7 +391,7 @@ function viewAgents() {
   for (const id of state.order[ui.group]) {
     const inf = state.info[id] || {}, row = wk.cells[id];
     if (!row) continue;
-    h += `<tr><th class="sticky">${id}${inf.grade ? '<span class="mk">★</span>' : ''}${inf.cp ? '<span class="mk">CP</span>' : ''}${inf.f ? '<span class="mk">F</span>' : ''}${inf.chef ? '<span class="mk">CG</span>' : ''}${inf.jr ? '<span class="mk">Jr</span>' : ''}</th>`;
+    h += `<tr><th class="sticky">${esc(idNom(id))}${inf.grade ? '<span class="mk">★</span>' : ''}${inf.cp ? '<span class="mk">CP</span>' : ''}${inf.f ? '<span class="mk">F</span>' : ''}${inf.chef ? '<span class="mk">CG</span>' : ''}${inf.jr ? '<span class="mk">Jr</span>' : ''}</th>`;
     const b = E.balance(state, id, year), neg = v => v < 0 ? ' style="color:var(--danger)"' : '';
     h += `<td class="cell bal" data-act="bal" data-id="${id}" data-y="${year}"><span${neg(b.ca)}>${b.ca}</span><i>·</i><span${neg(b.rc)}>${b.rc}</span></td>`;
     for (let d = 0; d < 7; d++) h += cellTd(id, W, d, codeLabel(row[d]), catClass(row[d]));
@@ -434,7 +434,7 @@ function viewMoi() {
       const date = E.addDays(W, d), c = wk.cells[ui.me][d], hr = E.hoursFor(state, ui.me, W, c);
       const L = state.locks[E.key(ui.me, date)];
       const mate = showMate() && E.isPS(state, c || '') ? E.whoAll(wk, c, d).filter(x => x !== ui.me) : [];   // binôme du PS (réglage de l'appareil)
-      h += `<li><span>${dayLabel(W, d)}<br><small>${esc(vacLabel(c))}${hr && !E.vacOf(state, c) ? ` · ${hr.start}–${hr.end}` : ''}</small>${mate.length ? `<small class="mate-me">avec ${mate.map(x => `${esc(x)}${(state.info[x] || {}).grade ? ' ★' : ''}`).join(' + ')}</small>` : ''}</span>
+      h += `<li><span>${dayLabel(W, d)}<br><small>${esc(vacLabel(c))}${hr && !E.vacOf(state, c) ? ` · ${hr.start}–${hr.end}` : ''}</small>${mate.length ? `<small class="mate-me">avec ${mate.map(x => `${esc(idNom(x))}${(state.info[x] || {}).grade ? ' ★' : ''}`).join(' + ')}</small>` : ''}</span>
         <span class="code ${catClass(c)} ${L ? 'locked' : ''}">${codeLabel(c)}</span></li>`;
     }
     h += '</ul></div>';
@@ -508,7 +508,7 @@ function openEdit(id, d) {
   const cur = wk.cells[id][d], L = state.locks[k], ed = state.edits[k];
   if (!isGrade()) {
     const hr = E.hoursFor(state, id, W, cur);
-    openModal(`<h3>${id} — ${dayLabel(W, d)}</h3><p><b>${cur}</b>${hr ? ` · ${hr.start}–${hr.end}` : ''}</p>
+    openModal(`<h3>${esc(idNom(id))} — ${dayLabel(W, d)}</h3><p><b>${cur}</b>${hr ? ` · ${hr.start}–${hr.end}` : ''}</p>
       ${L ? `<p class="hint">Demande verrouillée${L.motif ? ' : ' + esc(L.motif) : ''}</p>` : ''}
       <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
     return;
@@ -518,7 +518,7 @@ function openEdit(id, d) {
     return `<option value="${v}" ${v === cur ? 'selected' : ''} ${no ? 'disabled' : ''}>${v} · ${esc(vacLabel(v))}${no ? (state.info[id].grade ? ' (gradé : PS / CP)' : ' (gradé habilité)') : ''}</option>`; };
   const own = E.slotsOn(state, shift, date), other = E.slotsOn(state, shift === 'M' ? 'A' : 'M', date);
   const hist = state.log.filter(l => l.detail.startsWith(`${id} ${date}`)).slice(-5).reverse();
-  openModal(`<h3>${id} — ${dayLabel(W, d)}</h3>
+  openModal(`<h3>${esc(idNom(id))} — ${dayLabel(W, d)}</h3>
     <label class="f">Position<select id="edCode">
       <optgroup label="Vacations ${shift === 'M' ? 'du matin' : "de l'après-midi"}">${own.map(opt).join('')}</optgroup>
       <optgroup label="Autres">${Object.keys(E.SPECIALS).map(opt).join('')}${Object.keys(E.OCC).map(opt).join('')}${Object.keys(E.VACS).filter(v => !E.ALL_VACS.includes(v)).map(opt).join('')}${(state.urgents || []).filter(u => u.from <= date && date <= E.uEnd(u)).map(u => opt(u.code)).join('')}</optgroup>
@@ -553,7 +553,7 @@ function openFill(v, d) {
   const both = !!E.vacOf(state, v).ps && E.vacOf(state, v).temp;   // PS ajoutée (ex. PS15) : les deux groupes
   const pool = E.allAgents(state).filter(id => wk.cells[id] && (both || E.shiftFor(state, id, W) === sh));
   const ok = id => wk.cells[id] && E.canHold(state, id, v);
-  const btn = id => `<button class="btn" data-act="assign" data-id="${id}" data-v="${v}" data-d="${d}">${id}${state.info[id].f ? ' F' : ''}</button>`;
+  const btn = id => `<button class="btn" data-act="assign" data-id="${id}" data-v="${v}" data-d="${d}">${esc(idNom(id))}${state.info[id].f ? ' F' : ''}</button>`;
   const dispo = pool.filter(id => ok(id) && E.DISPO_CODES.includes(wk.cells[id][d]));
   const repos = pool.filter(id => ok(id) && wk.cells[id][d] === 'R');
   openModal(`<h3>${v} — ${dayLabel(W, d)} non pourvu</h3>

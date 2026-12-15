@@ -15,7 +15,7 @@ function viewFeuille() {
     <p class="hint">Sur iPhone : « Imprimer / PDF », puis le bouton de partage de l'aperçu pour enregistrer le PDF ou l'envoyer.</p></div>`;
   if (!wk) return h + `<div class="card empty">Le planning du ${dmy(date)} n'est pas encore publié.</div>`;
   const m = E.morningGroup(state, W), who = code => E.whoAll(wk, code, d);
-  const name = id => `${esc(id)}${(state.info[id] || {}).f ? '<sup>F</sup>' : ''}`;
+  const name = id => `${esc(idNom(id))}${(state.info[id] || {}).f ? '<sup>F</sup>' : ''}`;
   const L = (state.locks || {});
   const cellTxt = (code, ids, cap) => {
     const crew = ids.map(id => `${name(id)}${L[E.key(id, date)] ? '*' : ''}${wk.cells[id][d] !== code ? ` <small>(${esc(wk.cells[id][d])} ${esc(E.vacOf(state, wk.cells[id][d]).start.replace(':', 'h'))} – ${esc(E.vacOf(state, wk.cells[id][d]).end.replace(':', 'h'))})</small>` : ''}`).join(' + ');
