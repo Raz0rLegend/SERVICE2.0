@@ -6,6 +6,8 @@
   set(); try { new ResizeObserver(set).observe(hd); } catch (e) {} addEventListener('resize', set); addEventListener('orientationchange', () => setTimeout(set, 300)); })();
 // ---------- Démarrage ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+(async () => {
+await secureInit();   // v2.1.9 : clés du code service et copie locale chiffrée, avant tout affichage des données
 render();
 if (!ui.me) showIdPick();
 pinGate();
@@ -17,3 +19,4 @@ Sync.setStatus('local');
 Sync.refresh(true);
 setInterval(() => { if (document.visibilityState === 'visible') Sync.refresh(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Sync.refresh(); });
+})();

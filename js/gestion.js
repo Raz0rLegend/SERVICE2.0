@@ -58,8 +58,8 @@ function openTile(id) {
     <div class="row">${E.DAYS.map((n, d) => `<label class="mini"><input type="checkbox" class="teR" value="${d}" ${rf.includes(d) ? 'checked' : ''}>${n}</label>`).join('')}</div>
     <p class="hint">Ex. samedi + dimanche : ces jours sont toujours en repos à la génération (ils comptent dans les 2 repos minimum). Laisser vide = repos tirés normalement.</p>
     <p class="hint">Nouvel indicatif déjà pris : les deux fonctionnaires échangent leurs indicatifs. Planning, verrous, maladies, demandes et droits suivent la personne ; son téléphone bascule tout seul.</p>
-    <h3 class="sub">Code personnel</h3><p class="hint">${pinHash(id) ? 'Code créé.' : 'Pas encore de code (il le choisira à sa prochaine ouverture).'}</p>
-    ${pinHash(id) ? `<div class="actions" style="justify-content:flex-start;margin-top:0"><button class="btn small danger" data-act="pinreset" data-id="${esc(id)}">Réinitialiser son code</button></div>` : ''}
+    <h3 class="sub">Code personnel</h3><p class="hint">Gardé uniquement sur ses appareils. Code oublié : réinitialise-le, il en choisira un nouveau à sa prochaine ouverture.${(state.pinReset || {})[id] ? ` Dernière réinitialisation : ${fmtDT(state.pinReset[id])}.` : ''}</p>
+    <div class="actions" style="justify-content:flex-start;margin-top:0"><button class="btn small danger" data-act="pinreset" data-id="${esc(id)}">Réinitialiser son code</button></div>
     <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="tsave" data-id="${esc(id)}">Enregistrer</button></div>`);
 }
 let delArm = null, delT;
@@ -256,7 +256,7 @@ function viewReglages() {
 
   if (isAdmin()) {
     h += fold('admin', `Accès gradés`, `<ul class="list">${state.users.map((u, i) => `<li><span><b>${esc(u.login)}</b> — ${esc(u.name)}
-        <br><small>${u.role === 'admin' ? 'Administrateur' : 'Gradé'} · ${u.hash ? 'code créé' : 'code à créer à la 1re connexion'}</small></span>
+        <br><small>${u.role === 'admin' ? 'Administrateur' : 'Gradé'} · code personnel gardé sur ses appareils</small></span>
         <span><button class="btn small" data-act="resetcode" data-i="${i}">Réinit. code</button>
         ${u.login !== session ? `<button class="btn small danger" data-act="deluser" data-i="${i}">Suppr.</button>` : ''}</span></li>`).join('')}</ul>
       <div class="row" style="margin-top:8px">
@@ -729,7 +729,7 @@ Object.assign(ACTIONS, {
     commit('Réinitialisation complète'); render();
   },
   async tksave() {
-    Sync.token = $('#tkIn').value.trim(); lsSet(TK_KEY, Sync.token || null); Sync.branchOk = false;
+    await saveToken($('#tkIn').value.trim()); Sync.branchOk = false;
     if (!Sync.token) return render();
     try {
       const r = await Sync.api('');
@@ -757,11 +757,11 @@ Object.assign(ACTIONS, {
     E.log(state, by(), 'Partage', 'Partage du jeton arrêté');
     commit('Partage du jeton arrêté'); render();
   },
-  tkdel() { Sync.token = ''; Sync.sha = null; lsSet(TK_KEY, null); Sync.refresh(true); render(); },
+  async tkdel() { await saveToken(''); Sync.sha = null; Sync.refresh(true); render(); },
   resetcode(el) {
     const u = state.users[+el.dataset.i];
     if (!confirm(`Réinitialiser le code de ${u.login} ?`)) return;
-    u.hash = null; E.log(state, by(), 'Accès', `Code réinitialisé : ${u.login}`); commit(`Accès ${u.login}`); render();
+    u.hash = null; state.pinReset = Object.assign({}, state.pinReset, { [normId(u.login)]: new Date().toISOString() }); E.log(state, by(), 'Accès', `Code réinitialisé : ${u.login}`); commit(`Accès ${u.login}`); render();
   },
   deluser(el) {
     const u = state.users[+el.dataset.i];

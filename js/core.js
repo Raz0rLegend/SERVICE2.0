@@ -5,7 +5,14 @@
 const E = window.Engine;
 const SEEN_KEY = 'planningOp.seen';
 const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev', SVC_KEY = 'planningOp.svc', MEAT_KEY = 'planningOp.meAt';
-const DEV_HASH = '315399aff3f26ac0bb6579885196ea65d69980950d40ed03f6f086e5e03a5c35';
+// v2.1.9 : code développeur en empreinte lente (PBKDF2 600 000 itérations). Dès qu'il est changé (Mode développeur →
+// Changer le code), sa nouvelle empreinte n'est plus dans le code public mais dans les données partagées chiffrées.
+const DEV_KDF = { s: 'SERVICE2.0|dev|v2', h: 'IPLieM+dONDo28RzgmCbOb94xueLbLB4hcEzBs+mmQE=' };
+async function devDerive(code, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: 600000, hash: 'SHA-256' }, base, 256))));
+}
+async function devCheck(code) { const d = (state.cfg && state.cfg.dev) || DEV_KDF; return !!code && await devDerive(code, d.s) === d.h; }
 const VERSION = window.APP_VERSION || '?';
 // HB : Responsable SPG (chef de section hors rotation, horaire de bureau) — 09h00 – 16h30, affiché « RSPG »
 E.SPECIALS.HB = { label: 'Responsable SPG', work: true };
@@ -52,36 +59,88 @@ function load() {
   try { const raw = lsGet(LS_KEY); if (raw) return E.migrate(JSON.parse(raw)); } catch (e) {}
   return E.defaultState();
 }
-function save() { if (!lsSet(LS_KEY, JSON.stringify(state))) toast('Enregistrement impossible sur cet appareil'); }
+// v2.1.9 : la copie locale des données (planning, diffusions, jeton partagé…) est chiffrée avec la clé du code service
+// et rangée dans la base locale ; plus rien en clair dans le stockage du navigateur. Sans clé (code service pas encore
+// saisi), il n'y a pas de données partagées à protéger : copie simple.
+let saveChain = Promise.resolve();
+function save() {
+  const snap = JSON.stringify(state);
+  if (!Crypt.code) { if (!lsSet(LS_KEY, snap)) toast('Enregistrement impossible sur cet appareil'); return; }
+  saveChain = saveChain.then(async () => {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await Crypt.getKey(2), new TextEncoder().encode(snap));
+    await KV.set('state', { iv, ct }); lsSet(LS_KEY, null);
+  }).catch(() => toast('Enregistrement impossible sur cet appareil'));
+}
+// démarrage : clés, copie locale chiffrée, jeton personnel ; conversion des anciennes copies en clair
+async function secureInit() {
+  await Crypt.init();
+  if (!Crypt.code) return;
+  const enc = await KV.get('state');
+  if (enc) { try { state = E.migrate(JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: enc.iv }, await Crypt.getKey(2), enc.ct)))); } catch (e) {} }
+  else if (lsGet(LS_KEY)) save();
+  const tk = await KV.get('tk');
+  if (tk) { try { Sync.token = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: tk.iv }, await Crypt.getKey(2), tk.ct)); } catch (e) {} }
+  else if (Sync.token) await saveToken(Sync.token);
+}
+async function saveToken(t) {
+  Sync.token = t || '';
+  if (!t) { await KV.del('tk'); lsSet(TK_KEY, null); return; }
+  if (!Crypt.code) { lsSet(TK_KEY, t); return; }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  await KV.set('tk', { iv, ct: await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await Crypt.getKey(2), new TextEncoder().encode(t)) }); lsSet(TK_KEY, null);
+}
 
 // ---------- Partage via GitHub (branche "data" du dépôt) ----------
 const b64enc = str => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
 const b64dec = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
 
-// Chiffrement des données partagées : AES-GCM 256, clé dérivée du code service (PBKDF2, 150 000 itérations)
+// Chiffrement des données partagées : AES-GCM 256, clé dérivée du code service (PBKDF2, 600 000 itérations depuis la v2.1.9)
 const bytesToB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+// v2.1.9 : le code service n'est plus jamais gardé en clair. Seules deux clés non exportables sont rangées dans
+// la base locale (IndexedDB) : v1 (150 000 itérations, anciens fichiers : répertoire, photos, fichiers de CIF) et
+// v2 (600 000 itérations, tout ce qui est écrit maintenant). Un fichier dit lui-même sa version (v: 2), sinon v1.
+const KV = (() => {
+  let dbp = null;
+  const db = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('service2', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const tx = async (mode, f) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('kv', mode), q = f(t.objectStore('kv'));
+    t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+  return { get: k => tx('readonly', s => s.get(k)).catch(() => null), set: (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => {}),
+    del: k => tx('readwrite', s => s.delete(k)).catch(() => {}) };
+})();
+const KDF = { 1: { salt: 'SERVICE2.0|planning|v1', it: 150000 }, 2: { salt: 'SERVICE2.0|planning|v2', it: 600000 } };
 const Crypt = {
-  code: lsGet(SVC_KEY) || '', key: null,
-  async derive(code) {
+  keys: {},
+  get code() { return this.keys[2] ? '•' : ''; },          // '•' = clé présente sur cet appareil (le code lui-même n'est pas gardé)
+  async derive(code, v = 2) {
     const enc = new TextEncoder();
     const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode('SERVICE2.0|planning|v1'), iterations: 150000, hash: 'SHA-256' },
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: enc.encode(KDF[v].salt), iterations: KDF[v].it, hash: 'SHA-256' },
       base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   },
-  async getKey() { if (!this.key && this.code) this.key = await this.derive(this.code); return this.key; },
-  async set(code) { this.code = code; this.key = code ? await this.derive(code) : null; lsSet(SVC_KEY, code || null); },
+  async init() {
+    const k = await KV.get('svcKeys'); if (k && k[1] && k[2]) this.keys = k;
+    const legacy = lsGet(SVC_KEY);                                   // ancien code en clair : converti en clés puis effacé
+    if (legacy) { if (!this.keys[2]) await this.set(legacy); lsSet(SVC_KEY, null); }
+  },
+  async getKey(v = 2) { return this.keys[v === 1 ? 1 : 2] || null; },
+  async set(code) {
+    this.keys = code ? { 1: await this.derive(code, 1), 2: await this.derive(code, 2) } : {};
+    if (code) await KV.set('svcKeys', this.keys); else await KV.del('svcKeys');
+  },
   async encrypt(obj) {
-    const key = await this.getKey(); if (!key) throw new Error('code service manquant');
+    const key = await this.getKey(2); if (!key) throw new Error('code service manquant');
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
-    return { enc: 'AES-GCM', v: 1, iv: bytesToB64(iv), ct: bytesToB64(new Uint8Array(ct)) };
+    return { enc: 'AES-GCM', v: 2, iv: bytesToB64(iv), ct: bytesToB64(new Uint8Array(ct)) };
   },
   async decrypt(doc) {
     if (!doc || !doc.enc) return doc;                       // ancien format non chiffré
-    const key = await this.getKey(); if (!key) { const e = new Error('code service requis'); e.code = 'NEEDKEY'; throw e; }
+    const key = await this.getKey(doc.v === 2 ? 2 : 1); if (!key) { const e = new Error('code service requis'); e.code = 'NEEDKEY'; throw e; }
     try {
-      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv) }, key, b64ToBytes(doc.ct));
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv) }, key, b64ToBytes([].concat(doc.ct).join('')));
       return JSON.parse(new TextDecoder().decode(pt));
     } catch (err) { const e = new Error('code service incorrect'); e.code = 'BADKEY'; throw e; }
   },

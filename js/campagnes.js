@@ -380,7 +380,7 @@ window.Camp = (() => {
   let infrBusy = false, infrAt = 0;
   async function infrOpen(doc) {
     if (!doc || !doc.enc) return doc;
-    const key = await Crypt.getKey(); if (!key) return null;
+    const key = await Crypt.getKey(doc.v === 2 ? 2 : 1); if (!key) return null;
     let buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv) }, key, b64ToBytes([].concat(doc.ct).join('')));
     if (doc.z === 'gzip') buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     return JSON.parse(new TextDecoder().decode(buf));

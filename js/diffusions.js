@@ -38,9 +38,9 @@ window.Diff = (() => {
     im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('image')); }; im.src = u;
   });
   // fichier photo : { enc:'AES-GCM', bin:1, iv, ct } — les octets du JPEG chiffrés directement (pas de double base64)
-  async function encBin(u8) { const key = await Crypt.getKey(), iv = crypto.getRandomValues(new Uint8Array(12));
-    return { enc: 'AES-GCM', bin: 1, iv: u8b64(iv), ct: u8b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, u8))) }; }
-  async function decBin(doc) { const key = await Crypt.getKey(); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u8(doc.iv) }, key, b64u8(doc.ct))); }
+  async function encBin(u8) { const key = await Crypt.getKey(2), iv = crypto.getRandomValues(new Uint8Array(12));
+    return { enc: 'AES-GCM', bin: 1, v: 2, iv: u8b64(iv), ct: u8b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, u8))) }; }
+  async function decBin(doc) { const key = await Crypt.getKey(doc.v === 2 ? 2 : 1); return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u8(doc.iv) }, key, b64u8(doc.ct))); }
   async function phPut(id, b64) {
     const r = await Sync.api(`contents/${phPath(id)}`, { method: 'PUT', body: JSON.stringify({ message: 'Diffusions : photo ajoutée', content: b64enc(JSON.stringify(await encBin(b64u8(b64)))), branch: REPO.branch }) });
     if (!r.ok) throw new Error('photo ' + r.status);

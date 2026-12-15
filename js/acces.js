@@ -3,14 +3,18 @@
 // liste de tous les fonctionnaires (groupe A, groupe B, puis accès gradés hors effectif)
 function devPinOptions() {
   const roster = E.allAgents(state), extra = state.users.map(u => normId(u.login)).filter(id => !roster.includes(id));
-  const opt = id => `<option value="${esc(id)}">${esc(id)}${pinHash(id) ? '' : ' (pas encore de code)'}</option>`;
+  const opt = id => `<option value="${esc(id)}">${esc(id)}</option>`;
   const grp = (lbl, ids) => ids.length ? `<optgroup label="${lbl}">${ids.map(opt).join('')}</optgroup>` : '';
   return grp('Groupe A', state.order.A || []) + grp('Groupe B', state.order.B || []) + grp('Autres accès', extra);
 }
 function viewDev() {
   const json = JSON.stringify(state);
   const n = k => Object.keys(state[k]).length;
-  return `<div class="card devbox"><h2>Mode développeur</h2>
+  const devSec = `<div class="card"><h2>Code développeur</h2><p class="hint">${state.cfg && state.cfg.dev ? 'Code personnalisé (empreinte dans les données chiffrées).' : 'Code d\'origine (4 chiffres, retrouvable) : change-le.'} 8 chiffres minimum.</p>
+    <label class="f">Nouveau code<input type="password" id="dvNew" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
+    <label class="f">Confirmer<input type="password" id="dvNew2" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
+    <button class="btn wide" data-act="devcode">Changer le code développeur</button></div>`;
+  return devSec + `<div class="card devbox"><h2>Mode développeur</h2>
     <ul class="list">
       <li><small>Version</small><b>${esc(VERSION)}</b></li>
       <li><small>Données</small><b>${(json.length / 1024).toFixed(1)} Ko · ${n('weeks')} sem. · ${n('locks')} verrous · ${state.log.length} logs</b></li>
@@ -62,81 +66,94 @@ function viewSvc() {
     <p class="hint">Changer le code rechiffre les données : tous les autres téléphones devront saisir le nouveau code. 8 caractères minimum conseillés.</p></div>`;
 }
 
-function openLogin(step, login) {
-  if (!step) {
-    openModal(`<h3>Connexion gradés</h3>
-      <label class="f">Nom d'accès<input id="lgLogin" autocapitalize="characters" autocomplete="username" placeholder="ex. A1"></label>
-      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="lgnext">Continuer</button></div>`);
-    setTimeout(() => $('#lgLogin') && $('#lgLogin').focus(), 50);
-    return;
-  }
-  const u = state.users.find(x => normId(x.login) === normId(login));
-  if (!u) { toast('Nom d\'accès inconnu'); return; }
-  if (!u.hash) {
-    openModal(`<h3>Bienvenue ${esc(u.name)}</h3><p class="hint">Crée ton code personnel (4 caractères minimum).</p>
-      <label class="f">Code<input type="password" id="lgC1" inputmode="numeric" autocomplete="new-password"></label>
-      <label class="f">Confirmer<input type="password" id="lgC2" inputmode="numeric" autocomplete="new-password"></label>
-      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="lgcreate" data-l="${esc(u.login)}">Créer et se connecter</button></div>`);
-  } else {
-    openModal(`<h3>${esc(u.name)}</h3>
-      <label class="f">Code personnel<input type="password" id="lgCode" inputmode="numeric" autocomplete="current-password"></label>
-      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="lgok" data-l="${esc(u.login)}">Se connecter</button></div>`);
-  }
-  setTimeout(() => { const i = $('#lgC1') || $('#lgCode'); if (i) i.focus(); }, 50);
+function openLogin() {
+  // v2.1.9 : plus de code gradé partagé. Le mode gradé s'ouvre avec le code personnel, vérifié sur cet appareil.
+  const u = ui.me && gradeUser(ui.me);
+  if (!u) { toast('Le mode gradé s\'ouvre depuis l\'indicatif d\'un gradé, avec son code personnel'); return; }
+  openModal(`<h3>${esc(u.name || u.login)} — mode gradé</h3>
+    <label class="f">Code personnel<input type="password" id="lgCode" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password"></label>
+    <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="lgok" data-l="${esc(u.login)}">Se connecter</button></div>`);
+  setTimeout(() => { const i = $('#lgCode'); if (i) i.focus(); }, 50);
 }
 
-// ---------- Code personnel (à chaque ouverture ; pour un gradé, même code que le mode gradé) ----------
-// Empreinte SHA-256 du code dans les données partagées chiffrées (state.pins, ou users[].hash pour un gradé),
-// copie locale tant que l'enregistrement partagé n'est pas actif. Verrouillage après 10 min en arrière-plan.
-const PIN_OK = 'planningOp.pinOk', PIN_LOC = 'planningOp.pinLocal', PIN_IDLE = 10 * 60 * 1000;
-const pin = { mode: 'check', fails: 0, waitUntil: 0, hiddenAt: 0 };
+// ---------- Code personnel (à chaque ouverture ; pour un gradé, il ouvre aussi le mode gradé) ----------
+// v2.1.9 : le code est vérifié sur cet appareil uniquement. Seule une empreinte lente y est gardée (PBKDF2, 300 000
+// itérations, sel tiré au hasard), jamais dans les données partagées. 6 chiffres minimum, à changer tous les 60 jours,
+// jamais deux fois le même d'affilée. Un gradé qui réinitialise un code ne pose qu'une date (state.pinReset) : l'appareil
+// demande alors un nouveau code. Les anciennes empreintes (state.pins, users[].hash) servent une dernière fois puis sont effacées.
+const PIN_OK = 'planningOp.pinOk', PIN_LOC = 'planningOp.pinLocal', PIN_V2 = 'planningOp.pin2', PIN_IDLE = 10 * 60 * 1000;
+const PIN_DAYS = 60, PIN_RE = /^\d{6,}$/;
+const pin = { mode: 'check', hiddenAt: 0 };
 const gradeUser = id => state.users.find(u => normId(u.login) === id);
 const localPins = () => { try { return JSON.parse(lsGet(PIN_LOC) || '{}'); } catch (e) { return {}; } };
+const pins2 = () => { try { return JSON.parse(lsGet(PIN_V2) || '{}'); } catch (e) { return {}; } };
 const pinLogin = id => { const u = gradeUser(id); return u ? u.login : id; };
-function pinHash(id) { const u = gradeUser(id); return (u ? u.hash : (state.pins || {})[id]) || localPins()[id] || null; }
+const legacyHash = id => { const u = gradeUser(id); return (u && u.hash) || (state.pins || {})[id] || localPins()[id] || null; };
+const pinRec = id => { const r = pins2()[id], reset = (state.pinReset || {})[id]; return r && !(reset && reset > r.at) ? r : null; };
+const pinReset = id => { const r = pins2()[id], reset = (state.pinReset || {})[id]; return !!(reset && (!r || reset > r.at)); };
+const hasPin = id => !!pinRec(id) || (!pinReset(id) && !!legacyHash(id));
+const pinHash = hasPin;   // compatibilité : « a un code »
+async function pinDerive(code, s) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+  return bytesToB64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64ToBytes(s), iterations: 300000, hash: 'SHA-256' }, base, 256)));
+}
+async function pinCheck(id, code) {
+  const r = pinRec(id); if (r) return await pinDerive(code, r.s) === r.h;
+  const h = !pinReset(id) && legacyHash(id); return !!h && await hashCode(pinLogin(id), code) === h;
+}
+const pinStale = (id, code) => { const r = pinRec(id); return !r || Date.now() - Date.parse(r.at) > PIN_DAYS * 864e5 || !PIN_RE.test(code); };
 const pinOpen = () => !!ui.me && ssGet(PIN_OK) === ui.me;
 async function savePin(id, code) {
-  const h = await hashCode(pinLogin(id), code), u = gradeUser(id);
-  if (u) u.hash = h; else state.pins = Object.assign({}, state.pins, { [id]: h });
-  const l = localPins(); l[id] = h; lsSet(PIN_LOC, JSON.stringify(l));
-  E.log(state, id, 'Accès', `Code personnel ${id} créé / modifié`);
-  commit(`Code personnel ${id}`);
+  const s = bytesToB64(crypto.getRandomValues(new Uint8Array(16))), all = pins2();
+  all[id] = { s, h: await pinDerive(code, s), at: new Date().toISOString() }; lsSet(PIN_V2, JSON.stringify(all));
+  const l = localPins(); if (l[id]) { delete l[id]; lsSet(PIN_LOC, JSON.stringify(l)); }
+  let ch = false; const u = gradeUser(id);                                   // plus aucune empreinte de ce code dans les données partagées
+  if (u && u.hash) { u.hash = null; ch = true; }
+  if (state.pins && state.pins[id]) { delete state.pins[id]; ch = true; }
+  if (ch && Sync.tk() && Crypt.code) commit('Sécurité des codes personnels'); else save();
+}
+function pinUi() {
+  const gr = !!gradeUser(ui.me), m = pin.mode;
+  $('#pinInfo').textContent = m === 'create' ? (pinReset(ui.me) ? 'Ton code a été réinitialisé par un gradé : choisis-en un nouveau (6 chiffres minimum).'
+      : `Choisis ton code personnel (6 chiffres minimum). Il n'est gardé que sur cet appareil.${gr ? ' Il ouvre aussi le mode gradé.' : ''}`)
+    : m === 'renew' ? 'Ton code doit être renouvelé (tous les 2 mois, 6 chiffres minimum) : choisis-en un nouveau, différent de l\'ancien.'
+    : `Saisis ton code personnel.${gr ? ' Il ouvre aussi le mode gradé.' : ''}`;
+  $('#pinIn2').hidden = m === 'check';
+  $('#pinIn').placeholder = m === 'check' ? 'Code personnel' : 'Nouveau code (6 chiffres)';
+  $('#pinBtn').textContent = m === 'create' ? 'Créer mon code' : m === 'renew' ? 'Changer mon code' : 'Valider';
+  $('#pinIn').value = ''; $('#pinIn2').value = '';
+  setTimeout(() => $('#pinIn').focus(), 80);
 }
 async function pinGate() {
   const g = $('#pin');
   if (!ui.me || pinOpen() || !$('#idpick').classList.contains('hidden') || !$('#lock').classList.contains('hidden')) { g.classList.add('hidden'); return; }
-  if (!pinHash(ui.me)) { await Sync.refresh(true); if (pinOpen()) return; }      // le code a peut-être été créé sur un autre téléphone
-  const gr = !!gradeUser(ui.me);
-  pin.mode = pinHash(ui.me) ? 'check' : 'create';
-  $('#pinWho').textContent = ui.me;
-  $('#pinInfo').textContent = pin.mode === 'create'
-    ? `Choisis ton code personnel (4 chiffres minimum). Il te sera demandé à chaque ouverture de l'appli.${gr ? ' C\'est aussi ton code du mode gradé.' : ''}`
-    : `Saisis ton code personnel.${gr ? ' Il ouvre aussi le mode gradé.' : ''}`;
-  $('#pinIn2').hidden = pin.mode !== 'create';
-  $('#pinBtn').textContent = pin.mode === 'create' ? 'Créer mon code' : 'Valider';
-  $('#pinErr').textContent = ''; $('#pinIn').value = ''; $('#pinIn2').value = '';
-  g.classList.remove('hidden');
-  setTimeout(() => $('#pinIn').focus(), 80);
+  pin.mode = hasPin(ui.me) ? 'check' : 'create';
+  $('#pinWho').textContent = ui.me; $('#pinErr').textContent = '';
+  pinUi(); g.classList.remove('hidden');
 }
 function pinOpened() {
-  ssSet(PIN_OK, ui.me); pin.fails = 0;
+  ssSet(PIN_OK, ui.me);
   const u = gradeUser(ui.me);
-  if (u && u.hash) { session = u.login; ssSet(SS_KEY, session); }
+  if (u) { session = u.login; ssSet(SS_KEY, session); }
   $('#pin').classList.add('hidden'); render();
   toast(u ? `Bonjour ${u.name || u.login} — mode gradé` : `Bonjour ${ui.me}`);
 }
 $('#pinForm').addEventListener('submit', async e => {
   e.preventDefault();
   const a = $('#pinIn').value.trim(), err = $('#pinErr');
-  if (pin.mode !== 'create' && Guard.wait('pin')) { err.textContent = Guard.blocked('pin'); return; }
-  if (pin.mode === 'create') {
-    if (!/^\d{4,}$/.test(a)) { err.textContent = '4 chiffres minimum.'; return; }
+  if (pin.mode !== 'check') {
+    if (!PIN_RE.test(a)) { err.textContent = '6 chiffres minimum.'; return; }
     if (a !== $('#pinIn2').value.trim()) { err.textContent = 'Les deux codes sont différents.'; return; }
-    await savePin(ui.me, a);
-    if (!Sync.tk()) toast('Code enregistré sur ce téléphone (enregistrement partagé non activé)');
+    if (pin.mode === 'renew' && await pinCheck(ui.me, a)) { err.textContent = 'Le nouveau code doit être différent de l\'ancien.'; $('#pinIn').value = $('#pinIn2').value = ''; return; }
+    await savePin(ui.me, a); err.textContent = '';
     return pinOpened();
   }
-  if (await hashCode(pinLogin(ui.me), a) === pinHash(ui.me)) { Guard.ok('pin'); return pinOpened(); }
+  if (Guard.wait('pin')) { err.textContent = Guard.blocked('pin'); return; }
+  if (await pinCheck(ui.me, a)) {
+    Guard.ok('pin'); err.textContent = '';
+    if (pinStale(ui.me, a)) { pin.mode = 'renew'; return pinUi(); }      // plus de 2 mois, ou ancien code (moins de 6 chiffres, ancienne empreinte)
+    return pinOpened();
+  }
   $('#pinIn').value = ''; err.textContent = Guard.fail('pin');
 });
 $('#pinHelp').addEventListener('click', () => {
@@ -155,35 +172,37 @@ Object.assign(ACTIONS, {
   pinreset(el) {
     const id = el.dataset.id;
     if (!confirm(`Réinitialiser le code personnel de ${id} ? Il en choisira un nouveau à sa prochaine ouverture.`)) return;
+    state.pinReset = Object.assign({}, state.pinReset, { [id]: new Date().toISOString() });   // une date seulement, aucun code
     const u = gradeUser(id); if (u) u.hash = null;
     if (state.pins) delete state.pins[id];
     const l = localPins(); delete l[id]; lsSet(PIN_LOC, JSON.stringify(l));
-    E.log(state, by(), 'Accès', `Code personnel réinitialisé : ${id}`); commit(`Code ${id} réinitialisé`); closeModal(); render(); toast(`Code de ${id} réinitialisé`);
+    E.log(state, by(), 'Accès', `Code personnel réinitialisé : ${id}`); commit('Code personnel réinitialisé'); closeModal(); render(); toast(`Code de ${id} réinitialisé`);
   },
   mypin() {
     closeMenu();
     openModal(`<h3>Mon code personnel — ${esc(ui.me)}</h3>
-      <label class="f">Code actuel<input type="password" id="mpOld" inputmode="numeric" autocomplete="current-password"></label>
-      <label class="f">Nouveau code (4 chiffres minimum)<input type="password" id="mpNew" inputmode="numeric" autocomplete="new-password"></label>
-      <label class="f">Confirmer<input type="password" id="mpNew2" inputmode="numeric" autocomplete="new-password"></label>
-      ${gradeUser(ui.me) ? '<p class="hint">C\'est aussi ton code du mode gradé.</p>' : ''}
+      <label class="f">Code actuel<input type="password" id="mpOld" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password"></label>
+      <label class="f">Nouveau code (6 chiffres minimum)<input type="password" id="mpNew" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
+      <label class="f">Confirmer<input type="password" id="mpNew2" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
+      <p class="hint">Gardé uniquement sur cet appareil. À changer tous les 2 mois.${gradeUser(ui.me) ? ' Il ouvre aussi le mode gradé.' : ''}</p>
       <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="mypinsave">Enregistrer</button></div>`);
   },
   async mypinsave() {
-    const h = pinHash(ui.me), a = $('#mpNew').value.trim();
-    if (h && Guard.wait('pin')) return toast(Guard.blocked('pin'));
-    if (h && await hashCode(pinLogin(ui.me), $('#mpOld').value.trim()) !== h) return toast(Guard.fail('pin', 'Code actuel incorrect'));
-    if (h) Guard.ok('pin');
-    if (!/^\d{4,}$/.test(a)) return toast('4 chiffres minimum');
+    const has = hasPin(ui.me), a = $('#mpNew').value.trim();
+    if (has && Guard.wait('pin')) return toast(Guard.blocked('pin'));
+    if (has && !await pinCheck(ui.me, $('#mpOld').value.trim())) return toast(Guard.fail('pin', 'Code actuel incorrect'));
+    if (has) Guard.ok('pin');
+    if (!PIN_RE.test(a)) return toast('6 chiffres minimum');
     if (a !== $('#mpNew2').value.trim()) return toast('Les deux codes sont différents');
+    if (has && await pinCheck(ui.me, a)) return toast('Le nouveau code doit être différent de l\'ancien');
     await savePin(ui.me, a); closeModal(); render(); toast('Code personnel modifié');
   },
   async svcsave() {
     const a = $('#svcNew').value, b = $('#svcNew2').value;
-    if (a.length < 4) return toast('4 caractères minimum');
+    if (!/^\d{6,}$/.test(a)) return toast('6 chiffres minimum');
     if (a !== b) return toast('Les deux codes diffèrent');
     if (Crypt.code && !confirm('Changer le code service ? Tous les téléphones devront saisir le nouveau code.')) return;
-    await Crypt.set(a);
+    await Crypt.set(a); if (Sync.token) await saveToken(Sync.token);
     E.log(state, by(), 'Code service', 'Code service défini / modifié');
     commit('Code service modifié — données rechiffrées'); render(); toast('Code service enregistré');
   },
@@ -195,9 +214,18 @@ Object.assign(ACTIONS, {
   },
   async devok() {
     if (Guard.wait('dev')) return toast(Guard.blocked('dev'));
-    if (await hashCode('dev', $('#devCode').value) !== DEV_HASH) return toast(Guard.fail('dev'));
+    if (!await devCheck($('#devCode').value)) return toast(Guard.fail('dev'));
     Guard.ok('dev');
     devMode = true; ssSet(DEV_KEY, '1'); closeModal(); ui.page = 'dev'; render(); toast('Mode développeur activé');
+  },
+  async devcode() {
+    const a = $('#dvNew').value.trim();
+    if (!/^\d{8,}$/.test(a)) return toast('8 chiffres minimum');
+    if (a !== $('#dvNew2').value.trim()) return toast('Les deux codes sont différents');
+    if (!Sync.tk() || !Crypt.code) return toast('Enregistrement partagé non activé sur cet appareil');
+    const s = 'SERVICE2.0|dev|' + bytesToB64(crypto.getRandomValues(new Uint8Array(12)));
+    state.cfg = Object.assign({}, state.cfg, { dev: { s, h: await devDerive(a, s) } });
+    commit('Sécurité : code développeur modifié'); render(); toast('Code développeur modifié');
   },
   devpinreset() { const id = $('#devPin') && $('#devPin').value; if (id) ACTIONS.pinreset({ dataset: { id } }); },
   devoff() { devMode = false; ssSet(DEV_KEY, null); ui.page = null; render(); },
@@ -213,29 +241,17 @@ Object.assign(ACTIONS, {
   },
   devclear() {
     if (!confirm('Vider les données locales de cet appareil ? (les données partagées sont conservées)')) return;
-    lsSet(LS_KEY, null); location.reload();
+    lsSet(LS_KEY, null); KV.del('state').then(() => location.reload());
   },
-  chgcode() {
-    openModal(`<h3>Changer mon code</h3>
-      <label class="f">Nouveau code<input type="password" id="lgC1" inputmode="numeric" autocomplete="new-password"></label>
-      <label class="f">Confirmer<input type="password" id="lgC2" inputmode="numeric" autocomplete="new-password"></label>
-      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="lgcreate" data-l="${esc(session)}">Enregistrer</button></div>`);
-  },
-  lgnext() { const l = $('#lgLogin').value.trim(); if (l) openLogin(2, l); },
-  async lgcreate(el) {
-    const a = $('#lgC1').value, b = $('#lgC2').value;
-    if (a.length < 4) return toast('4 caractères minimum');
-    if (a !== b) return toast('Les deux codes diffèrent');
-    const u = state.users.find(x => x.login === el.dataset.l);
-    u.hash = await hashCode(u.login, a);
-    session = u.login; ssSet(SS_KEY, session);
-    E.log(state, u.name, 'Accès', 'Code personnel modifié'); commit(`Code de ${u.login}`); closeModal(); render(); toast('Code enregistré');
-  },
+  chgcode() { ACTIONS.mypin(); },
+  lgnext() { openLogin(); },
+  lgcreate() { ACTIONS.mypin(); },
   async lgok(el) {
     const u = state.users.find(x => x.login === el.dataset.l);
-    if (Guard.wait('grade')) return toast(Guard.blocked('grade'));
-    if (await hashCode(u.login, $('#lgCode').value) !== u.hash) return toast(Guard.fail('grade'));
-    Guard.ok('grade');
+    if (!u || normId(u.login) !== ui.me) return toast('Le mode gradé s\'ouvre depuis ton propre indicatif');
+    if (Guard.wait('pin')) return toast(Guard.blocked('pin'));
+    if (!await pinCheck(ui.me, $('#lgCode').value.trim())) return toast(Guard.fail('pin'));
+    Guard.ok('pin');
     session = u.login; ssSet(SS_KEY, session); closeModal(); render(); Sync.setStatus(Sync.status); toast(`Connecté : ${u.login}`);
   },
 });

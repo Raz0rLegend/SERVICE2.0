@@ -1,6 +1,16 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.1.9', date: '2026-12-15',
+    items: [
+      'Sécurité — code personnel : 6 chiffres minimum, à changer tous les 2 mois, jamais deux fois le même d\'affilée. Il n\'est plus rangé dans les données partagées : il est vérifié sur l\'appareil seulement, avec une empreinte lente. À la première ouverture après la mise à jour, chacun saisit son code actuel puis en choisit un nouveau',
+      'Mode gradé : il s\'ouvre avec le code personnel, depuis l\'indicatif du gradé (plus de code gradé partagé). Un gradé qui réinitialise un code oublié ne transmet aucun code : l\'appareil demande simplement d\'en choisir un nouveau',
+      'Sécurité — code service : il n\'est plus gardé en clair sur l\'appareil (seulement une clé non exportable), et les données partagées sont chiffrées avec une clé 4 fois plus lente à attaquer (600 000 itérations). La copie locale des données et le jeton GitHub sont eux aussi chiffrés. Un téléphone pas encore mis à jour affiche « code service incorrect » : il suffit d\'appuyer sur le bandeau de mise à jour',
+      'Planning : quand de longues alertes s\'affichent au-dessus (femme de service, postes vides), le tableau n\'est plus écrasé en bas de l\'écran. Il prend toute la hauteur sous l\'en-tête, la page défile jusqu\'à lui puis on fait défiler le tableau',
+      'Mode développeur : le code n\'est plus retrouvable dans le code de l\'appli ; il peut être changé (8 chiffres minimum) et sa nouvelle empreinte est rangée dans les données chiffrées',
+    ],
+  },
+  {
     v: '2.1.8', date: '2026-12-15',
     items: [
       'Sécurité : protection contre les essais de code sur le code personnel, le code service, le mode gradé et le mode développeur. 4 erreurs permises, puis blocage 1 min à la 5e, 5 min à la 6e, 15 min, 1 h et 3 h ensuite. Fermer l\'appli ne remet pas le compteur à zéro ; le bon code le remet à zéro',

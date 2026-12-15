@@ -152,6 +152,7 @@ $('#lockForm').addEventListener('submit', async e => {
     Sync.setStatus(Sync.tk() ? 'ok' : 'read'); render(); toast('Code service enregistré sur ce téléphone');
     pinGate();
   } catch (err) {
+    if (err.code === 'BADKEY') await Crypt.set('');
     $('#lockErr').textContent = err.code === 'BADKEY' ? Guard.fail('svc', 'Code service incorrect') : 'Connexion impossible : ' + err.message;
   }
 });
@@ -174,8 +175,13 @@ function fitTable() {
   const tw = document.querySelector('#view .tablewrap');
   if (!tw || isTyping()) return;               // clavier ouvert : on ne touche pas à la hauteur
   const top = tw.getBoundingClientRect().top + window.scrollY;
-  const tabs = $('#tabs').offsetHeight || 0;
-  let h = Math.max(240, Math.floor(window.innerHeight - top - tabs - 10));
+  const tabs = $('#tabs').offsetHeight || 0, head = (document.querySelector('header') || {}).offsetHeight || 0;
+  // v2.1.9 : avec des alertes longues au-dessus (femme de service, postes vides), le tableau n'est plus écrasé à 240 px :
+  // il prend toute la hauteur de l'écran sous l'en-tête, et la page défile jusqu'à lui.
+  const avail = Math.floor(window.innerHeight - head - tabs - 16);
+  let h = Math.floor(window.innerHeight - top - tabs - 10);
+  if (h < avail * 0.6) { tw.style.height = Math.max(240, avail) + 'px'; return; }
+  h = Math.max(240, h);
   tw.style.height = h + 'px';
   const over = (document.scrollingElement || document.documentElement).scrollHeight - window.innerHeight;
   if (over > 0 && h - over >= 240) tw.style.height = (h - over) + 'px';
