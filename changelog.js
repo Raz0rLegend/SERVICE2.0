@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.3.2', date: '2026-12-15',
+    items: [
+      'Bouton de mise à jour fiable : les fichiers de l\'appli sont appelés avec leur numéro de version, si bien qu\'une nouvelle version n\'est plus jamais servie périmée par le cache de GitHub (le toucher rechargeait l\'ancienne version, d\'où le « flash » sans effet). Le bandeau affiche « Mise à jour en cours… », puis un message confirme la version installée — ou prévient si GitHub est encore en train de la publier',
+    ],
+  },
+  {
     v: '2.3.1', date: '2026-12-15',
     items: [
       'Bandeau de mise à jour rangé dans l\'en-tête, sous le titre, sur toute la largeur : il pousse le contenu vers le bas au lieu de flotter par-dessus, plus de risque de toucher les flèches de semaine ou le tableau en dessous. Couleurs de CIF 2.0 (bleu)',

@@ -672,10 +672,23 @@ async function checkUpdate() {
     return m[1];
   } catch (e) { return null; }
 }
+// v2.3.2 : mise à jour fiable. Les fichiers de l'appli sont appelés avec le numéro de version (index.html « ?v=x.y.z ») :
+// une nouvelle version a donc des adresses neuves, jamais servies périmées par le cache de GitHub. La page est rechargée avec
+// une adresse unique (« ?maj=… ») pour avoir le bon index.html tout de suite.
 ACTIONS.update = async () => {
+  const b = $('#updBanner'); if (b.disabled) return;
+  b.disabled = true; b.textContent = 'Mise à jour en cours…';
+  let want = null;
+  try { const r = await fetch(`version.js?t=${Date.now()}`, { cache: 'no-store' }); const m = /APP_VERSION\s*=\s*'([^']+)'/.exec(await r.text()); if (m) want = m[1]; } catch (e) {}
   try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.update())); } catch (e) {}
+  try { if (want) sessionStorage.setItem('svc.updTry', JSON.stringify({ v: want, at: Date.now() })); } catch (e) {}
   location.replace(location.pathname + '?maj=' + Date.now());
 };
+// au redémarrage : la version voulue n'est pas encore là (GitHub publie encore) → on le dit au lieu de reboucler
+(() => { try { const t = JSON.parse(sessionStorage.getItem('svc.updTry') || 'null'); if (!t) return; sessionStorage.removeItem('svc.updTry');
+  if (t.v !== VERSION && Date.now() - t.at < 120000) setTimeout(() => toast(`La version ${t.v} est encore en cours de publication : réessaie dans une minute`), 800);
+  else if (t.v === VERSION) setTimeout(() => toast(`Mise à jour faite : version ${VERSION}`), 800);
+  if (location.search.includes('maj=')) history.replaceState(null, '', location.pathname); } catch (e) {} })();
 Object.assign(ACTIONS, {
   group(el) { ui.group = el.dataset.g; render(); },
   guard(el) {
