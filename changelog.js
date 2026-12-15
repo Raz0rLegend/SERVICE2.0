@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.1.3', date: '2026-12-15',
+    items: [
+      'iPhone : le haut de l\'appli n\'est plus flou. L\'en-tête et la barre d\'onglets sont opaques (plus d\'effet verre dépoli), et la zone de l\'heure et de la batterie reste couverte même quand on tire la page vers le bas',
+    ],
+  },
+  {
     v: '2.1.2', date: '2026-12-15',
     items: [
       'Bandeau « Nouvelle version disponible » : de retour au premier plan sur téléphone (l\'en-tête passait par-dessus et prenait les appuis). Il est placé sous l\'en-tête, avec une zone d\'appui plus grande',
