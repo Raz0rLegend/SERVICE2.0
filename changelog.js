@@ -1,6 +1,14 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.2.3', date: '2026-12-15',
+    items: [
+      'Sécurité — mode gradé : il ne s\'ouvre plus sur un téléphone neuf avec un simple code personnel (n\'importe qui pouvait choisir l\'indicatif d\'un gradé et y créer son code). Un nouveau téléphone s\'active une fois avec un code à 8 chiffres donné par un administrateur (Réglages → Accès gradés → « Activer un téléphone », valable 30 min, une seule fois). Les téléphones où le gradé avait déjà son code restent actifs',
+      'A29 est administrateur, avec les mêmes accès que les gradés (génération, vérifications…), sans passer par le mode développeur. Ses modifications sont signées « Dev » dans l\'historique et les enregistrements',
+      'Diffusions de recherche : les ajouts et retraits faits depuis CIF 2.0 arrivent directement dans la liste commune',
+    ],
+  },
+  {
     v: '2.2.2', date: '2026-12-15',
     items: [
       'QR code d\'accès mis en évidence : gros bouton rouge en haut du menu ☰ des gradés, pour le faire scanner à un agent en un geste',

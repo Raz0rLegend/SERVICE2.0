@@ -256,7 +256,7 @@ function viewReglages() {
   if (isAdmin()) {
     h += fold('admin', `Accès gradés`, `<ul class="list">${state.users.map((u, i) => `<li><span><b>${esc(u.login)}</b> — ${esc(u.name)}
         <br><small>${u.role === 'admin' ? 'Administrateur' : 'Gradé'} · code personnel gardé sur ses appareils</small></span>
-        <span><button class="btn small" data-act="resetcode" data-i="${i}">Réinit. code</button>
+        <span><button class="btn small" data-act="gactgen" data-l="${esc(u.login)}">Activer un téléphone</button><button class="btn small" data-act="resetcode" data-i="${i}">Réinit. code</button>
         ${u.login !== session ? `<button class="btn small danger" data-act="deluser" data-i="${i}">Suppr.</button>` : ''}</span></li>`).join('')}</ul>
       <div class="row" style="margin-top:8px">
         <label class="f">Nom d'accès<input id="nuLogin" autocapitalize="characters"></label>
@@ -750,6 +750,17 @@ Object.assign(ACTIONS, {
     } catch (e) { Sync.setStatus('err', e.message); toast('Jeton refusé (' + e.message + ')'); }
   },
   async tkdel() { await saveToken(''); Sync.sha = null; Sync.refresh(true); render(); },
+  async gactgen(el) {   // v2.2.3 : code d'activation à usage unique (8 chiffres, 30 min) pour ouvrir le mode gradé sur un nouveau téléphone
+    const id = normId(el.dataset.l), n = crypto.getRandomValues(new Uint32Array(2));
+    const code = String(n[0] % 10000).padStart(4, '0') + String(n[1] % 10000).padStart(4, '0');
+    const s = bytesToB64(crypto.getRandomValues(new Uint8Array(16)));
+    toast('Préparation du code…');
+    state.gAct = Object.assign({}, state.gAct, { [id]: { s, h: await actDerive(code, s), exp: new Date(Date.now() + 30 * 60e3).toISOString(), by: by() } });
+    E.log(state, by(), 'Accès', `Code d'activation créé pour ${id}`); commit(`Activation gradé ${id}`);
+    openModal(`<h3>Code d'activation — ${esc(id)}</h3><p style="font-size:34px;font-weight:700;letter-spacing:6px;text-align:center;margin:14px 0">${code.slice(0, 4)} ${code.slice(4)}</p>
+      <p class="hint">Sur le téléphone de ${esc(id)} : indicatif ${esc(id)}, code personnel, puis menu ☰ → Connexion gradés. Valable 30 minutes, une seule fois. À donner de vive voix, pas par message.</p>
+      <div class="actions"><button class="btn primary" data-act="close">Fermer</button></div>`);
+  },
   resetcode(el) {
     const u = state.users[+el.dataset.i];
     if (!confirm(`Réinitialiser le code de ${u.login} ?`)) return;

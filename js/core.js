@@ -4,6 +4,7 @@
 'use strict';
 const E = window.Engine;
 const SEEN_KEY = 'planningOp.seen';
+const normId = E.normId;
 const LS_KEY = 'planningOp.v1', SS_KEY = 'planningOp.session', ME_KEY = 'planningOp.me', TK_KEY = 'planningOp.token', DEV_KEY = 'planningOp.dev', SVC_KEY = 'planningOp.svc', MEAT_KEY = 'planningOp.meAt';
 // v2.1.9 : code développeur en empreinte lente (PBKDF2 600 000 itérations). Dès qu'il est changé (Mode développeur →
 // Changer le code), sa nouvelle empreinte n'est plus dans le code public mais dans les données partagées chiffrées.
@@ -161,7 +162,9 @@ const Sync = {
   base: null,   // dernière version partagée connue (sert à fusionner si un autre gradé enregistre en même temps)
   lastBy: '',   // auteur de la dernière modification partagée (affiché dans le bandeau)
   // adopte la version partagée telle quelle
-  adopt(rem) { state = E.migrate(rem.state); this.sha = rem.sha; this.base = JSON.stringify(state); this.lastBy = lastAuthor(state); save(); },
+  adopt(rem) { state = E.migrate(rem.state); this.sha = rem.sha; this.base = JSON.stringify(state); this.lastBy = lastAuthor(state); save();
+    // écran du code personnel ouvert et vide : son mode (créer / saisir) suit les données reçues (réinitialisation, nouveau gradé…)
+    const pg = $('#pin'); if (pg && !pg.classList.contains('hidden') && !$('#pinIn').value && typeof pinGate === 'function') pinGate(); },
   api(path, opt) {
     opt = opt || {};
     const headers = Object.assign({ Accept: 'application/vnd.github+json' }, this.tk() ? { Authorization: 'Bearer ' + this.tk() } : {}, opt.headers || {});
@@ -276,7 +279,11 @@ const fmtDT = iso => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', mon
 const dm = date => { const d = E.parse(date); return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`; };
 const dmy = date => `${dm(date)}/${date.slice(0, 4)}`;
 const dayLabel = (W, d) => `${E.DAYS[d]} ${dm(E.addDays(W, d))}`;
-const currentUser = () => (session ? state.users.find(u => u.login === session) : null);
+// v2.2.3 : A29 (développeur de l'appli) est administrateur sans passer par le mode développeur ; ses modifications sont signées « Dev ».
+// Comme tout gradé, il n'ouvre le mode gradé que sur un téléphone activé (voir acces.js).
+const OWNER = 'A29';
+const ownerUser = () => Object.assign({}, state.users.find(x => normId(x.login) === OWNER) || { login: OWNER }, { name: 'Dev', role: 'admin', owner: true });
+const currentUser = () => (!session ? null : normId(session) === OWNER ? ownerUser() : state.users.find(u => u.login === session) || null);
 const isGrade = () => !!currentUser();
 const isAdmin = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
 const by = () => { const u = currentUser(); return u ? (u.name || u.login) : (ui.me || '?'); };
@@ -340,7 +347,6 @@ function gapsAhead() {
   return out;
 }
 const vacLabel = c => { const v = E.vacOf(state, c); return v ? v.label : (E.SPECIALS[c] ? E.SPECIALS[c].label : c); };
-const normId = E.normId;
 
 let toastTimer;
 function toast(msg) {

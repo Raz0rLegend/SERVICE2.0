@@ -73,6 +73,15 @@ function openLogin() {
   // v2.1.9 : plus de code gradé partagé. Le mode gradé s'ouvre avec le code personnel, vérifié sur cet appareil.
   const u = ui.me && gradeUser(ui.me);
   if (!u) { toast('Le mode gradé s\'ouvre depuis l\'indicatif d\'un gradé, avec son code personnel'); return; }
+  gInit();
+  if (!gActive(ui.me)) {
+    openModal(`<h3>Activer le mode gradé sur ce téléphone</h3>
+      <p class="hint">Une seule fois par téléphone. Saisis le code d'activation à 8 chiffres donné par un administrateur (Réglages → Accès gradés → « Activer un téléphone », valable 30 min, une seule fois)${u.owner ? ', ou le code développeur' : ''}.</p>
+      <label class="f">Code d'activation<input type="password" id="gaCode" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="gact">Activer</button></div>`);
+    setTimeout(() => { const i = $('#gaCode'); if (i) i.focus(); }, 50);
+    return;
+  }
   openModal(`<h3>${esc(u.name || u.login)} — mode gradé</h3>
     <label class="f">Code personnel<input type="password" id="lgCode" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password"></label>
     <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="lgok" data-l="${esc(u.login)}">Se connecter</button></div>`);
@@ -87,7 +96,27 @@ function openLogin() {
 const PIN_OK = 'planningOp.pinOk', PIN_LOC = 'planningOp.pinLocal', PIN_V2 = 'planningOp.pin2', PIN_IDLE = 10 * 60 * 1000;
 const PIN_DAYS = 60, PIN_RE = /^\d{6,}$/;
 const pin = { mode: 'check', hiddenAt: 0 };
-const gradeUser = id => state.users.find(u => normId(u.login) === id);
+const gradeUser = id => (id === OWNER ? ownerUser() : state.users.find(u => normId(u.login) === id));
+// v2.2.3 : un code personnel ne suffit plus à ouvrir le mode gradé sur un téléphone neuf (n'importe qui peut y choisir l'indicatif
+// d'un gradé et y créer « son » code). Le mode gradé s'ouvre seulement sur un téléphone activé : code d'activation à usage unique
+// donné par un administrateur (valable 30 min), ou code développeur. Les téléphones où le gradé avait déjà son code restent activés.
+const GDEV = 'planningOp.gdev';
+const gdev = () => { try { return JSON.parse(lsGet(GDEV) || '{}'); } catch (e) { return {}; } };
+const gActive = id => !!gdev()[id];
+const gActivate = id => { const a = gdev(); a[id] = new Date().toISOString(); lsSet(GDEV, JSON.stringify(a)); };
+function gInit() {
+  if (lsGet(GDEV) != null) return;
+  const a = {}; Object.keys(pins2()).forEach(id => { if (gradeUser(id)) a[id] = 'reprise'; });
+  lsSet(GDEV, JSON.stringify(a));
+}
+async function actDerive(code, s) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+  return bytesToB64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64ToBytes(s), iterations: 600000, hash: 'SHA-256' }, base, 256)));
+}
+async function actCheck(id, code) {
+  const r = (state.gAct || {})[id];
+  return !!r && Date.parse(r.exp) > Date.now() && /^\d{8}$/.test(code) && await actDerive(code, r.s) === r.h;
+}
 const localPins = () => { try { return JSON.parse(lsGet(PIN_LOC) || '{}'); } catch (e) { return {}; } };
 const pins2 = () => { try { return JSON.parse(lsGet(PIN_V2) || '{}'); } catch (e) { return {}; } };
 const pinLogin = id => { const u = gradeUser(id); return u ? u.login : id; };
@@ -135,15 +164,16 @@ async function pinGate() {
   pinUi(); g.classList.remove('hidden');
 }
 function pinOpened() {
-  ssSet(PIN_OK, ui.me);
-  const u = gradeUser(ui.me);
-  if (u) { session = u.login; ssSet(SS_KEY, session); }
+  ssSet(PIN_OK, ui.me); gInit();
+  const u = gradeUser(ui.me), ok = !!u && gActive(ui.me);
+  if (ok) { session = u.login; ssSet(SS_KEY, session); }
   $('#pin').classList.add('hidden'); render();
-  toast(u ? `Bonjour ${u.name || u.login} — mode gradé` : `Bonjour ${ui.me}`);
+  toast(ok ? `Bonjour ${u.name || u.login} — mode gradé` : u ? `Bonjour ${ui.me} — mode gradé à activer sur ce téléphone (menu ☰ → Connexion gradés)` : `Bonjour ${ui.me}`);
 }
 $('#pinForm').addEventListener('submit', async e => {
   e.preventDefault();
   const a = $('#pinIn').value.trim(), err = $('#pinErr');
+  gInit();                                    // reprise des téléphones déjà gradés, avant tout nouveau code
   if (pin.mode !== 'check') {
     if (!PIN_RE.test(a)) { err.textContent = '6 chiffres minimum.'; return; }
     if (a !== $('#pinIn2').value.trim()) { err.textContent = 'Les deux codes sont différents.'; return; }
@@ -152,8 +182,10 @@ $('#pinForm').addEventListener('submit', async e => {
     return pinOpened();
   }
   if (Guard.wait('pin')) { err.textContent = Guard.blocked('pin'); return; }
+  const hadRec = !!pinRec(ui.me);
   if (await pinCheck(ui.me, a)) {
     Guard.ok('pin'); err.textContent = '';
+    if (!hadRec && gradeUser(ui.me)) { gInit(); gActivate(ui.me); }   // ancien code gradé partagé reconnu : ce téléphone est légitime
     if (pinStale(ui.me, a)) { pin.mode = 'renew'; return pinUi(); }      // plus de 2 mois, ou ancien code (moins de 6 chiffres, ancienne empreinte)
     return pinOpened();
   }
@@ -249,9 +281,23 @@ Object.assign(ACTIONS, {
   chgcode() { ACTIONS.mypin(); },
   lgnext() { openLogin(); },
   lgcreate() { ACTIONS.mypin(); },
+  async gact() {
+    const u = gradeUser(ui.me), code = ($('#gaCode').value || '').trim();
+    if (!u || !code) return;
+    if (Guard.wait('gact')) return toast(Guard.blocked('gact'));
+    toast('Vérification…');
+    const act = await actCheck(ui.me, code), dev = !act && u.owner && await devCheck(code);
+    if (!act && !dev) return toast(Guard.fail('gact', 'Code d\'activation incorrect ou expiré'));
+    Guard.ok('gact'); gActivate(ui.me);
+    if (act) { state.gAct = Object.assign({}, state.gAct); delete state.gAct[ui.me]; }
+    session = u.login; ssSet(SS_KEY, session); closeModal();
+    E.log(state, by(), 'Accès', `Mode gradé activé sur un téléphone : ${ui.me}`);
+    commit('Activation du mode gradé'); render(); toast(`Mode gradé activé — ${u.name || u.login}`);
+  },
   async lgok(el) {
-    const u = state.users.find(x => x.login === el.dataset.l);
+    const u = gradeUser(normId(el.dataset.l));
     if (!u || normId(u.login) !== ui.me) return toast('Le mode gradé s\'ouvre depuis ton propre indicatif');
+    if (!gActive(ui.me)) { closeModal(); return openLogin(); }
     if (Guard.wait('pin')) return toast(Guard.blocked('pin'));
     if (!await pinCheck(ui.me, $('#lgCode').value.trim())) return toast(Guard.fail('pin'));
     Guard.ok('pin');
