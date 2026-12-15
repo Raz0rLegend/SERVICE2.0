@@ -40,7 +40,8 @@ function rulesFold(s) {
     ['Autres vacations', [
       `ACPM / ACPAM : tout le monde y tourne, ${v(s.acpMax, 2)} au maximum par semaine et par agent.`,
       'SBM, MV et WURT : un titulaire dans chaque secteur (pas que des juniors, pas que des filles).',
-      'SBM et MV : jamais deux jours d\'affilée (SBM puis SBM, MV puis MV, SBM puis MV, MV puis SBM) quand c\'est évitable ; le haut du classement en fait moins, et chacun en fait peu par semaine.',
+      'SBM et MV : jamais deux jours d\'affilée (SBM puis SBM, MV puis MV, SBM puis MV, MV puis SBM) quand c\'est évitable, ni séparés d\'un seul jour (MV, repos, MV) ; le haut du classement en fait moins, et chacun en fait peu par semaine.',
+      'Haut du classement : son SBM / MV est étalé sur les 4 semaines (chacun a sa semaine du cycle, 2 ou 3 au plus la même semaine), jamais deux la même semaine.',
       ...(s.heavyCap != null && s.heavyCap !== '' ? [`Les ${v(s.heavyTopN, 10)} premiers agents de chaque groupe : au plus ${s.heavyCap} SBM / MV sur 4 semaines glissantes (dépassé seulement quand l'effectif ne laisse pas le choix).`] : []),
       'WURT3, JE3 et SR3 : légère priorité aux titulaires.',
       'Vacations finissant à 21h45 (SR4, SR5, WURT4, WURT5, JE4, JE5) : le haut du classement en fait le moins possible ; elles sont réparties sur les moins anciens.',

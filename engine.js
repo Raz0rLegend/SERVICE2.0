@@ -361,6 +361,10 @@
   // vacation imposée (droits particuliers) pour un jour donné
   const forcedOn = (s, id, date) => { const f = (s.forces || []).find(x => x.id === id && x.from <= date && date <= x.to); return f ? f.code : null; };
   // souhait de repos (préférence souple, jamais garantie)
+  // v2.3.0 : haut du classement — les N premiers agents (hors gradés) du groupe ; leur SBM / MV est étalé sur les 4 semaines :
+  // chacun a « sa » semaine du cycle (rang 1 la 1re, rang 2 la 2e…), ainsi seuls 2 ou 3 d'entre eux en prennent un la même semaine.
+  const topPos = (s, id, n) => { const i = (s.order[groupOf(id, s)] || []).filter(x => !isGrade(s, x)).indexOf(id); return i >= 0 && i < n ? i : -1; };
+  const topTurn = (s, id, W, n, cap) => { const i = topPos(s, id, n); if (i < 0) return true; const per = Math.max(1, Math.round(4 / Math.max(1, cap || 1))); return mod(weekIndex(s, W) + i, per) === 0; };
   const wishOn = (s, who, date) => (s.wishes || []).some(x => x.who === who && x.date === date);
   // bilan des souhaits d'une semaine : tenus (repos ce jour-là) ou non
   function wishStats(s, W) {
@@ -691,9 +695,12 @@
         const topN = Math.max(0, st.heavyTopN != null ? +st.heavyTopN : 10), hCap = st.heavyCap != null && st.heavyCap !== '' ? +st.heavyCap : null;
         const isTop = id => (s.order[groupOf(id, s)] || []).filter(x => !isGrade(s, x)).indexOf(id) < topN;
         const hv4 = id => { let t = grid[id].filter(c => HEAVY.test(c || '')).length; for (let k = 1; k <= 3; k++) { const pw = s.weeks[addDays(W, -7 * k)]; if (pw && pw.cells[id]) t += pw.cells[id].filter(c => HEAVY.test(c || '')).length; } return t; };
-        const capPen = id => (hCap != null && isTop(id) && hv4(id) >= hCap ? 12 : 0);
+        // v2.3.0 : hors de sa semaine (ou plafond atteint, ou déjà un cette semaine), un agent du haut du classement n'en prend pas
+        const capPen = id => (hCap != null && isTop(id) && (hv4(id) >= hCap || !topTurn(s, id, W, topN, hCap) || grid[id].some(c => HEAVY.test(c || ''))) ? 40 : 0);
+        // v2.3.0 : pas non plus deux SBM / MV séparés d'un seul jour (MV, repos, MV)
+        const near2 = id => (d >= 2 && HEAVY.test(grid[id][d - 2] || '')) || (d <= 4 && HEAVY.test(grid[id][d + 2] || '')) || (d === 1 && HEAVY.test((prevWk && prevWk.cells[id] || [])[6] || ''));
         const heavyPen = (id, v) => (HEAVY.test(v) ? capPen(id) + 0.8 * (1 - (aRank[id] || 0)) + 1.2 * grid[id].filter(c => HEAVY.test(c || '')).length
-          + (HEAVY.test(prevCode(id) || '') || (d < 6 && HEAVY.test(grid[id][d + 1] || '')) ? 6 : 0) : 0);
+          + (HEAVY.test(prevCode(id) || '') || (d < 6 && HEAVY.test(grid[id][d + 1] || '')) ? 6 : 0) + (near2(id) ? 3 : 0) : 0);
         // un titulaire par secteur d'abord (le moins ancien des titulaires dispo, pour ne pas priver les plus anciens des meilleures vacations)
         const seenSec = new Set();
         for (const v of agentSlots) {
@@ -947,7 +954,33 @@
         // plafond SBM / MV du haut du classement (4 semaines glissantes)
         const hCap = st.heavyCap != null && st.heavyCap !== '' ? +st.heavyCap : null, topN = Math.max(0, st.heavyTopN != null ? +st.heavyTopN : 10);
         const capOver = id => { if (hCap == null || (s.order[groupOf(id, s)] || []).filter(x => !isGrade(s, x)).indexOf(id) >= topN) return 0;
-          let t = nHv(id); for (let k = 1; k <= 3; k++) { const pw = s.weeks[addDays(W, -7 * k)]; if (pw && pw.cells[id]) t += pw.cells[id].filter(hv).length; } return t >= hCap ? 1 : 0; };
+          let t = nHv(id); for (let k = 1; k <= 3; k++) { const pw = s.weeks[addDays(W, -7 * k)]; if (pw && pw.cells[id]) t += pw.cells[id].filter(hv).length; } return t >= hCap || !topTurn(s, id, W, topN, hCap) ? 1 : 0; };
+        // v2.3.0 : SBM / MV en trop pour le haut du classement → échangés avec un collègue hors du haut du classement
+        const allow = id => { if (hCap == null || topPos(s, id, topN) < 0) return 7;
+          let prev = 0; for (let k = 1; k <= 3; k++) { const pw = s.weeks[addDays(W, -7 * k)]; if (pw && pw.cells[id]) prev += pw.cells[id].filter(hv).length; }
+          return topTurn(s, id, W, topN, hCap) && prev < hCap ? 1 : 0; };
+        const near = (id, d) => hv(at(id, d - 2)) || hv(at(id, d + 2));
+        for (const id of all) {
+          let extra = nHv(id) - allow(id);
+          for (let d = 0; d < 7 && extra > 0; d++) {
+            const c = cells[id][d], vc = vacOf(s, c);
+            if (!hv(c) || !vc || !mov(id, d)) continue;
+            let pick = null, ps = Infinity;
+            for (const x of all) {
+              if (x === id || !mov(x, d) || topPos(s, x, topN) >= 0 && nHv(x) >= allow(x)) continue;
+              const cx = cells[x][d], vx = vacOf(s, cx);
+              if (!vx || hv(cx) || isPS(s, cx) || /^ACP/.test(cx) || isRestricted(s, cx) || vx.block === 'U' || vx.block === 'H' || vx.shift !== vc.shift) continue;
+              if (!canHold(s, x, c) || !canHold(s, id, cx)) continue;
+              cells[id][d] = cx; cells[x][d] = c;
+              const ok = !saut(x, d, c) && !saut(id, d, cx) && !glued(x, d);
+              cells[id][d] = c; cells[x][d] = cx;
+              if (!ok || !secOk(d, c, id, x) || !secOk(d, cx, x, id)) continue;
+              const sc = nHv(x) * 2 + (1 - rank(x)) * 1.5 + (near(x, d) ? 2 : 0);
+              if (sc < ps) { ps = sc; pick = x; }
+            }
+            if (pick) { cells[id][d] = cells[pick][d]; cells[pick][d] = c; extra--; }
+          }
+        }
         for (let pass = 0; pass < 2; pass++) for (const id of all) for (let d = 0; d < 7; d++) {
           const c = cells[id][d], vc = vacOf(s, c);
           if (!hv(c) || !vc || !glued(id, d) || !mov(id, d)) continue;

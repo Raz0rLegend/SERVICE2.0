@@ -1,6 +1,14 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.3.0', date: '2026-12-15',
+    items: [
+      'Génération — SBM / MV du haut du classement étalés sur 4 semaines : chacun des 10 premiers agents a sa semaine du cycle, si bien que 2 ou 3 au plus en prennent un la même semaine (avant, beaucoup le recevaient la même semaine, souvent la première générée)',
+      'Génération — jamais deux SBM / MV la même semaine pour le haut du classement, et plus de « SBM / MV, repos, SBM / MV » (évité pour tout le monde, exclu pour le haut du classement). Une passe finale échange tout SBM / MV en trop avec un collègue moins ancien du même créneau (secteurs, repos minimum et verrous respectés)',
+      'Testé sur 52 semaines avec 7 agents et 2 gradés en congé par groupe chaque semaine : plafond du haut du classement dépassé dans 4 à 6 % des fenêtres de 4 semaines (contre 22 à 35 %), aucun poste non pourvu, aucune anomalie',
+    ],
+  },
+  {
     v: '2.2.9', date: '2026-12-15',
     items: [
       'Diffusions de recherche : icônes dessinées de retour (personne, voiture, 2 roues) sur les onglets, les boutons et la liste des véhicules. Sans photo, plus de carré noir : rien ne s\'affiche',
