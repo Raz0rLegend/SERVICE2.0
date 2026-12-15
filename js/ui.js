@@ -143,15 +143,16 @@ $('#lockForm').addEventListener('submit', async e => {
   e.preventDefault();
   const code = $('#svcIn').value.trim();
   if (!code) return;
+  if (Guard.wait('svc')) { $('#lockErr').textContent = Guard.blocked('svc'); return; }
   await Crypt.set(code);
   try {
     const rem = await Sync.pull();
     if (rem) Sync.adopt(rem);
-    $('#lock').classList.add('hidden'); $('#svcIn').value = '';
+    Guard.ok('svc'); $('#lock').classList.add('hidden'); $('#svcIn').value = '';
     Sync.setStatus(Sync.tk() ? 'ok' : 'read'); render(); toast('Code service enregistré sur ce téléphone');
     pinGate();
   } catch (err) {
-    $('#lockErr').textContent = err.code === 'BADKEY' ? 'Code service incorrect.' : 'Connexion impossible : ' + err.message;
+    $('#lockErr').textContent = err.code === 'BADKEY' ? Guard.fail('svc', 'Code service incorrect') : 'Connexion impossible : ' + err.message;
   }
 });
 

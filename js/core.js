@@ -27,6 +27,27 @@ function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return n
 function lsSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
 function ssSet(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }
+// v2.1.8 : protection contre les essais de code (code personnel, code service, mode gradé, mode développeur).
+// 4 erreurs permises ; à la 5e blocage 1 min, puis 5 min, 15 min, 1 h et 3 h à chaque nouvelle erreur. Compteur gardé sur
+// l'appareil (fermer l'appli ne le remet pas à zéro), un par code, remis à zéro au premier bon code.
+const Guard = (() => {
+  const K = 'planningOp.guard', STEPS = [60, 300, 900, 3600, 10800], FREE = 4;
+  const all = () => { try { return JSON.parse(lsGet(K) || '{}'); } catch (e) { return {}; } };
+  const fmt = s => s >= 3600 ? `${Math.round(s / 3600)} h` : s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`;
+  const wait = k => { const g = all()[k]; return g && g.until > Date.now() ? Math.ceil((g.until - Date.now()) / 1000) : 0; };
+  return {
+    fmt, wait,
+    blocked: k => { const w = wait(k); return w ? `Trop d'essais : réessaie dans ${fmt(w)}.` : ''; },
+    fail(k, what = 'Code incorrect') {
+      const a = all(), g = a[k] || { n: 0, until: 0 }; g.n++;
+      g.until = g.n > FREE ? Date.now() + 1000 * STEPS[Math.min(g.n - FREE - 1, STEPS.length - 1)] : 0;
+      a[k] = g; lsSet(K, JSON.stringify(a));
+      return g.until ? `${what}. Trop d'essais : bloqué ${fmt(Math.ceil((g.until - Date.now()) / 1000))}.`
+        : `${what}. Encore ${FREE + 1 - g.n} essai${FREE + 1 - g.n > 1 ? 's' : ''} avant blocage.`;
+    },
+    ok(k) { const a = all(); if (a[k]) { delete a[k]; lsSet(K, JSON.stringify(a)); } },
+  };
+})();
 function load() {
   try { const raw = lsGet(LS_KEY); if (raw) return E.migrate(JSON.parse(raw)); } catch (e) {}
   return E.defaultState();

@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.1.8', date: '2026-12-15',
+    items: [
+      'Sécurité : protection contre les essais de code sur le code personnel, le code service, le mode gradé et le mode développeur. 4 erreurs permises, puis blocage 1 min à la 5e, 5 min à la 6e, 15 min, 1 h et 3 h ensuite. Fermer l\'appli ne remet pas le compteur à zéro ; le bon code le remet à zéro',
+    ],
+  },
+  {
     v: '2.1.7', date: '2026-12-15',
     items: [
       'Notifications : une notification déjà vue (réponse de campagne, bourse aux échanges) peut s\'effacer avec son ✕, ou toutes d\'un coup avec « 🧹 Effacer les notifications déjà vues ». L\'effacement est propre à ton téléphone',

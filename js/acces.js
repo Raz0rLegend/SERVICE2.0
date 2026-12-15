@@ -128,7 +128,7 @@ function pinOpened() {
 $('#pinForm').addEventListener('submit', async e => {
   e.preventDefault();
   const a = $('#pinIn').value.trim(), err = $('#pinErr');
-  if (Date.now() < pin.waitUntil) { err.textContent = `Trop d'essais : réessaie dans ${Math.ceil((pin.waitUntil - Date.now()) / 1000)} s.`; return; }
+  if (pin.mode !== 'create' && Guard.wait('pin')) { err.textContent = Guard.blocked('pin'); return; }
   if (pin.mode === 'create') {
     if (!/^\d{4,}$/.test(a)) { err.textContent = '4 chiffres minimum.'; return; }
     if (a !== $('#pinIn2').value.trim()) { err.textContent = 'Les deux codes sont différents.'; return; }
@@ -136,10 +136,8 @@ $('#pinForm').addEventListener('submit', async e => {
     if (!Sync.tk()) toast('Code enregistré sur ce téléphone (enregistrement partagé non activé)');
     return pinOpened();
   }
-  if (await hashCode(pinLogin(ui.me), a) === pinHash(ui.me)) return pinOpened();
-  pin.fails++; $('#pinIn').value = '';
-  if (pin.fails >= 5) { pin.waitUntil = Date.now() + 30000; pin.fails = 0; err.textContent = 'Code incorrect. Trop d\'essais : patiente 30 s.'; }
-  else err.textContent = 'Code incorrect.';
+  if (await hashCode(pinLogin(ui.me), a) === pinHash(ui.me)) { Guard.ok('pin'); return pinOpened(); }
+  $('#pinIn').value = ''; err.textContent = Guard.fail('pin');
 });
 $('#pinHelp').addEventListener('click', () => {
   $('#pinErr').textContent = 'Code oublié : demande à un gradé de le réinitialiser (Réglages → Effectif → touche ton indicatif). Tu en choisiras un nouveau.';
@@ -173,7 +171,9 @@ Object.assign(ACTIONS, {
   },
   async mypinsave() {
     const h = pinHash(ui.me), a = $('#mpNew').value.trim();
-    if (h && await hashCode(pinLogin(ui.me), $('#mpOld').value.trim()) !== h) return toast('Code actuel incorrect');
+    if (h && Guard.wait('pin')) return toast(Guard.blocked('pin'));
+    if (h && await hashCode(pinLogin(ui.me), $('#mpOld').value.trim()) !== h) return toast(Guard.fail('pin', 'Code actuel incorrect'));
+    if (h) Guard.ok('pin');
     if (!/^\d{4,}$/.test(a)) return toast('4 chiffres minimum');
     if (a !== $('#mpNew2').value.trim()) return toast('Les deux codes sont différents');
     await savePin(ui.me, a); closeModal(); render(); toast('Code personnel modifié');
@@ -194,7 +194,9 @@ Object.assign(ACTIONS, {
     setTimeout(() => $('#devCode') && $('#devCode').focus(), 50);
   },
   async devok() {
-    if (await hashCode('dev', $('#devCode').value) !== DEV_HASH) return toast('Code incorrect');
+    if (Guard.wait('dev')) return toast(Guard.blocked('dev'));
+    if (await hashCode('dev', $('#devCode').value) !== DEV_HASH) return toast(Guard.fail('dev'));
+    Guard.ok('dev');
     devMode = true; ssSet(DEV_KEY, '1'); closeModal(); ui.page = 'dev'; render(); toast('Mode développeur activé');
   },
   devpinreset() { const id = $('#devPin') && $('#devPin').value; if (id) ACTIONS.pinreset({ dataset: { id } }); },
@@ -231,7 +233,9 @@ Object.assign(ACTIONS, {
   },
   async lgok(el) {
     const u = state.users.find(x => x.login === el.dataset.l);
-    if (await hashCode(u.login, $('#lgCode').value) !== u.hash) return toast('Code incorrect');
+    if (Guard.wait('grade')) return toast(Guard.blocked('grade'));
+    if (await hashCode(u.login, $('#lgCode').value) !== u.hash) return toast(Guard.fail('grade'));
+    Guard.ok('grade');
     session = u.login; ssSet(SS_KEY, session); closeModal(); render(); Sync.setStatus(Sync.status); toast(`Connecté : ${u.login}`);
   },
 });
