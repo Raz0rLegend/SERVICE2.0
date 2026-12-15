@@ -1,9 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.2.5', date: '2026-12-15',
+    items: [
+      'Effectif : plus d\'exemple de nom pré-affiché dans le champ « Nom »',
+    ],
+  },
+  {
     v: '2.2.4', date: '2026-12-15',
     items: [
-      'Effectif : champ « Nom » dans la fiche d\'un fonctionnaire (touche son indicatif). Il s\'affiche « A1 - OPERTO » dans les tuiles de l\'effectif et dans la liste du choix de l\'indicatif. Il suit la personne si son indicatif change, et reste chiffré dans les données privées',
+      'Effectif : champ « Nom » dans la fiche d\'un fonctionnaire (touche son indicatif). Il s\'affiche « A1 - NOM » dans les tuiles de l\'effectif et dans la liste du choix de l\'indicatif. Il suit la personne si son indicatif change, et reste chiffré dans les données privées',
     ],
   },
   {

@@ -52,7 +52,7 @@ function openTile(id) {
       <label class="f">Groupe<select id="teG">${E.GROUPS.map(x => `<option ${x === g ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="f">Rang<input type="number" id="teRk" min="1" max="${state.order[g].length}" value="${state.order[g].indexOf(id) + 1}"></label>
     </div>
-    <label class="f">Nom (facultatif)<input id="teNom" value="${esc(inf.nom || '')}" autocapitalize="characters" autocomplete="off" placeholder="ex. OPERTO"></label>
+    <label class="f">Nom (facultatif)<input id="teNom" value="${esc(inf.nom || '')}" autocapitalize="characters" autocomplete="off"></label>
     <div class="row">${FLAGS.map(([k, t, l]) => `<label class="mini"><input type="checkbox" class="teF" value="${k}" ${inf[k] ? 'checked' : ''}>${t} ${l}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="teCS" ${cs ? 'checked' : ''}> Chef de section (CS 09h–17h, hors rotation, repos = jours fixes ci-dessous ou mer. + jeu.)</label>
     <h3 class="sub">Jours de repos fixes</h3>
@@ -467,7 +467,7 @@ Object.assign(ACTIONS, {
       msgs.push(swap ? `${id} ⇄ ${nid}` : `${id} → ${nid}`); id = nid;
     }
     const inf = state.info[id];
-    // v2.2.4 : nom du fonctionnaire, affiché « A1 - OPERTO » (suit la personne en cas de changement d'indicatif)
+    // v2.2.4 : nom du fonctionnaire, affiché « A1 - NOM » (suit la personne en cas de changement d'indicatif)
     const nom = $('#teNom').value.trim().replace(/\s+/g, ' ').toUpperCase();
     if (nom !== (inf.nom || '')) { if (nom) inf.nom = nom; else delete inf.nom; E.log(state, by(), 'Effectif', `${id} : nom ${nom ? '« ' + nom + ' »' : 'retiré'}`); msgs.push(nom ? `${id} - ${nom}` : `${id} : nom retiré`); }
     document.querySelectorAll('.teF').forEach(c => { inf[c.value] = c.checked; });
