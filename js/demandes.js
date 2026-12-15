@@ -24,8 +24,8 @@ function markSeen() {
 }
 const rqWhen = r => r.from === r.to ? `le ${E.DAYS[(E.parse(r.from).getUTCDay() + 6) % 7]} ${dmy(r.from)}` : `du ${dmy(r.from)} au ${dmy(r.to)}`;
 const rqTitle = r => r.type === 'RC' ? `<b>${r.by}</b> · RC spécial ${rqWhen(r)}` : `<b>${r.by}</b> ⇄ <b>${r.with}</b> · échange ${rqWhen(r)}`;
-const rqStatus = r => r.status === 'wait' ? '⏳ En attente de validation'
-  : `${r.status === 'ok' ? '✅ Validée' : '❌ Refusée'} par ${esc(r.dec.by)} le ${fmtDT(r.dec.at)}${r.dec.note ? ' — ' + esc(r.dec.note) : ''}`;
+const rqStatus = r => r.status === 'wait' ? 'En attente de validation'
+  : `${r.status === 'ok' ? 'Validée' : 'Refusée'} par ${esc(r.dec.by)} le ${fmtDT(r.dec.at)}${r.dec.note ? ' — ' + esc(r.dec.note) : ''}`;
 // aperçu : ce que la validation va changer sur les semaines déjà publiées
 function rqPreview(r) {
   return E.reqDates(r).map(date => {
@@ -37,7 +37,7 @@ function rqPreview(r) {
     wk.cells[r.by][d] = cb; wk.cells[r.with][d] = ca;
     const w = E.checkDay(state, W, d);
     wk.cells[r.by][d] = ca; wk.cells[r.with][d] = cb;
-    return `${j} : ${r.by} ${ca} ⇄ ${r.with} ${cb}${w.length ? ' ⚠ ' + w.join(', ') : ''}`;
+    return `${j} : ${r.by} ${ca} ⇄ ${r.with} ${cb}${w.length ? ' ' + w.join(', ') : ''}`;
   });
 }
 // ---------- v2.1.7 : notifications déjà vues effaçables (propre au téléphone) + archives ----------
@@ -54,8 +54,8 @@ function notifFoot() {
   const keys = [].concat(...HOOKS.notifClear.map(f => f() || []));
   const lim = Date.now() - ARCH_DAYS * 864e5;
   const arch = [].concat(...HOOKS.notifArch.map(f => f() || [])).filter(x => !x.at || Date.parse(x.at) >= lim).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
-  let h = keys.length ? `<button class="nclrall" data-act="nclrall">🧹 Effacer les notifications déjà vues (${keys.length})</button>` : '';
-  if (arch.length) h += archD('narch', `🗂 Archives des notifications (${arch.length})`, `<ul class="list narch">${arch.map(x => x.html).join('')}</ul><p class="hint">Les ${ARCH_DAYS} derniers jours, y compris les notifications effacées.</p>`);
+  let h = keys.length ? `<button class="nclrall" data-act="nclrall">Effacer les notifications déjà vues (${keys.length})</button>` : '';
+  if (arch.length) h += archD('narch', `Archives des notifications (${arch.length})`, `<ul class="list narch">${arch.map(x => x.html).join('')}</ul><p class="hint">Les ${ARCH_DAYS} derniers jours, y compris les notifications effacées.</p>`);
   return h;
 }
 Object.assign(ACTIONS, {
@@ -75,8 +75,8 @@ const nDay = date => `${E.DAYS[(E.parse(date).getUTCDay() + 6) % 7]} ${dmy(date)
 const when = r => r.from === r.to ? nDay(r.from) : `du ${nDay(r.from)} au ${nDay(r.to)}`;
 const kind = r => r.type === 'RC' ? 'RC spécial' : 'Échange de vacation';
 const who = r => r.type === 'RC' ? `<b>${esc(r.by)}</b>` : `<b>${esc(r.by)}</b><span class="nx">⇄</span><b>${esc(r.with)}</b>`;
-const stat = r => r.status === 'wait' ? '<span class="nst nst-w">⏳ En attente</span>'
-  : r.status === 'ok' ? '<span class="nst nst-ok">✅ Validée</span>' : '<span class="nst nst-no">❌ Refusée</span>';
+const stat = r => r.status === 'wait' ? '<span class="nst nst-w">En attente</span>'
+  : r.status === 'ok' ? '<span class="nst nst-ok">Validée</span>' : '<span class="nst nst-no">Refusée</span>';
 
 // un changement en attente : grande carte lisible avec l'aperçu et deux gros boutons
 const pendingCard = r => `<div class="ncard">
@@ -159,7 +159,7 @@ function viewNewreq() {
   const mine = reqs.filter(r => r.by === ui.me || r.with === ui.me).slice(-30).reverse();
   h += `<div class="card"><h2>Mes demandes</h2><ul class="list">${mine.map(r => `<li><span>${rqTitle(r)}${r.motif ? `<br><small>${esc(r.motif)}</small>` : ''}<br><small>${r.with === ui.me ? `Demande de ${r.by} · ` : ''}${rqStatus(r)}</small></span>
       ${r.status === 'wait' && r.by === ui.me && canSend ? `<button class="btn small danger" data-act="rqcancel" data-r="${r.id}">Annuler</button>` : ''}</li>`).join('') || '<li><small>Aucune demande.</small></li>'}</ul>
-    <p class="hint">La réponse s'affiche ici avec la 🔔 dès qu'un gradé a validé ou refusé (l'appli se met à jour toute seule quand elle est ouverte).</p></div>`;
+    <p class="hint">La réponse s'affiche ici dans les notifications dès qu'un gradé a validé ou refusé (l'appli se met à jour toute seule quand elle est ouverte).</p></div>`;
   return h;
 }
 
@@ -181,7 +181,7 @@ function rqLive() {
   wk.cells[ui.me][d] = mine; wk.cells[w][d] = his;
   box.innerHTML = `<div class="rqline"><span>Tu donnes</span>${pos(ui.me, mine)}</div>
     <div class="rqline"><span>Tu reçois (${esc(w)})</span>${pos(w, his)}</div>
-    ${mine === his ? '<small>⚠ Vous avez la même position ce jour-là.</small>' : ''}${warn.length ? `<small>⚠ ${esc(warn.join(' · '))}</small>` : ''}`;
+    ${mine === his ? '<small>Vous avez la même position ce jour-là.</small>' : ''}${warn.length ? `<small>${esc(warn.join(' · '))}</small>` : ''}`;
 }
 Object.assign(PAGES, { newreq: viewNewreq, notifs: viewNotifs });
 Object.assign(ACTIONS, {
@@ -207,7 +207,7 @@ Object.assign(ACTIONS, {
     const res = E.decideRequest(state, el.dataset.r, true, by());
     if (!res.ok) { render(); return toast(res.msg); }
     commit('Demande validée'); render();
-    toast(res.warnings.length ? '✅ Validée — ⚠ ' + res.warnings.join(' · ') : '✅ Demande validée, l\'agent est prévenu');
+    toast(res.warnings.length ? 'Validée — ' + res.warnings.join(' · ') : 'Demande validée, l\'agent est prévenu');
   },
   async rqno(el) {
     const note = prompt('Motif du refus (facultatif)');

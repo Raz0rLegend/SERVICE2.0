@@ -45,8 +45,8 @@ function viewBrouillon() {
   let h = `<div class="card draftbar"><h2>${esc(draft.label)}</h2>
     <p class="hint">Rien n'est encore publié : les agents voient toujours l'ancien planning. Vérifie le résultat, puis publie — ou relance un nouveau tirage.</p>
     <div class="dsum">${weeks.map((x, i) => `<button class="dwk ${x === W ? 'on' : ''}" data-act="draftweek" data-w="${x}"><b>Sem. ${dm(x)}</b>
-      <small class="${unf[i] ? 'bad' : 'ok'}">${unf[i] ? `⚠ ${unf[i]} non pourvu${unf[i] > 1 ? 's' : ''}` : '✓ tout pourvu'}</small>
-      <small class="${anom[i] ? 'bad' : 'ok'}">${anom[i] ? `⚠ ${anom[i]} anomalie${anom[i] > 1 ? 's' : ''}` : '✓ règles OK'}</small></button>`).join('')}</div>
+      <small class="${unf[i] ? 'bad' : 'ok'}">${unf[i] ? `${unf[i]} non pourvu${unf[i] > 1 ? 's' : ''}` : '✓ tout pourvu'}</small>
+      <small class="${anom[i] ? 'bad' : 'ok'}">${anom[i] ? `${anom[i]} anomalie${anom[i] > 1 ? 's' : ''}` : '✓ règles OK'}</small></button>`).join('')}</div>
     <p class="hint">${draft.dispo2 ? 'Avec DISPO2' : 'Sans DISPO2 (une seule DISPO matin et après-midi)'} · <button class="link" data-act="draftd2">${draft.dispo2 ? 'refaire sans DISPO2' : 'refaire avec DISPO2'}</button></p>
     <div class="actions"><button class="btn danger" data-act="draftdrop">Abandonner</button><button class="btn" data-act="draftredo">Nouveau tirage</button><button class="btn primary" data-act="draftpub">Publier</button></div></div>`;
 
@@ -79,7 +79,7 @@ function viewBrouillon() {
   const ws = E.wishStats(st, W);
   if (ws.asked) h += `<div class="card"><h2>Souhaits de repos</h2><p class="hint"><b>${ws.kept}</b> tenu${ws.kept > 1 ? 's' : ''} sur ${ws.asked}${ws.missed.length ? ' — pas tenus : ' + ws.missed.map(x => `${esc(x.who)} ${E.DAYS[(E.parse(x.date).getUTCDay() + 6) % 7].toLowerCase()}. (${esc(x.code)})`).join(' · ') : ''}</p></div>`;
   const an = [0, 1, 2, 3, 4, 5, 6].flatMap(d => E.checkDay(st, W, d).map(m => `${E.DAYS[d]} : ${m}`));
-  if (an.length) h += `<div class="card"><h2>⚠ À vérifier</h2><ul class="list">${an.slice(0, 30).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul></div>`;
+  if (an.length) h += `<div class="card"><h2>À vérifier</h2><ul class="list">${an.slice(0, 30).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul></div>`;
 
   // le tableau du brouillon (lecture seule)
   const real = state, w0 = ui.week; let grid = '';

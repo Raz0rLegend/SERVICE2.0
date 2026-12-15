@@ -231,7 +231,7 @@ Object.assign(ACTIONS, {
   devoff() { devMode = false; ssSet(DEV_KEY, null); ui.page = null; render(); },
   devtest() {
     const r = selfTest(ui.week);
-    openModal(`<h3>Auto-test — semaine du ${dmy(ui.week)}</h3>${r.length ? `<ul class="list">${r.slice(0, 80).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>` : '<p>✅ Tout est conforme : vacations et équipages complets, règles des PS, 1 DISPO + 1 DISPO2 par créneau, repos.</p>'}
+    openModal(`<h3>Auto-test — semaine du ${dmy(ui.week)}</h3>${r.length ? `<ul class="list">${r.slice(0, 80).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>` : '<p>Tout est conforme : vacations et équipages complets, règles des PS, 1 DISPO + 1 DISPO2 par créneau, repos.</p>'}
       <div class="actions"><button class="btn primary" data-act="close">Fermer</button></div>`);
   },
   async devsync() { await Sync.refresh(); toast('Synchro : ' + Sync.status); render(); },

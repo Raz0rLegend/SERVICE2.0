@@ -247,7 +247,7 @@ function viewReglages() {
 
   h += fold('partage', `Accès aux données`, `
     <p class="hint">Les données partagées sont dans un dépôt GitHub <b>privé</b> (SERVICE2.0-data), chiffrées avec le code service. Chaque téléphone a besoin du jeton d'accès : un gradé l'affiche en QR code, l'agent le scanne devant lui. Le QR est chiffré avec le code service : sans ce code, une photo du QR ne sert à rien. Ne le publie jamais (page de téléchargement, messagerie…).</p>
-    <div class="actions" style="justify-content:flex-start"><button class="btn primary" data-act="tkqr" ${Sync.token && Crypt.code ? '' : 'disabled'}>📱 Afficher le QR code d'accès</button></div>
+    <div class="actions" style="justify-content:flex-start"><button class="btn primary" data-act="tkqr" ${Sync.token && Crypt.code ? '' : 'disabled'}>Afficher le QR code d'accès</button></div>
     ${isAdmin() ? `<h3 class="sub">Jeton GitHub (administrateur)</h3>
     <p class="hint">Jeton « fine-grained » limité au seul dépôt SERVICE2.0-data, droit « Contents : Read and write ». En cas de départ ou de téléphone perdu : crée un nouveau jeton, enregistre-le ici, supprime l'ancien sur GitHub, puis fais rescanner le QR à tous.</p>
     <label class="f">Jeton GitHub<input type="password" id="tkIn" value="" autocomplete="off" placeholder="${Sync.token ? 'jeton enregistré (laisser vide pour le garder)' : 'github_pat_…'}"></label>
@@ -332,7 +332,7 @@ function viewMaladie() {
     </div>
     <label class="chk"><input type="checkbox" id="skOpen"> Indéterminé (en maladie toutes les semaines jusqu'à ce qu'une fin soit saisie)</label>
     <button class="btn primary wide" data-act="addsick">Enregistrer</button>
-    <p class="hint">Les jours concernés passent en M dans les semaines déjà générées et dans toutes celles qui seront générées. Une vacation libérée s'affiche en ⚠ à pourvoir.</p></div>`;
+    <p class="hint">Les jours concernés passent en M dans les semaines déjà générées et dans toutes celles qui seront générées. Une vacation libérée s'affiche avec « ! » (à pourvoir).</p></div>`;
   h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(x => `<li class="rq"><span><b>${x.id}</b> · <span class="pill v-${x.code || 'M'}">${x.code || 'M'}</span> ${span(x)}<br><small>Saisi par ${esc(x.by)} le ${fmtDT(x.at)}</small>
       <span class="row" style="margin:6px 0 0"><input type="date" id="skEnd${x.i}" value="${x.to || today}" style="width:auto;padding:6px"><button class="btn small" data-act="sickend" data-i="${x.i}">${x.to ? 'Changer la fin' : 'Fixer la fin'}</button></span></span>
       <button class="btn small danger" data-act="sickdel" data-i="${x.i}">Suppr.</button></li>`).join('') || '<li><small>Aucun arrêt en cours.</small></li>'}</ul></div>`;
@@ -358,7 +358,7 @@ function viewConges() {
     </div>
     <label class="f">Motif (facultatif)<input id="caMotif" maxlength="80" placeholder="ex. vacances d'été"></label>
     <button class="btn primary wide" data-act="addca">Enregistrer</button>
-    <p class="hint">Les jours passent en CA dans les semaines déjà générées et dans celles qui le seront (verrous respectés). Ils sont décomptés du droit annuel (colonne CA · RC de « Par agent »). Une vacation libérée s'affiche en ⚠ à pourvoir.</p>
+    <p class="hint">Les jours passent en CA dans les semaines déjà générées et dans celles qui le seront (verrous respectés). Ils sont décomptés du droit annuel (colonne CA · RC de « Par agent »). Une vacation libérée s'affiche avec « ! » (à pourvoir).</p>
     <p class="hint">Pour prolonger les congés, l'appli colle si possible le samedi + dimanche d'avant et le lundi + mardi d'après : en RC s'il reste du crédit RC, sinon en repos, et seulement si l'effectif du jour le permet (appliqué à la génération des semaines).</p></div>`;
   h += `<div class="card"><h2>En cours et à venir (${cur.length})</h2><ul class="list">${cur.map(x => `<li class="rq"><span><b>${x.id}</b> · <span class="pill v-CA">CA</span> ${span(x)}${x.motif ? `<br><small>${esc(x.motif)}</small>` : ''}<br>${rest(x.id)}<br><small>Saisi par ${esc(x.by)} le ${fmtDT(x.at)}</small>
       <span class="row" style="margin:6px 0 0"><input type="date" id="caEnd${x.i}" value="${x.to}" style="width:auto;padding:6px"><button class="btn small" data-act="caend" data-i="${x.i}">Changer la fin</button></span></span>
@@ -611,7 +611,7 @@ Object.assign(ACTIONS, {
       ['CHPGM', 'CHPGAM'].forEach(c => { const o = E.OCC[c];
         short.push(...E.addUrgent(state, { code: c, name: o.name, from, to: null, start: o.start, end: o.end, n, nA: n, nG: 0, shift: o.shift, grp, by: by(), at }, by()).map(x => `${o.name} ${x}`)); });
       commit('CHPG'); render();
-      return toast(short.length ? `CHPG créé — ⚠ ${short.slice(0, 3).join(' · ')}` : `CHPG créé : ${n} agent le matin et ${n} l'après-midi, chaque jour`);
+      return toast(short.length ? `CHPG créé — ${short.slice(0, 3).join(' · ')}` : `CHPG créé : ${n} agent le matin et ${n} l'après-midi, chaque jour`);
     }
     const nA = Math.max(0, Math.min(60, +$('#ugNA').value || 0)), nG = Math.max(0, Math.min(20, +$('#ugNG').value || 0));
     if (!nA && !nG) return toast('Indique au moins un agent ou un gradé');
@@ -623,7 +623,7 @@ Object.assign(ACTIONS, {
     const u = { code, name: $('#ugCode').value.trim(), from, to: from, start, end, n: nA + nG, nA, nG, shift: $('#ugPool').value, plan: !!($('#ugPlan') && $('#ugPlan').checked), by: by(), at: new Date().toISOString() };
     const short = E.addUrgent(state, u, by());
     commit(`Service d'urgence ${u.name}`); render();
-    toast(short.length ? `${u.name} créé — ⚠ ${short.join(' · ')}` : `${u.name} créé : ${nA} agent(s)${nG ? ' et ' + nG + ' gradé(s)' : ''}`);
+    toast(short.length ? `${u.name} créé — ${short.join(' · ')}` : `${u.name} créé : ${nA} agent(s)${nG ? ' et ' + nG + ' gradé(s)' : ''}`);
   },
   endurg(el) {
     const u = state.urgents[+el.dataset.i]; if (!u) return;
@@ -635,7 +635,7 @@ Object.assign(ACTIONS, {
   restaff(el) {
     const u = state.urgents[+el.dataset.i]; if (!u) return;
     const short = E.staffUrgent(state, u, by());
-    commit(`Réaffectation ${u.name}`); render(); toast(short.length ? '⚠ ' + short.join(' · ') : 'Effectif complet');
+    commit(`Réaffectation ${u.name}`); render(); toast(short.length ? '' + short.join(' · ') : 'Effectif complet');
   },
   delurg(el) {
     if (!confirm('Supprimer ce service ? Les fonctionnaires affectés repassent en repos.')) return;

@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.2.1', date: '2026-12-15',
+    items: [
+      'Diffusions de recherche : à l\'import d\'un fichier de CIF 2.0, une personne déjà dans la liste mais sans photo reçoit la photo du fichier (réduite à 240 × 300 et chiffrée). Si une photo ne part pas (réseau), le message le dit : il suffit de réimporter le fichier',
+      'Présentation plus sobre : les émojis sont retirés des écrans, boutons, messages et notifications. Les fiches sans photo affichent une silhouette discrète',
+    ],
+  },
+  {
     v: '2.2.0', date: '2026-12-15',
     items: [
       'Sécurité — les données partagées (planning, diffusions et leurs photos, répertoire des infractions, archives) quittent le dépôt public : elles sont maintenant dans un dépôt GitHub privé, toujours chiffrées avec le code service. Sans jeton d\'accès, plus rien ne se télécharge, même chiffré',
@@ -28,8 +35,8 @@ window.CHANGELOG = [
   {
     v: '2.1.7', date: '2026-12-15',
     items: [
-      'Notifications : une notification déjà vue (réponse de campagne, bourse aux échanges) peut s\'effacer avec son ✕, ou toutes d\'un coup avec « 🧹 Effacer les notifications déjà vues ». L\'effacement est propre à ton téléphone',
-      'En bas de la page, un lien discret « 🗂 Archives des notifications » regroupe les réponses à tes demandes, tes campagnes et la bourse, effacées comprises, sur les 60 derniers jours (les plus anciennes ne sont pas gardées)',
+      'Notifications : une notification déjà vue (réponse de campagne, bourse aux échanges) peut s\'effacer avec son ✕, ou toutes d\'un coup avec « Effacer les notifications déjà vues ». L\'effacement est propre à ton téléphone',
+      'En bas de la page, un lien discret « Archives des notifications » regroupe les réponses à tes demandes, tes campagnes et la bourse, effacées comprises, sur les 60 derniers jours (les plus anciennes ne sont pas gardées)',
     ],
   },
   {
@@ -65,7 +72,7 @@ window.CHANGELOG = [
   {
     v: '2.1.1', date: '2026-12-15',
     items: [
-      'Diffusions de recherche : photo des personnes (📷 sur la fiche). Recadrée et réduite à 240 × 300 (environ 10 à 20 Ko), chiffrée avec le code service dans son propre fichier, à part du planning : chaque téléphone ne la télécharge qu\'une fois',
+      'Diffusions de recherche : photo des personnes (sur la fiche). Recadrée et réduite à 240 × 300 (environ 10 à 20 Ko), chiffrée avec le code service dans son propre fichier, à part du planning : chaque téléphone ne la télécharge qu\'une fois',
       'CIF 2.0 (v3.1.1) reçoit les photos et les garde chiffrées sur le téléphone ; l\'import d\'un fichier de CIF reprend les photos, réduites',
       'Retirer une fiche ou sa photo supprime le fichier photo ; sa version chiffrée reste toutefois dans l\'historique du dépôt',
     ],
@@ -83,13 +90,13 @@ window.CHANGELOG = [
   {
     v: '2.0.9', date: '2026-12-14',
     items: [
-      'Campagnes : bouton « ✉️ Envoyer par mail » à côté du bilan Excel. Sur le téléphone, la feuille de partage s\'ouvre avec le classeur déjà en pièce jointe, plus un objet et un message prêts : choisis Mail, Outlook ou Gmail, il ne reste que le destinataire. Sur un ordinateur sans partage, le classeur est téléchargé et un nouveau mail s\'ouvre, prêt à recevoir la pièce jointe',
+      'Campagnes : bouton « Envoyer par mail » à côté du bilan Excel. Sur le téléphone, la feuille de partage s\'ouvre avec le classeur déjà en pièce jointe, plus un objet et un message prêts : choisis Mail, Outlook ou Gmail, il ne reste que le destinataire. Sur un ordinateur sans partage, le classeur est téléchargé et un nouveau mail s\'ouvre, prêt à recevoir la pièce jointe',
     ],
   },
   {
     v: '2.0.8', date: '2026-12-14',
     items: [
-      'Campagnes (gradés) : bouton « 📊 Bilan Excel », pendant ou après la campagne. Le classeur s\'ouvre sur un en-tête stylisé (intitulé, période, lieux, motifs de verbalisation, agents concernés, bilan validé, auteur) puis trois feuilles : Bilan par fonctionnaire, Détail (qui a verbalisé, quel jour, combien, par motif) et Par équipage avec les totaux',
+      'Campagnes (gradés) : bouton « Bilan Excel », pendant ou après la campagne. Le classeur s\'ouvre sur un en-tête stylisé (intitulé, période, lieux, motifs de verbalisation, agents concernés, bilan validé, auteur) puis trois feuilles : Bilan par fonctionnaire, Détail (qui a verbalisé, quel jour, combien, par motif) et Par équipage avec les totaux',
       'Toutes les feuilles se trient et se filtrent par les flèches des en-têtes (date, fonctionnaire, motif…) ; les dates sont de vraies dates Excel. S\'ouvre dans Excel, Numbers, LibreOffice et Google Sheets ; l\'export .csv reste disponible',
     ],
   },
@@ -109,7 +116,7 @@ window.CHANGELOG = [
   {
     v: '2.0.5', date: '2026-12-12',
     items: [
-      'Femme de service : la ligne des effectifs du jour indique combien de filles sont de service (✓ 3 ♀) ; un toucher montre lesquelles, avec leur vacation et leurs horaires (une fille en DISPO compte, même si elle n\'apparaît pas dans une vacation du tableau)',
+      'Femme de service : la ligne des effectifs du jour indique combien de filles sont de service (✓ 3 ♀︎) ; un toucher montre lesquelles, avec leur vacation et leurs horaires (une fille en DISPO compte, même si elle n\'apparaît pas dans une vacation du tableau)',
       'Tableau : le « F » des filles s\'affiche aussi sur les vacations à un agent (MV, SBM, SR, JE, WURT…), plus seulement dans les PS',
     ],
   },
@@ -202,7 +209,7 @@ window.CHANGELOG = [
   {
     v: '1.9.2', date: '2026-12-06',
     items: [
-      'Service réel : le JE1WE tient le poste JE1 aussi dans le tableau et la feuille de service — une seule ligne JE1 (on y voit qui tient le JE1 ou le JE1WE), plus d\'alerte ⚠ quand l\'un des deux est pris',
+      'Service réel : le JE1WE tient le poste JE1 aussi dans le tableau et la feuille de service — une seule ligne JE1 (on y voit qui tient le JE1 ou le JE1WE), plus d\'alerte quand l\'un des deux est pris',
       'Import du service réel : le chef de section (A1, hors rotation, absent des feuilles) prend le CPM les jours où il est vide sur la feuille, et HB (horaire de bureau) les autres jours ; l\'aperçu indique ses jours de CPM',
       'Nouveau code HB (horaire de bureau), aux horaires fixes du chef de section (09h00 – 17h00 par défaut), couleur « Chef de section »',
     ],
@@ -268,7 +275,7 @@ window.CHANGELOG = [
   {
     v: '1.8.3', date: '2026-12-03',
     items: [
-      'Notifications : retrait de la carte « Nouveau dans SERVICE 2.0 » ; la 🔔 ne signale plus que la publication d\'un nouveau service (et les demandes)',
+      'Notifications : retrait de la carte « Nouveau dans SERVICE 2.0 » ; la cloche ne signale plus que la publication d\'un nouveau service (et les demandes)',
     ],
   },
   {
@@ -281,13 +288,13 @@ window.CHANGELOG = [
   {
     v: '1.8.1', date: '2026-12-03',
     items: [
-      'Nouveau service publié : quand un gradé publie (ou republie) une semaine où tu figures, une notification arrive dans ta 🔔, avec « Voir » vers Mon planning',
+      'Nouveau service publié : quand un gradé publie (ou republie) une semaine où tu figures, une notification arrive dans ta cloche, avec « Voir » vers Mon planning',
     ],
   },
   {
     v: '1.8.0', date: '2026-12-03',
     items: [
-      'Annonces : quand une nouveauté sort, une notification arrive dans la 🔔 de tout le monde, avec un bouton « Voir » pour chaque nouveauté (affichée en haut des notifications pendant 14 jours)',
+      'Annonces : quand une nouveauté sort, une notification arrive dans les notifications de tout le monde, avec un bouton « Voir » pour chaque nouveauté (affichée en haut des notifications pendant 14 jours)',
       'Première annonce : bourse aux échanges « contre un matin / après-midi / repos », souhaits de repos en calendrier, feuille de service imprimable, archives',
     ],
   },
@@ -360,7 +367,7 @@ window.CHANGELOG = [
     items: [
       'Brouillon avant publication : « Régénérer » et « 4 semaines » préparent d\'abord un brouillon (tableau, postes non pourvus, règles, et pour une régénération ce qui change pour chacun : PS, repos, week-ends) ; rien n\'est visible des agents avant « Publier » ; « Nouveau tirage » ou « Abandonner » possibles',
       'Nouvelle page « Équité » (gradés, menu ☰) : pour chaque agent sur 4 à 26 semaines, jours travaillés, PS, week-ends, repos, ACPM, SBM·MV, dispo et soirées ; écarts nets surlignés, tri par colonne, export .csv',
-      'Nouvelle « Bourse aux échanges » (menu ☰) : un agent met un de ses jours en bourse, un collègue intéressé appuie sur « Je prends » et la demande d\'échange part au gradé ; règles vérifiées avant (petit saut, PS…) ; un refus remet le jour en bourse ; le proposant est prévenu par la 🔔',
+      'Nouvelle « Bourse aux échanges » (menu ☰) : un agent met un de ses jours en bourse, un collègue intéressé appuie sur « Je prends » et la demande d\'échange part au gradé ; règles vérifiées avant (petit saut, PS…) ; un refus remet le jour en bourse ; le proposant est prévenu par la cloche',
       'Repos minimum entre deux vacations réglable (Réglages → Cycle et règles, 9 h par défaut) : remplace la règle fixe 21h → 6h ; respecté à la génération, par « Compléter », les services d\'urgence et les échanges',
       'Deux gradés qui enregistrent en même temps : les modifications des deux sont fusionnées au lieu que la dernière écrase l\'autre ; si vous avez touché la même ligne, la version enregistrée en premier est gardée et c\'est signalé ; le bandeau indique qui a fait la dernière modification',
       'Code remis au propre : l\'interface est découpée par rubrique (cœur, affichage, gestion, accès, demandes, génération, équité, bourse, campagnes) au lieu d\'un gros fichier et de modules greffés par-dessus',
@@ -421,7 +428,7 @@ window.CHANGELOG = [
     v: '1.6.0', date: '2026-12-01',
     items: [
       'Nouvelle rubrique « Campagnes » (menu ☰) : un gradé lance une campagne (ex. stationnement gênant secteur Grimaldi) avec ses dates, un ou plusieurs lieux, une ou plusieurs infractions, et les agents concernés (ou tous)',
-      'Agents : « ＋ Ma participation » sur une campagne en cours — jour, équipier(s), nombre de verbalisations par infraction (boutons − / ＋), remarque ; envoyé aux gradés, réponse dans la 🔔',
+      'Agents : « ＋ Ma participation » sur une campagne en cours — jour, équipier(s), nombre de verbalisations par infraction (boutons − / ＋), remarque ; envoyé aux gradés, réponse dans les notifications',
       'Gradés : déclarations à valider ou refuser (alerte si un membre de l\'équipage a déjà déclaré ce jour-là), compteurs validés par infraction, archive réservée aux gradés (qui a verbalisé, combien, combien de jours) et export .csv ; clôturer ou supprimer une campagne',
     ],
   },
@@ -639,7 +646,7 @@ window.CHANGELOG = [
     v: '1.0.8', date: '2026-11-29',
     items: [
       'Demandes des agents : RC spécial, ou échange de vacation avec un collègue (ex. A12 ⇄ B12, chacun prend la place de l\'autre les jours choisis)',
-      'Cloche 🔔 en haut : les gradés du groupe concerné reçoivent les demandes, avec un aperçu de ce qui change, et les valident ou les refusent',
+      'Cloche en haut : les gradés du groupe concerné reçoivent les demandes, avec un aperçu de ce qui change, et les valident ou les refusent',
       'L\'agent est prévenu par la cloche dès que sa demande est validée ou refusée ; le RC est verrouillé et l\'échange est conservé même après une régénération',
       'Réglages (admin) : partage du jeton GitHub, chiffré avec le code service, pour que tous les téléphones puissent enregistrer sans saisir de jeton',
     ],

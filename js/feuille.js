@@ -39,7 +39,7 @@ function viewFeuille() {
     return b + '</tbody></table></section>';
   };
   const fg = state.settings.femCover === false ? [] : E.femGaps(state, W, d);
-  h += `<div class="fd"><div class="fd-head"><b>Feuille de service</b><span>${longDay}</span></div>${fg.length ? `<div class="fd-fem">♀ Pas de femme de service de ${fg.map(x => `${x.from.replace(':', 'h')} à ${x.to.replace(':', 'h')}`).join(', de ')}</div>` : ''}${block('M')}${block('A')}`;
+  h += `<div class="fd"><div class="fd-head"><b>Feuille de service</b><span>${longDay}</span></div>${fg.length ? `<div class="fd-fem">♀︎ Pas de femme de service de ${fg.map(x => `${x.from.replace(':', 'h')} à ${x.to.replace(':', 'h')}`).join(', de ')}</div>` : ''}${block('M')}${block('A')}`;
   // services d'urgence / CHPG, hors rotation, absents
   const urg = (state.urgents || []).filter(u => u.from <= date && date <= E.uEnd(u));
   if (urg.length) h += `<section class="fd-sh"><h3>Services d'urgence et CHPG</h3><table class="fd-t"><tbody>${[...new Set(urg.map(u => u.code))].map(c => { const u = urg.find(x => x.code === c);

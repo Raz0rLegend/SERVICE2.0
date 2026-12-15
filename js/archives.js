@@ -85,7 +85,7 @@ function viewArchives() {
     ${E.DAYS.map((_, d) => `<th>${dayLabel(W, d)}</th>`).join('')}</tr></thead><tbody>
     ${show.map(id => `<tr><th class="sticky">${esc(id)}</th>${wk.cells[id].map((c, d) => {
       const L = (data.locks || {})[E.key(id, E.addDays(W, d))];
-      return `<td class="cell ${catClass(c)} ${L ? 'locked' : ''}"${L && L.motif ? ` data-tip="${esc('🔒 ' + L.motif)}"` : ''}>${esc(codeLabel(c))}</td>`; }).join('')}</tr>`).join('')}
+      return `<td class="cell ${catClass(c)} ${L ? 'locked' : ''}"${L && L.motif ? ` data-tip="${esc('' + L.motif)}"` : ''}>${esc(codeLabel(c))}</td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div><p class="hint">Généré par ${esc(wk.by || '?')}${wk.generatedAt ? ' le ' + fmtDT(wk.generatedAt) : ''}.</p></div>`;
   return h;
 }

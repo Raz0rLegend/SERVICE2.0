@@ -257,8 +257,8 @@ const Sync = {
     const t = this.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     b.className = 'banner' + (st === 'ok' || st === 'read' ? ' ok' : st === 'err' ? ' err' : '');
     b.textContent = {
-      ok: `🔒 Données partagées chiffrées · à jour à ${t}${this.lastBy ? ' · dernière modif. ' + this.lastBy : ''}`,
-      read: `🔒 Données partagées chiffrées · à jour à ${t}`,
+      ok: `Données partagées chiffrées · à jour à ${t}${this.lastBy ? ' · dernière modif. ' + this.lastBy : ''}`,
+      read: `Données partagées chiffrées · à jour à ${t}`,
       envoi: 'Enregistrement en cours…',
       err: `Synchronisation impossible (${detail || 'erreur'}) — modifications gardées sur cet appareil`,
       local: 'Mode local — données sur cet appareil uniquement',
@@ -428,9 +428,9 @@ function conflictLabel(p) {
 }
 function alertMerge(who, conf) {
   const qui = who.length ? who.join(', ') : 'un autre gradé';
-  if (!conf.length) return toast(`⚠ ${qui} a enregistré en même temps que toi : vos deux modifications sont conservées.`);
+  if (!conf.length) return toast(`${qui} a enregistré en même temps que toi : vos deux modifications sont conservées.`);
   const list = [...new Set(conf.map(conflictLabel))];
-  openModal(`<h3>⚠ Modification simultanée</h3>
+  openModal(`<h3>Modification simultanée</h3>
     <p>${esc(qui)} a enregistré le planning en même temps que toi. Vos modifications ont été fusionnées.</p>
     <p class="hint">Vous avez tous les deux modifié ${list.length > 1 ? 'les mêmes éléments' : 'le même élément'} ci-dessous : c'est la version de ${esc(qui)}, enregistrée en premier, qui est gardée. Vérifie et refais ta modification si besoin.</p>
     <ul class="list">${list.slice(0, 20).map(x => `<li><small>${esc(x)}</small></li>`).join('')}</ul>

@@ -20,6 +20,7 @@ window.Diff = (() => {
   const atFR = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
   const canWrite = () => !!Sync.tk() && !!Crypt.code;
   const COMMIT = 'Diffusions de recherche mises à jour';
+  const PERSON_SVG = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".55"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>';
   const ui2 = { tab: 'p', q: '', edit: null, ph: null, phOff: false };   // ph : nouvelle photo { b64, url } · phOff : photo retirée
   const dupP = (nom, prenom, not) => P().filter(d => d.id !== not && nk(d.nom) === nk(nom) && nk(d.prenom) === nk(prenom));
   const dupV = (plaque, pays, not) => V().filter(d => d.id !== not && pk(d.plaque) === pk(plaque) && (d.pays || 'F') === (pays || 'F'));
@@ -68,7 +69,7 @@ window.Diff = (() => {
   function view() {
     const tab = ui2.tab, q = nk(ui2.q) || pk(ui2.q), e = ui2.edit;
     const ed = e && (tab === 'p' ? P() : V()).find(x => x.id === e) || null;
-    let h = `<div class="dftabs"><button class="${tab === 'p' ? 'on' : ''}" data-act="dftab" data-t="p">👤 Personnes (${P().length})</button><button class="${tab === 'v' ? 'on' : ''}" data-act="dftab" data-t="v">🚗 Véhicules (${V().length})</button></div>`;
+    let h = `<div class="dftabs"><button class="${tab === 'p' ? 'on' : ''}" data-act="dftab" data-t="p">Personnes (${P().length})</button><button class="${tab === 'v' ? 'on' : ''}" data-act="dftab" data-t="v">Véhicules (${V().length})</button></div>`;
     if (!canWrite()) h += `<div class="card"><p class="hint" style="color:var(--warn);margin:0">Consultation seule sur cet appareil (enregistrement partagé non activé) : ajout et retrait impossibles.</p></div>`;
     else if (tab === 'p') h += `<div class="card" id="dfForm"><h3 class="sub" style="margin-top:0">${ed ? '✎ Modifier la diffusion' : 'Ajouter une personne recherchée'}</h3>
         <label class="f">Nom<input id="dfNom" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(ed ? ed.nom : '')}"></label>
@@ -80,7 +81,7 @@ window.Diff = (() => {
         <div id="dfDup"></div>
         <div class="actions">${ed ? '<button class="btn" data-act="dfcancel">Annuler</button>' : ''}<button class="btn primary" data-act="dfsave">${ed ? '✓ Enregistrer' : '＋ Ajouter à la diffusion'}</button></div></div>`;
     else h += `<div class="card" id="dfForm"><h3 class="sub" style="margin-top:0">${ed ? '✎ Modifier la diffusion' : 'Ajouter un véhicule recherché'}</h3>
-        <div class="dftabs sm"><button class="${!ed || ed.type !== '2RM' ? 'on' : ''}" data-act="dftype" data-t="VL">🚗 Voiture</button><button class="${ed && ed.type === '2RM' ? 'on' : ''}" data-act="dftype" data-t="2RM">🏍️ 2 roues</button></div>
+        <div class="dftabs sm"><button class="${!ed || ed.type !== '2RM' ? 'on' : ''}" data-act="dftype" data-t="VL">Voiture</button><button class="${ed && ed.type === '2RM' ? 'on' : ''}" data-act="dftype" data-t="2RM">2 roues</button></div>
         <div class="dfrow"><label class="f">Pays<select id="dfPays">${COUNTRIES.map(c => `<option${(ed ? ed.pays || 'F' : 'F') === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
           <label class="f" style="flex:1">Plaque<input id="dfPl" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(ed ? ed.plaque : '')}"></label></div>
         <label class="f">Description (facultatif)<input id="dfDesc" maxlength="80" placeholder="Marque, modèle, couleur" value="${esc(ed ? ed.desc || '' : '')}"></label>
@@ -91,25 +92,25 @@ window.Diff = (() => {
     const all = (tab === 'p' ? P().slice().sort((a, b) => pName(a).localeCompare(pName(b), 'fr')) : V().slice().sort((a, b) => pk(a.plaque).localeCompare(pk(b.plaque))));
     const list = q ? all.filter(d => tab === 'p' ? (nk(d.nom + d.prenom).includes(nk(ui2.q)) || (d.dn || '').includes(ui2.q.trim())) : pk(d.plaque + d.desc).includes(pk(ui2.q))) : all;
     h += `<div class="card"><input id="dfQ" class="dfq" type="search" placeholder="${tab === 'p' ? 'Rechercher un nom…' : 'Rechercher une plaque…'}" value="${esc(ui2.q)}" autocomplete="off">
-      ${list.length ? `<ul class="list">${list.map(d => `<li class="${d.id === e ? 'dfed' : ''}">${tab === 'p' ? `<span class="dfth">${d.ph ? `<img data-dfph="${esc(d.ph)}" alt="">` : '👤'}</span>` : ''}<span class="dfx"><b>${tab === 'p' ? esc(pName(d)) : (d.type === '2RM' ? '🏍️ ' : '🚗 ') + esc(vName(d))}</b>${tab === 'p' ? (d.dn ? ` · né(e) le ${esc(d.dn)}` : '') : (d.desc ? ' · ' + esc(d.desc) : '')}
+      ${list.length ? `<ul class="list">${list.map(d => `<li class="${d.id === e ? 'dfed' : ''}">${tab === 'p' ? `<span class="dfth">${d.ph ? `<img data-dfph="${esc(d.ph)}" alt="">` : PERSON_SVG}</span>` : ''}<span class="dfx"><b>${tab === 'p' ? esc(pName(d)) : esc(vName(d)) + (d.type === '2RM' ? ' · 2 roues' : '')}</b>${tab === 'p' ? (d.dn ? ` · né(e) le ${esc(d.dn)}` : '') : (d.desc ? ' · ' + esc(d.desc) : '')}
         <br><small>${esc(d.motif || 'Diffusion')}${d.le ? ' · établie le ' + esc(d.le) : ''} · saisie par ${esc(d.by || '?')}${d.at ? ' le ' + atFR(d.at) : ''}${d.mod ? ` · modifiée par ${esc(d.mod)}` : ''}</small></span>
         ${canWrite() ? `<span class="rqb"><button class="btn small" data-act="dfedit" data-id="${d.id}" aria-label="Modifier">✎</button><button class="btn small danger" data-act="dfdel" data-id="${d.id}" aria-label="Retirer">✕</button></span>` : ''}</li>`).join('')}</ul>`
         : `<p class="hint">${q ? 'Aucun résultat.' : tab === 'p' ? 'Aucune personne en diffusion.' : 'Aucun véhicule en diffusion.'}</p>`}</div>`;
     if (canWrite()) h += `<div class="card"><h3 class="sub" style="margin-top:0">Verser une liste de CIF 2.0</h3>
       <p class="hint">Dans CIF 2.0 (Diffusion › « Verser dans la liste commune »), crée le fichier puis importe-le ici. Les doublons sont écartés ; les photos sont réduites (240 × 300) et chiffrées avant l'envoi.</p>
-      <div class="actions" style="justify-content:flex-start"><button class="btn small" data-act="dfimp">📥 Importer un fichier de CIF 2.0</button></div><input type="file" id="dfFile" hidden></div>`;
-    h += `<p class="hint">🔒 Liste commune chiffrée avec le code service, lue par CIF 2.0 pour ses alertes. Photos réduites (240 × 300) et chiffrées une par une.</p>`;
+      <div class="actions" style="justify-content:flex-start"><button class="btn small" data-act="dfimp">Importer un fichier de CIF 2.0</button></div><input type="file" id="dfFile" hidden></div>`;
+    h += `<p class="hint">Liste commune chiffrée avec le code service, lue par CIF 2.0 pour ses alertes. Photos réduites (240 × 300) et chiffrées une par une.</p>`;
     setTimeout(hydrate, 0);
     return h;
   }
 
   function phBox(ed) {
     const cur = ui2.ph ? ui2.ph.url : (!ui2.phOff && ed && ed.ph) ? null : '';
-    const img = ui2.ph ? `<img src="${ui2.ph.url}" alt="" class="ok">` : (!ui2.phOff && ed && ed.ph) ? `<img data-dfph="${esc(ed.ph)}" alt="">` : '👤';
-    return `<div class="dfphrow"><span class="dfph">${img}</span><div><button class="btn small" data-act="dfphoto">📷 ${cur === '' ? 'Ajouter une photo' : 'Changer la photo'}</button>${cur !== '' ? '<button class="btn small" data-act="dfphoff">Retirer la photo</button>' : ''}<br><small class="hint">Réduite et chiffrée avant l'envoi.</small></div></div><input type="file" id="dfPhFile" accept="image/*" hidden>`;
+    const img = ui2.ph ? `<img src="${ui2.ph.url}" alt="" class="ok">` : (!ui2.phOff && ed && ed.ph) ? `<img data-dfph="${esc(ed.ph)}" alt="">` : PERSON_SVG;
+    return `<div class="dfphrow"><span class="dfph">${img}</span><div><button class="btn small" data-act="dfphoto">${cur === '' ? 'Ajouter une photo' : 'Changer la photo'}</button>${cur !== '' ? '<button class="btn small" data-act="dfphoff">Retirer la photo</button>' : ''}<br><small class="hint">Réduite et chiffrée avant l'envoi.</small></div></div><input type="file" id="dfPhFile" accept="image/*" hidden>`;
   }
   function dupHtml(list, kind) {
-    return list.length ? `<div class="dfwarn">⚠ <b>Diffusion déjà renseignée</b> : ${list.map(d => `${esc(kind === 'p' ? pName(d) : vName(d))}${kind === 'p' && d.dn ? ' (né(e) le ' + esc(d.dn) + ')' : ''}, saisie par ${esc(d.by || '?')}${d.at ? ' le ' + atFR(d.at) : ''}`).join(' ; ')}</div>` : '';
+    return list.length ? `<div class="dfwarn"><b>Diffusion déjà renseignée</b> : ${list.map(d => `${esc(kind === 'p' ? pName(d) : vName(d))}${kind === 'p' && d.dn ? ' (né(e) le ' + esc(d.dn) + ')' : ''}, saisie par ${esc(d.by || '?')}${d.at ? ' le ' + atFR(d.at) : ''}`).join(' ; ')}</div>` : '';
   }
   // alerte en direct pendant la saisie
   function liveDup() {
@@ -182,12 +183,16 @@ window.Diff = (() => {
       const data = await Crypt.decrypt(doc);
       if (!data || data.kind !== 'cif-diffusion') throw new Error('format');
       const me = by(), at = new Date().toISOString(); let np = 0, nv = 0, skip = 0;
-      let nph = 0;
+      let nph = 0, nadd = 0, nerr = 0;
       for (const x of data.p || []) {
         const nom = String(x.nom || '').trim().toUpperCase(), prenom = String(x.prenom || '').trim(); if (!nom || !prenom) { skip++; continue; }
-        if (dupP(nom, prenom).length) { skip++; continue; }
-        let ph = '';
-        if (x.photo) { try { toast(`Envoi des photos… (${nph + 1})`); const b = await shrink(new Blob([b64u8(x.photo)], { type: 'image/jpeg' })); const id = uid(); await phPut(id, b); ph = id; nph++; } catch (e) { /* fiche gardée sans photo */ } }
+        const dup = dupP(nom, prenom);
+        // v2.2.1 : personne déjà dans la liste mais sans photo → la photo reçue lui est ajoutée
+        const noPh = dup.find(d => !d.ph);
+        if (dup.length && !(x.photo && noPh)) { skip++; continue; }
+        let ph = '', phErr = '';
+        if (x.photo) { try { toast(`Envoi des photos… (${nph + 1})`); const b = await shrink(new Blob([b64u8(x.photo)], { type: 'image/jpeg' })); const id = uid(); await phPut(id, b); ph = id; nph++; } catch (e) { phErr = e.message; nerr++; } }
+        if (dup.length) { if (ph) { Object.assign(noPh, { ph, mod: me, modAt: at }); nadd++; } else skip++; continue; }
         P().push({ id: uid(), nom, prenom, dn: String(x.dn || ''), le: String(x.le || ''), motif: String(x.motif || ''), ph, by: me, at, from: 'CIF' }); np++;
       }
       (data.v || []).forEach(x => {
@@ -195,9 +200,9 @@ window.Diff = (() => {
         if (dupV(plaque, pays).length) { skip++; return; }
         V().push({ id: uid(), type: x.type === '2RM' ? '2RM' : 'VL', plaque, pays, desc: String(x.desc || ''), motif: String(x.motif || 'Vol'), le: String(x.le || ''), by: me, at, from: 'CIF' }); nv++;
       });
-      if (np || nv) commit(COMMIT);
+      if (np || nv || nadd) commit(COMMIT);
       render();
-      toast(`${np} personne${np > 1 ? 's' : ''} et ${nv} véhicule${nv > 1 ? 's' : ''} ajouté${np + nv > 1 ? 's' : ''}${nph ? ` (${nph} photo${nph > 1 ? 's' : ''})` : ''}${skip ? ` · ${skip} déjà présent${skip > 1 ? 's' : ''} ou incomplet${skip > 1 ? 's' : ''}` : ''}`);
+      toast(`${np} personne${np > 1 ? 's' : ''} et ${nv} véhicule${nv > 1 ? 's' : ''} ajouté${np + nv > 1 ? 's' : ''}${nph ? ` (${nph} photo${nph > 1 ? 's' : ''})` : ''}${nadd ? ` · photo ajoutée à ${nadd} fiche${nadd > 1 ? 's' : ''} existante${nadd > 1 ? 's' : ''}` : ''}${skip ? ` · ${skip} déjà présent${skip > 1 ? 's' : ''} ou incomplet${skip > 1 ? 's' : ''}` : ''}${nerr ? ` · ${nerr} photo${nerr > 1 ? 's' : ''} non envoyée${nerr > 1 ? 's' : ''} (réseau ?) : réimporte le fichier` : ''}`);
     } catch (e) {
       toast(e && e.code === 'BADKEY' ? 'Fichier illisible : il n\'a pas été créé avec ce code service' : 'Fichier non reconnu (fichier « Diffusions CIF » attendu)');
     }

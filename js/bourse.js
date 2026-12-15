@@ -67,13 +67,13 @@ function viewBourse() {
     h += `<div class="card"><h2>Jours proposés par les collègues (${nOk}${list.length > nOk ? ' / ' + list.length : ''})</h2><ul class="list">${list.map(({ o, k }) => {
       return `<li class="rq ${k.no ? 'bo-off' : ''}"><span><b>${esc(o.by)}</b> · ${dayTxt(o.date)} <small>· contre ${WANT[wantOf(o)]}</small>${!k.no && wantOf(o) !== 'any' ? ' <small class="bo-ok">✓ ça te correspond</small>' : ''}${o.note ? `<br><small>« ${esc(o.note)} »</small>` : ''}
         <br><small>Tu prendrais</small> ${posTxt(o.by, o.date)} <small>· tu donnerais</small> ${posTxt(me, o.date)}
-        ${k.no ? `<br><small style="color:var(--danger)">Impossible : ${esc(k.no)}</small>` : k.warn.length ? `<br><small style="color:var(--warn)">⚠ ${esc(k.warn.join(' · '))}</small>` : ''}</span>
+        ${k.no ? `<br><small style="color:var(--danger)">Impossible : ${esc(k.no)}</small>` : k.warn.length ? `<br><small style="color:var(--warn)">${esc(k.warn.join(' · '))}</small>` : ''}</span>
         ${k.no ? '' : `<button class="btn small primary" data-act="botake" data-o="${o.id}" ${canSend ? '' : 'disabled'}>Je prends</button>`}</li>`; }).join('') || '<li><small>Aucun jour proposé pour l\'instant.</small></li>'}</ul></div>`;
     // en cours : en bourse ou pris (à venir) ; le reste (validé, retiré, passé) part dans l'historique, discret
     const live = o => ['open', 'taken'].includes(offerState(o)) && o.date >= today;
     const mineAll = offers().filter(o => o.by === me).sort((a, b) => a.date.localeCompare(b.date));
     const mine = mineAll.filter(live), past = mineAll.filter(o => !live(o)).reverse().slice(0, 40);
-    const label = { open: '🟢 en bourse', taken: '⏳ pris — en attente du gradé', done: '✅ échange validé', cancel: 'retiré' };
+    const label = { open: 'en bourse', taken: 'pris — en attente du gradé', done: 'échange validé', cancel: 'retiré' };
     const line = o => { const st = offerState(o), r = offerReq(o);
       return `<li><span>${dayTxt(o.date)} · ${posTxt(me, o.date)} <small>contre ${WANT[wantOf(o)]}</small><br><small>${label[st]}${(st === 'taken' || st === 'done') && r ? ` par ${esc(r.with)}` : ''}</small></span>
         ${st === 'open' && o.date >= today ? `<button class="btn small danger" data-act="bocancel" data-o="${o.id}">Retirer</button>` : ''}</li>`; };
@@ -86,9 +86,9 @@ function viewBourse() {
     const all = offers().filter(o => o.date >= today && ['open', 'taken'].includes(offerState(o))).sort((a, b) => a.date.localeCompare(b.date));
     const doneAll = offers().filter(o => offerState(o) === 'done').sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
     h += `<div class="card"><h2>Toute la bourse (${all.length})</h2><ul class="list">${all.map(o => { const st = offerState(o), r = offerReq(o);
-      return `<li><span><b>${esc(o.by)}</b> · ${dayTxt(o.date)} · ${posTxt(o.by, o.date)} <small>contre ${WANT[wantOf(o)]}</small><br><small>${st === 'open' ? 'en bourse' : st === 'taken' ? `pris par ${esc(r.with)} — à valider dans la 🔔` : `échangé avec ${esc(r.with)}`}</small></span>
+      return `<li><span><b>${esc(o.by)}</b> · ${dayTxt(o.date)} · ${posTxt(o.by, o.date)} <small>contre ${WANT[wantOf(o)]}</small><br><small>${st === 'open' ? 'en bourse' : st === 'taken' ? `pris par ${esc(r.with)} — à valider dans les notifications` : `échangé avec ${esc(r.with)}`}</small></span>
         ${st === 'open' ? `<button class="btn small danger" data-act="bocancel" data-o="${o.id}">Retirer</button>` : ''}</li>`; }).join('') || '<li><small>Rien en bourse.</small></li>'}</ul>
-      <p class="hint">Quand un collègue prend un jour, une demande d'échange arrive dans la 🔔 : tu la valides ou la refuses comme d'habitude (un refus remet le jour en bourse).</p></div>`;
+      <p class="hint">Quand un collègue prend un jour, une demande d'échange arrive dans les notifications : tu la valides ou la refuses comme d'habitude (un refus remet le jour en bourse).</p></div>`;
     if (doneAll.length) h += archD('boarchg', `Échanges conclus (${doneAll.length})`, `<ul class="list">${doneAll.map(o => `<li><span><b>${esc(o.by)}</b> ⇄ <b>${esc(offerReq(o).with)}</b> · ${dayTxt(o.date)}</span></li>`).join('')}</ul>`);
   }
   return h;
@@ -123,11 +123,11 @@ HOOKS.seen.push(() => { if (isGrade() || !ui.me) return; const s = boSeen(); boN
 HOOKS.notifTop.push(() => {
   if (isGrade() || !ui.me) return '';
   const list = boNews().filter(o => o.date >= E.todayISO() && !isClr(boKey(o))), s = boSeen();
-  return list.length ? `<div class="card"><h2>🔁 Bourse aux échanges</h2><ul class="list">${list.map(o => boLi(o, s.has(o.id + ':' + offerState(o)))).join('')}</ul></div>` : '';
+  return list.length ? `<div class="card"><h2>Bourse aux échanges</h2><ul class="list">${list.map(o => boLi(o, s.has(o.id + ':' + offerState(o)))).join('')}</ul></div>` : '';
 });
 // v2.1.7 : ✕ sur une notification déjà vue ; toutes restent dans les archives des notifications
 const boKey = o => 'b:' + o.id + ':' + offerState(o);
-const boLi = (o, x) => { const r = offerReq(o); return `<li><span>${esc(r.with)} prend ton ${dayTxt(o.date)}<br><small>${offerState(o) === 'done' ? '✅ échange validé' : '⏳ en attente du gradé'}</small></span>${x ? xBtn(boKey(o)) : ''}</li>`; };
+const boLi = (o, x) => { const r = offerReq(o); return `<li><span>${esc(r.with)} prend ton ${dayTxt(o.date)}<br><small>${offerState(o) === 'done' ? 'échange validé' : 'en attente du gradé'}</small></span>${x ? xBtn(boKey(o)) : ''}</li>`; };
 HOOKS.notifClear.push(() => { if (isGrade() || !ui.me) return []; const s = boSeen(); return boNews().filter(o => o.date >= E.todayISO() && s.has(o.id + ':' + offerState(o)) && !isClr(boKey(o))).map(boKey); });
 HOOKS.notifArch.push(() => isGrade() || !ui.me ? [] : boNews().map(o => { const r = offerReq(o); return { at: (r && r.dec && r.dec.at) || (r && r.at) || o.at, html: boLi(o, false) }; }));
 

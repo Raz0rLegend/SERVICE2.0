@@ -34,7 +34,7 @@ const QR = (() => {
     })().catch(e => { libsP = null; throw e; }));
   }
 
-  // ---------- jeton chiffré ↔ texte du QR ----------
+  // ---------- jeton chiffré ↔︎ texte du QR ----------
   const PREFIX = 'S2T1:';
   async function pack(token) {
     const iv = crypto.getRandomValues(new Uint8Array(12));

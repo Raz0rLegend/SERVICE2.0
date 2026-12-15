@@ -61,7 +61,7 @@ function simReport(S) {
     .concat([`PS par agent titulaire (moyenne) : premier tiers ${avg(thirds[0].map(p => p.ps))} · milieu ${avg(thirds[1].map(p => p.ps))} · dernier tiers ${avg(thirds[2].map(p => p.ps))} (min ${Math.min(...pss)}, max ${Math.max(...pss)})`,
       `Jours de week-end travaillés par agent : min ${Math.min(...wes)} · moyenne ${avg(wes)} · max ${Math.max(...wes)}`,
       `Souhaits de repos tenus : ${wish.k} / ${wish.a}`])
-    .concat(S.rows.map(r => `${r.W} : non pourvus ${r.unf}, anomalies ${r.anom}, filles ${r.fem}, repos ${Object.keys(r.rep).sort().map(k => r.rep[k] + '×' + k).join(' ')}${r.both ? ' ⚠ 2 et 4' : ''}`)).join('\n');
+    .concat(S.rows.map(r => `${r.W} : non pourvus ${r.unf}, anomalies ${r.anom}, filles ${r.fem}, repos ${Object.keys(r.rep).sort().map(k => r.rep[k] + '×' + k).join(' ')}${r.both ? ' (2 et 4)' : ''}`)).join('\n');
   return { txt, html: `<h3>Simulation — ${S.weeks.length} semaines</h3>
     <p class="hint">Sur une copie de tes données, à partir du ${dmy(S.start)} (à la suite du planning publié). Rien n'est publié ni enregistré.</p>
     <ul class="list">${lines.map(([l, v]) => `<li><span>${l}</span>${ok(v)}</li>`).join('')}

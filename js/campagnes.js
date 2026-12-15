@@ -71,10 +71,10 @@ window.Camp = (() => {
   }
   const head = (c, plus) => `<div class="cphead"><b>${esc(c.title)}</b><span class="cpst cpst-${status(c).replace(/\W/g, '')}">${status(c)}</span>${plus || ''}</div>
     <div class="hint" style="margin:2px 0 6px">du ${dmy(c.from)} au ${dmy(c.to)} · lancée par ${esc(c.by)}</div>
-    <div class="cpchips">${c.places.map(p => `<span>📍 ${esc(p)}</span>`).join('')}${c.infr.map(i => `<span class="cpinf">${esc(i.label)}</span>`).join('')}</div>
+    <div class="cpchips">${c.places.map(p => `<span>${esc(p)}</span>`).join('')}${c.infr.map(i => `<span class="cpinf">${esc(i.label)}</span>`).join('')}</div>
     <div class="hint">${c.agents && c.agents.length ? 'Agents : ' + c.agents.join(', ') : 'Ouverte à tous les agents'}</div>`;
   const countsTxt = (c, counts) => c.infr.filter(i => +(counts[i.id] || 0)).map(i => `${esc(i.label)} × ${+counts[i.id]}`).join(' · ') || 'aucune verbalisation';
-  const repStatus = r => r.status === 'wait' ? '⏳ En attente de validation' : `${r.status === 'ok' ? '✅ Validée' : '❌ Refusée'} par ${esc(r.dec.by)}${r.dec.note ? ' — ' + esc(r.dec.note) : ''}`;
+  const repStatus = r => r.status === 'wait' ? 'En attente de validation' : `${r.status === 'ok' ? 'Validée' : 'Refusée'} par ${esc(r.dec.by)}${r.dec.note ? ' — ' + esc(r.dec.note) : ''}`;
 
   function cardAgent(c) {
     const mine = reps().filter(r => r.camp === c.id && crew(r).includes(ui.me)).sort((a, b) => b.date.localeCompare(a.date));
@@ -97,7 +97,7 @@ window.Camp = (() => {
       <div class="cptot">${c.infr.map(i => `<div><b>${t[i.id]}</b><small>${esc(i.label)}</small></div>`).join('')}<div class="all"><b>${total(t)}</b><small>Total validé</small></div></div>
       ${wait.length ? `<h3 class="sub">À valider (${wait.length})</h3><ul class="list">${wait.map(r => `<li class="rq"><span><b>${crew(r).join(' + ')}</b> · ${E.DAYS[(E.parse(r.date).getUTCDay() + 6) % 7]} ${dm(r.date)}
           <br><small>${countsTxt(c, r.counts)}</small>${r.note ? `<br><small>${esc(r.note)}</small>` : ''}
-          ${dupe(r) ? '<br><small style="color:var(--warn)">⚠ Un membre de cet équipage a déjà déclaré ce jour-là</small>' : ''}</span>
+          ${dupe(r) ? '<br><small style="color:var(--warn)">Un membre de cet équipage a déjà déclaré ce jour-là</small>' : ''}</span>
           <span class="rqb"><button class="btn small primary" data-act="cpok" data-r="${r.id}">Valider</button><button class="btn small danger" data-act="cpno" data-r="${r.id}">Refuser</button></span></li>`).join('')}</ul>` : ''}
       <details class="cparch"><summary>Archive — qui a verbalisé et combien (${ok.length} déclaration${ok.length > 1 ? 's' : ''} validée${ok.length > 1 ? 's' : ''})</summary>
         ${ids.length ? `<div class="cptable"><table class="grid"><thead><tr><th class="sticky">Agent</th>${c.infr.map(i => `<th>${esc(i.label)}</th>`).join('')}<th>Total</th><th>Jours</th></tr></thead><tbody>
@@ -105,7 +105,7 @@ window.Camp = (() => {
           <p class="hint">Une déclaration compte pour chaque membre de l'équipage ; le total de la campagne, lui, ne la compte qu'une fois.</p>
           <ul class="list">${ok.slice().sort((a, b) => b.date.localeCompare(a.date)).map(r => `<li><span><b>${dm(r.date)}</b> · ${crew(r).join(' + ')}<br><small>${countsTxt(c, r.counts)} — validée par ${esc(r.dec.by)}</small></span></li>`).join('')}</ul>` : '<p class="hint">Rien de validé pour l\'instant.</p>'}
       </details>
-      <div class="actions"><button class="btn small primary" data-act="cpxlsx" data-c="${c.id}">📊 Bilan Excel</button><button class="btn small" data-act="cpmail" data-c="${c.id}">✉️ Envoyer par mail</button>${ok.length ? `<button class="btn small" data-act="cpcsv" data-c="${c.id}">.csv</button>` : ''}
+      <div class="actions"><button class="btn small primary" data-act="cpxlsx" data-c="${c.id}">Bilan Excel</button><button class="btn small" data-act="cpmail" data-c="${c.id}">Envoyer par mail</button>${ok.length ? `<button class="btn small" data-act="cpcsv" data-c="${c.id}">.csv</button>` : ''}
         ${!over(c) ? `<button class="btn small" data-act="cpend" data-c="${c.id}">Clôturer aujourd'hui</button>` : c.closed && c.to >= today() ? `<button class="btn small" data-act="cpreopen" data-c="${c.id}">Rouvrir</button>` : ''}
         <button class="btn small danger" data-act="cpdelc" data-c="${c.id}">Supprimer</button></div></div>`;
   }
@@ -333,7 +333,7 @@ window.Camp = (() => {
     r.status = ok ? 'ok' : 'no'; r.dec = { by: by(), at: new Date().toISOString(), note: note || '' };
     const c = byId(r.camp);
     E.log(state, by(), 'Campagne', `${c ? c.title : ''} : déclaration de ${crew(r).join(' + ')} (${r.date}) ${ok ? 'validée' : 'refusée'}`);
-    commit(`Campagne : déclaration ${ok ? 'validée' : 'refusée'}`); render(); toast(ok ? '✅ Déclaration validée' : 'Déclaration refusée');
+    commit(`Campagne : déclaration ${ok ? 'validée' : 'refusée'}`); render(); toast(ok ? 'Déclaration validée' : 'Déclaration refusée');
   }
   // « Tous les agents » décoché : on affiche le choix des agents
   document.addEventListener('change', e => { if (e.target.id === 'cpAll') $('#cpAgBox').hidden = e.target.checked; });
@@ -342,10 +342,10 @@ window.Camp = (() => {
   function notifHtml() {
     if (isGrade()) {
       const n = pending().length;
-      return n ? `<div class="card"><h2>🚩 Campagnes — à valider (${n})</h2><button class="btn primary wide" data-act="go" data-p="campagnes">Ouvrir les campagnes</button></div>` : '';
+      return n ? `<div class="card"><h2>Campagnes — à valider (${n})</h2><button class="btn primary wide" data-act="go" data-p="campagnes">Ouvrir les campagnes</button></div>` : '';
     }
     const list = myDecided().filter(r => !isClr(seenKey(r))).slice(-20).reverse(), s = seen();
-    return list.length ? `<div class="card"><h2>🚩 Mes campagnes</h2><ul class="list">${list.map(r => repLi(r, s.has(seenKey(r)))).join('')}</ul></div>` : '';
+    return list.length ? `<div class="card"><h2>Mes campagnes</h2><ul class="list">${list.map(r => repLi(r, s.has(seenKey(r)))).join('')}</ul></div>` : '';
   }
   // v2.1.7 : ✕ sur une réponse déjà vue ; toutes les réponses restent dans les archives des notifications
   const repLi = (r, x) => { const c = byId(r.camp); return `<li><span><span class="nline"><b>${esc(c ? c.title : 'Campagne')}</b> · ${dm(r.date)}</span><small style="display:block">${repStatus(r)}</small></span>${x ? xBtn(seenKey(r)) : ''}</li>`; };

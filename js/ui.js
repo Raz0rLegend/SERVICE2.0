@@ -26,12 +26,12 @@ function render() {
   $('#btnBell').hidden = !isGrade() && !ui.me;
   $('#btnPlus').hidden = isGrade() || !ui.me;
   $('#bellN').textContent = nb > 9 ? '9+' : nb; $('#bellN').hidden = !nb;
-  if (ui.bell != null && nb > ui.bell) toast('🔔 Nouvelle notification');
+  if (ui.bell != null && nb > ui.bell) toast('Nouvelle notification');
   ui.bell = nb;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
   const gaps = isGrade() ? gapsAhead() : [], nGap = gaps.reduce((a, g) => a + g.n, 0), ga = $('#gapAlert');
   ga.hidden = !nGap;
-  if (nGap) ga.innerHTML = `<b>⚠ ${nGap} poste${nGap > 1 ? 's' : ''} non pourvu${nGap > 1 ? 's' : ''}</b><span>${gaps.slice(0, 4).map(g => `sem. ${dm(g.W)} : ${g.n}`).join(' · ')}${gaps.length > 4 ? ' …' : ''}</span><i>Voir ›</i>`;
+  if (nGap) ga.innerHTML = `<b>${nGap} poste${nGap > 1 ? 's' : ''} non pourvu${nGap > 1 ? 's' : ''}</b><span>${gaps.slice(0, 4).map(g => `sem. ${dm(g.W)} : ${g.n}`).join(' · ')}${gaps.length > 4 ? ' …' : ''}</span><i>Voir ›</i>`;
   $('#opsN').textContent = nGap > 99 ? '99+' : nGap; $('#opsN').hidden = !nGap;
   const W = ui.week, m = E.morningGroup(state, W);
   $('#weekLabel').textContent = `Semaine du ${dmy(W)}`;
@@ -242,7 +242,7 @@ window.addEventListener('resize', settle);
 window.addEventListener('orientationchange', () => setTimeout(fitTable, 200));
 
 // texte de l'infobulle : motif du verrou, puis dernière modification
-const lockTip = (L, ed) => [L ? `🔒 ${L.motif ? L.motif : 'Verrouillé (sans motif)'}\npar ${L.by}${L.at ? ' le ' + fmtDT(L.at) : ''}` : '', ed ? `Modifié par ${ed.by} le ${fmtDT(ed.at)}` : ''].filter(Boolean).join('\n');
+const lockTip = (L, ed) => [L ? `${L.motif ? L.motif : 'Verrouillé (sans motif)'}\npar ${L.by}${L.at ? ' le ' + fmtDT(L.at) : ''}` : '', ed ? `Modifié par ${ed.by} le ${fmtDT(ed.at)}` : ''].filter(Boolean).join('\n');
 // infobulle immédiate au survol de la souris (plus rapide et plus lisible que l'infobulle du navigateur)
 (function () {
   let tip;
@@ -292,12 +292,12 @@ function viewOps() {
   const fgTxt = g => g.map(x => `${hm(x.from)} – ${hm(x.to)}`).join(', ');
   const noFem = (v, d) => { const x = E.vacOf(state, v); return !!x && x.start && fg[d].some(g => x.start < g.to && (x.end < x.start ? '24:00' : x.end) > g.from); };
   if (isGrade() && nU) {
-    h += `<div class="gapcard"><div class="gh">⚠ ${nU} poste${nU > 1 ? 's' : ''} non pourvu${nU > 1 ? 's' : ''} cette semaine</div>
+    h += `<div class="gapcard"><div class="gh">${nU} poste${nU > 1 ? 's' : ''} non pourvu${nU > 1 ? 's' : ''} cette semaine</div>
       <ul>${cov.map((c, d) => c.unfilled.length ? `<li><b>${dayLabel(W, d)}</b> ${[...new Set(c.unfilled)].map(v => { const k = c.unfilled.filter(x => x === v).length; return `<span>${esc(codeLabel(v))}${k > 1 ? ' ×' + k : ''}</span>`; }).join('')}</li>` : '').join('')}</ul>
       <div class="actions"><button class="tb" data-act="gapshow">Voir dans le tableau</button></div></div>`;
   }
   if (isGrade() && fg.some(g => g.length)) {
-    h += `<div class="gapcard femcard"><div class="gh">♀ Pas de femme de service ${fg.filter(g => g.length).length > 1 ? 'certains jours' : 'un jour'} de la semaine</div>
+    h += `<div class="gapcard femcard"><div class="gh">♀︎ Pas de femme de service ${fg.filter(g => g.length).length > 1 ? 'certains jours' : 'un jour'} de la semaine</div>
       <ul>${fg.map((g, d) => g.length ? `<li><b>${dayLabel(W, d)}</b> <span>${fgTxt(g)}</span></li>` : '').join('')}</ul>
       <p class="hint" style="margin:4px 0 0">Les vacations de ce créneau sont encadrées en rose dans le tableau. Échange une fille sur l'une d'elles, ou rappelle une fille au repos.</p></div>`;
   }
@@ -306,7 +306,7 @@ function viewOps() {
   h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Vacation</th>';
   for (let d = 0; d < 7; d++) {
     const c = cov[d];
-    h += `<th>${dayLabel(W, d)}<div class="cov ${c.unfilled.length ? 'bad' : 'ok'}">${c.filled}/${c.total}</div>${fg[d].length ? `<div class="fgap" title="Pas de femme de service">♀ ${fgTxt(fg[d])}</div>` : ''}</th>`;
+    h += `<th>${dayLabel(W, d)}<div class="cov ${c.unfilled.length ? 'bad' : 'ok'}">${c.filled}/${c.total}</div>${fg[d].length ? `<div class="fgap" title="Pas de femme de service">♀︎ ${fgTxt(fg[d])}</div>` : ''}</th>`;
   }
   h += '</tr></thead><tbody>';
   const vacRow = (v, cls, activeOn) => {
@@ -317,12 +317,12 @@ function viewOps() {
       const crew = E.whoAll(wk, v, d), cap = E.capOf(state, v);
       if (!crew.length && (E.removedOn(state, v, E.addDays(W, d)) || E.droppable(state).includes(v))) { r += '<td class="cell off" title="Vacation retirée">retirée</td>'; continue; }
       const nf = noFem(v, d) ? ' nofem' : '';
-      if (!crew.length) { r += `<td class="cell unfilled${nf}" data-act="fill" data-v="${v}" data-d="${d}">⚠</td>`; continue; }
+      if (!crew.length) { r += `<td class="cell unfilled${nf}" data-act="fill" data-v="${v}" data-d="${d}">!</td>`; continue; }
       // JE1 tenu en horaire week-end (JE1WE, 07h45 – 15h15) : « WE » à côté de l'indicatif
       if (cap === 1 && crew.length === 1) { r += cellTd(crew[0], W, d, wk.cells[crew[0]][d] !== v ? `${crew[0]} · WE` : crew[0], cls + nf); continue; }
       // beaucoup de monde sur une même vacation (service d'ordre, mission express) : repliée en « 14 ▸ », dépliée en grille de 2 colonnes
       if (crew.length > 4) { r += `<td class="cell crew many${nf}"><details><summary>${crew.length} <small>fonct.</small></summary><div class="mgrid">${crew.map(id => crewSpan(id, W, d, cls)).join('')}</div></details></td>`; continue; }
-      r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}${nf}">${crew.map(id => crewSpan(id, W, d, cls)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">⚠</span>` : ''}</td>`;
+      r += `<td class="cell crew ${crew.length < cap ? 'partial' : ''}${nf}">${crew.map(id => crewSpan(id, W, d, cls)).join('')}${crew.length < cap ? `<span class="mate unfilled" data-act="fill" data-v="${v}" data-d="${d}">!</span>` : ''}</td>`;
     }
     return r + '</tr>';
   };
@@ -359,7 +359,7 @@ function viewOps() {
   if (state.settings.femCover !== false) {
     h += '<tr><th class="sticky">Femme de service</th>';
     for (let d = 0; d < 7; d++) { const n = femOn(wk, d).length;
-      h += fg[d].length ? `<td class="cell fembad" data-act="femday" data-d="${d}">⚠ ${fgTxt(fg[d]).replace(/ – /g, '–')}</td>` : `<td class="cell femok" data-act="femday" data-d="${d}">✓ ${n} ♀</td>`; }
+      h += fg[d].length ? `<td class="cell fembad" data-act="femday" data-d="${d}">${fgTxt(fg[d]).replace(/ – /g, '–')}</td>` : `<td class="cell femok" data-act="femday" data-d="${d}">✓ ${n} ♀︎</td>`; }
     h += '</tr>';
   }
   for (const [label, codes] of [['Repos', ['R', 'RC']], ['CA / M / AT', ['CA', 'M', 'AT']]]) {
@@ -539,7 +539,7 @@ function saveEdit(id, d) {
   if (lock && (!L || L.motif !== motif || L.code !== code)) E.setLock(state, id, date, code, motif, by());
   if (!lock && L) E.removeLock(state, id, date, by());
   commit(`${id} ${date} : ${code}`); closeModal(); render();
-  if (res.warnings && res.warnings.length) toast('⚠ ' + res.warnings.join(' · '));
+  if (res.warnings && res.warnings.length) toast('' + res.warnings.join(' · '));
   else if (res.changes.length > 1) toast(`Échange avec ${res.changes[1][0]}`);
 }
 
@@ -580,7 +580,7 @@ function femOn(wk, d) {
 }
 function openFemDay(d) {
   const W = ui.week, wk = state.weeks[W], list = femOn(wk, d), g = E.femGaps(state, W, d);
-  openModal(`<h3>♀ Femmes de service — ${dayLabel(W, d)}</h3>
+  openModal(`<h3>♀︎ Femmes de service — ${dayLabel(W, d)}</h3>
     ${g.length ? `<p class="fembox">Pas de femme de ${g.map(x => `${hm(x.from)} à ${hm(x.to)}`).join(', de ')}</p>` : '<p class="hint">Une femme est de service à chaque heure de la journée.</p>'}
     <ul class="list">${list.map(x => `<li><span><b>${esc(x.id)}</b> · <span class="pill ${catClass(x.c)}">${esc(codeLabel(x.c))}</span></span><span>${hm(x.h.start)} – ${hm(x.h.end)}</span></li>`).join('') || '<li><small>Aucune fille de service ce jour-là.</small></li>'}</ul>
     <p class="hint">Une fille en DISPO ne compte pas comme femme de service. Les filles se cochent « F » dans Réglages → Effectif.</p>
@@ -702,7 +702,7 @@ Object.assign(ACTIONS, {
     const r = E.setCell(state, ui.week, el.dataset.id, +el.dataset.d, el.dataset.v, by());
     if (!r.ok) return toast(r.msg);
     commit(`${el.dataset.v} → ${el.dataset.id}`); closeModal(); render();
-    if (r.warnings && r.warnings.length) toast('⚠ ' + r.warnings.join(' · '));
+    if (r.warnings && r.warnings.length) toast('' + r.warnings.join(' · '));
   },
   ics() {
     const { text, n } = buildICS(ui.me, ui.icsAbs);
