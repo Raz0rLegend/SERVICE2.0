@@ -112,11 +112,11 @@ function closeMenu() { $('#drawer').classList.add('hidden'); }
 // synchronisation tant que l'écran est ouvert (nouveaux arrivants, juniors renommés A/B, suppressions).
 function idPickList() {
   const sel = $('#idSel'), keep = sel.value;
-  const key = JSON.stringify(state.order);
+  const key = JSON.stringify([state.order, Object.keys(state.info || {}).map(k => k + (state.info[k].nom || ''))]);
   if (sel.dataset.k === key) return;
   sel.dataset.k = key;
   sel.innerHTML = '<option value="">— Choisir —</option>' + E.GROUPS.map(g =>
-    `<optgroup label="Groupe ${g}">${(state.order[g] || []).slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).map(id => `<option${id === keep ? ' selected' : ''}>${id}</option>`).join('')}</optgroup>`).join('');
+    `<optgroup label="Groupe ${g}">${(state.order[g] || []).slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).map(id => `<option value="${id}"${id === keep ? ' selected' : ''}>${id}${(state.info[id] || {}).nom ? ' - ' + esc(state.info[id].nom) : ''}</option>`).join('')}</optgroup>`).join('');
 }
 function showIdPick() {
   const ids = E.allAgents(state);

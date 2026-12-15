@@ -307,6 +307,8 @@ nav.tabs button { position: relative; }
 .tile .hd { width: 26px; height: 38px; display: grid; place-items: center; color: #6b7587; font-size: 16px; touch-action: none; cursor: grab; }
 .tile .rk { width: 24px; color: var(--muted); font-size: 12px; text-align: right; }
 .tile .tid { border: 0; background: none; color: var(--text); font-weight: 800; font-size: 14px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.tile .tid { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.tile .tnom { font-weight: 600; }
 .tile .tid:hover { background: rgba(79,140,255,.18); }
 .tile .fl { flex: 1; display: flex; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
 .tile .fl i { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 5px; background: #2e2e2e; color: #d0d0d0; }

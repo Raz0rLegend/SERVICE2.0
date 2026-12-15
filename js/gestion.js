@@ -35,7 +35,7 @@ function effectifBoard() {
     return `<div class="bcol" data-g="${g}"><div class="bhead"><b>Groupe ${g}</b><small>${nG} gradé(s) · ${ord.length - nG} agent(s)</small></div>
       <div class="tiles" data-g="${g}">${ord.map((id, i) => { const inf = state.info[id] || {};
         return `<div class="tile ${inf.grade ? 'gr' : ''} ${inf.jr ? 'jr' : ''}" data-id="${id}"><span class="hd" aria-label="Déplacer">⠿</span><span class="rk">${i + 1}</span>
-          <button class="tid" data-act="tedit" data-id="${id}">${esc(id)}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}${((state.settings.fixed || {})[id] || {}).code === 'CS' ? '<i class="f-cs">CS</i>' : ''}${((state.settings.restFixed || {})[id] || []).length ? `<i class="f-rf" title="Repos fixes">R ${state.settings.restFixed[id].map(d => E.DAYS[d].slice(0, 2)).join('·')}</i>` : ''}</span>
+          <button class="tid" data-act="tedit" data-id="${id}">${esc(id)}${inf.nom ? `<span class="tnom"> - ${esc(inf.nom)}</span>` : ''}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}${((state.settings.fixed || {})[id] || {}).code === 'CS' ? '<i class="f-cs">CS</i>' : ''}${((state.settings.restFixed || {})[id] || []).length ? `<i class="f-rf" title="Repos fixes">R ${state.settings.restFixed[id].map(d => E.DAYS[d].slice(0, 2)).join('·')}</i>` : ''}</span>
           <button class="tx" data-act="tdel" data-id="${id}" aria-label="Supprimer ${id}">✕</button></div>`; }).join('')}</div>
       <div class="tadd"><input id="nw${g}" placeholder="Nouvel indicatif" autocapitalize="characters" autocomplete="off"><button class="tb blue" data-act="tadd" data-g="${g}">＋ Ajouter</button></div></div>`;
   };
@@ -52,6 +52,7 @@ function openTile(id) {
       <label class="f">Groupe<select id="teG">${E.GROUPS.map(x => `<option ${x === g ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="f">Rang<input type="number" id="teRk" min="1" max="${state.order[g].length}" value="${state.order[g].indexOf(id) + 1}"></label>
     </div>
+    <label class="f">Nom (facultatif)<input id="teNom" value="${esc(inf.nom || '')}" autocapitalize="characters" autocomplete="off" placeholder="ex. OPERTO"></label>
     <div class="row">${FLAGS.map(([k, t, l]) => `<label class="mini"><input type="checkbox" class="teF" value="${k}" ${inf[k] ? 'checked' : ''}>${t} ${l}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="teCS" ${cs ? 'checked' : ''}> Chef de section (CS 09h–17h, hors rotation, repos = jours fixes ci-dessous ou mer. + jeu.)</label>
     <h3 class="sub">Jours de repos fixes</h3>
@@ -466,6 +467,9 @@ Object.assign(ACTIONS, {
       msgs.push(swap ? `${id} ⇄ ${nid}` : `${id} → ${nid}`); id = nid;
     }
     const inf = state.info[id];
+    // v2.2.4 : nom du fonctionnaire, affiché « A1 - OPERTO » (suit la personne en cas de changement d'indicatif)
+    const nom = $('#teNom').value.trim().replace(/\s+/g, ' ').toUpperCase();
+    if (nom !== (inf.nom || '')) { if (nom) inf.nom = nom; else delete inf.nom; E.log(state, by(), 'Effectif', `${id} : nom ${nom ? '« ' + nom + ' »' : 'retiré'}`); msgs.push(nom ? `${id} - ${nom}` : `${id} : nom retiré`); }
     document.querySelectorAll('.teF').forEach(c => { inf[c.value] = c.checked; });
     if (!inf.grade) inf.chef = false;
     if (/^JR/.test(id)) inf.jr = true;

@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.2.4', date: '2026-12-15',
+    items: [
+      'Effectif : champ « Nom » dans la fiche d\'un fonctionnaire (touche son indicatif). Il s\'affiche « A1 - OPERTO » dans les tuiles de l\'effectif et dans la liste du choix de l\'indicatif. Il suit la personne si son indicatif change, et reste chiffré dans les données privées',
+    ],
+  },
+  {
     v: '2.2.3', date: '2026-12-15',
     items: [
       'Sécurité — mode gradé : il ne s\'ouvre plus sur un téléphone neuf avec un simple code personnel (n\'importe qui pouvait choisir l\'indicatif d\'un gradé et y créer son code). Un nouveau téléphone s\'active une fois avec un code à 8 chiffres donné par un administrateur (Réglages → Accès gradés → « Activer un téléphone », valable 30 min, une seule fois). Les téléphones où le gradé avait déjà son code restent actifs',
