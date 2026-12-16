@@ -63,10 +63,23 @@ function viewSvc() {
   return `<div class="card"><h2>Code service</h2>
     <p class="hint">Le planning partagé est chiffré (AES-256) avec ce code. Tout le monde le saisit une fois sur son téléphone, consultation comprise. Sans lui, le fichier sur GitHub est illisible.</p>
     <p>État sur ce téléphone : <b>${Crypt.code ? 'code enregistré' : 'aucun code'}</b></p>
-    <label class="f">${Crypt.code ? 'Nouveau code service' : 'Code service'}<input type="password" id="svcNew" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
-    <label class="f">Confirmer<input type="password" id="svcNew2" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+    ${Crypt.code ? `<button class="btn wide" data-act="svcgen">Générer un code sécurisé (12 caractères)</button><div id="svcGenBox"></div>` : ''}
+    <label class="f">${Crypt.code ? 'Nouveau code service' : 'Code service'}<input type="password" id="svcNew" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
+    <label class="f">Confirmer<input type="password" id="svcNew2" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
     <button class="btn primary wide" data-act="svcsave">${Crypt.code ? 'Changer le code et rechiffrer' : 'Définir le code'}</button>
-    <p class="hint">Changer le code rechiffre les données : tous les autres téléphones devront saisir le nouveau code. 8 caractères minimum conseillés.</p></div>`;
+    <p class="hint">Changer le code rechiffre les données : tous les autres téléphones devront saisir le nouveau code, et les gradés afficher le nouveau QR code d'accès. Un nouveau code doit faire au moins 12 caractères ; le plus sûr est de le générer ici.</p></div>`;
+}
+/* v2.3.3 : code service vraiment aléatoire — 12 caractères tirés par le générateur cryptographique du téléphone, au moins 2 majuscules,
+   2 minuscules, 2 chiffres et 1 signe, sans les caractères qui se confondent (0 O o, 1 l I, 5 S…). Environ 70 bits : hors de portée
+   d'un essai systématique, même avec de gros moyens. */
+const SVC_SETS = ['ABCDEFGHJKMNPQRTUVWXYZ', 'abcdefghijkmnpqrtuvwxyz', '2346789', '!#?%+=@'];
+const rndIdx = n => { const lim = Math.floor(4294967296 / n) * n, b = new Uint32Array(1); for (;;) { crypto.getRandomValues(b); if (b[0] < lim) return b[0] % n; } };
+function svcGenerate() {
+  const all = SVC_SETS.join(''), out = [];
+  [2, 2, 2, 1].forEach((k, i) => { for (let j = 0; j < k; j++) out.push(SVC_SETS.at(i).charAt(rndIdx(SVC_SETS.at(i).length))); });
+  while (out.length < 12) out.push(all.charAt(rndIdx(all.length)));
+  for (let i = out.length - 1; i > 0; i--) { const j = rndIdx(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  return out.join('');
 }
 
 function openLogin() {
@@ -232,14 +245,24 @@ Object.assign(ACTIONS, {
     if (has && await pinCheck(ui.me, a)) return toast('Le nouveau code doit être différent de l\'ancien');
     await savePin(ui.me, a); closeModal(); render(); toast('Code personnel modifié');
   },
+  svcgen() {
+    const c = svcGenerate(); $('#svcNew').value = c; $('#svcNew2').value = c;
+    const show = c.match(/.{1,4}/g).join(' ');
+    $('#svcGenBox').innerHTML = `<div class="svcgen"><div class="svcgen-code">${esc(show)}</div>
+      <p class="hint">Les espaces ne font pas partie du code (lecture par groupes de 4). Recopie-le avant d'enregistrer : il ne sera plus jamais affiché. À transmettre de vive voix ou sur papier remis en main propre, jamais par messagerie.</p>
+      <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="svccopy">Copier</button><button class="btn" data-act="svcgen">Autre code</button></div></div>`;
+    ui.svcGen = c;
+  },
+  async svccopy() { try { await navigator.clipboard.writeText(ui.svcGen || ''); toast('Code copié : colle-le puis efface le presse-papiers'); } catch (e) { toast('Copie impossible : recopie-le à la main'); } },
   async svcsave() {
     const a = $('#svcNew').value, b = $('#svcNew2').value;
-    if (!/^\d{6,}$/.test(a)) return toast('6 chiffres minimum');
+    if (Crypt.code ? a.length < 12 : a.length < 6) return toast(Crypt.code ? '12 caractères minimum pour un nouveau code service' : 'Code service trop court');
+    if (/\s/.test(a)) return toast('Pas d\'espace dans le code service');
     if (a !== b) return toast('Les deux codes diffèrent');
     if (Crypt.code && !confirm('Changer le code service ? Tous les téléphones devront saisir le nouveau code.')) return;
     await Crypt.set(a); if (Sync.token) await saveToken(Sync.token);
     E.log(state, by(), 'Code service', 'Code service défini / modifié');
-    commit('Code service modifié — données rechiffrées'); render(); toast('Code service enregistré');
+    ui.svcGen = null; commit('Code service modifié — données rechiffrées'); render(); toast('Code service enregistré');
   },
   devon() {
     closeMenu();

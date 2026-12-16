@@ -429,3 +429,7 @@ html.jour .grid th.sticky.v-CS { background: linear-gradient(90deg, rgba(227,185
 .btn.lkbtn.on { background: var(--lock) !important; color: #fff !important; border-color: var(--lock) !important; }
 .is-locked .hd, .is-locked .tx, .is-locked .tadd { display: none !important; }
 .is-locked .tile { cursor: default; opacity: .92; }
+
+/* v2.3.3 : code service généré */
+.svcgen { margin: 12px 0; padding: 14px; border-radius: 12px; border: 2px dashed var(--accent, #2d4a7a); }
+.svcgen-code { font: 700 28px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-align: center; word-break: break-all; user-select: all; }

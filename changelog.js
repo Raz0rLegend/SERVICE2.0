@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.3.3', date: '2026-12-16',
+    items: [
+      'Code service sécurisé : l\'administrateur peut générer un code de 12 caractères vraiment aléatoire (majuscules, minuscules, chiffres et signes, sans caractères qui se confondent), affiché une seule fois par groupes de 4 pour être dicté ou recopié. Un nouveau code service fait désormais au moins 12 caractères',
+      'Le code service se saisit avec le clavier complet (lettres et signes), à l\'écran d\'accès comme dans les réglages',
+    ],
+  },
+  {
     v: '2.3.2', date: '2026-12-15',
     items: [
       'Bouton de mise à jour fiable : les fichiers de l\'appli sont appelés avec leur numéro de version, si bien qu\'une nouvelle version n\'est plus jamais servie périmée par le cache de GitHub (le toucher rechargeait l\'ancienne version, d\'où le « flash » sans effet). Le bandeau affiche « Mise à jour en cours… », puis un message confirme la version installée — ou prévient si GitHub est encore en train de la publier',
