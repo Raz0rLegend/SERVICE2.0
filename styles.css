@@ -433,3 +433,7 @@ html.jour .grid th.sticky.v-CS { background: linear-gradient(90deg, rgba(227,185
 /* v2.3.3 : code service généré */
 .svcgen { margin: 12px 0; padding: 14px; border-radius: 12px; border: 2px dashed var(--accent, #2d4a7a); }
 .svcgen-code { font: 700 28px ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; text-align: center; word-break: break-all; user-select: all; }
+
+/* v2.3.4 : déverrouillage par Face ID (même bleu que CIF 2.0) */
+#pin .btn.bio { display: flex; align-items: center; justify-content: center; gap: 10px; background: #1e6fe8; color: #fff; border-color: #1e6fe8; margin-top: 10px; }
+#pin .btn.bio.hidden { display: none; }

@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.3.4', date: '2026-12-16',
+    items: [
+      'Ouverture par Face ID : menu ☰ → Mon code → « Activer Face ID » (code actuel demandé une fois). L\'appli propose ensuite Face ID dès l\'écran du code ; le code reste utilisable en secours. Nécessite iOS 18',
+      'Face ID est gardé sur ce téléphone seulement et se désactive automatiquement au changement ou au renouvellement du code (à réactiver ensuite)',
+    ],
+  },
+  {
     v: '2.3.3', date: '2026-12-16',
     items: [
       'Code service sécurisé : l\'administrateur peut générer un code de 12 caractères vraiment aléatoire (majuscules, minuscules, chiffres et signes, sans caractères qui se confondent), affiché une seule fois par groupes de 4 pour être dicté ou recopié. Un nouveau code service fait désormais au moins 12 caractères',

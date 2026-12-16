@@ -199,11 +199,59 @@ $('#pinForm').addEventListener('submit', async e => {
   if (await pinCheck(ui.me, a)) {
     Guard.ok('pin'); err.textContent = '';
     if (!hadRec && gradeUser(ui.me)) { gInit(); gActivate(ui.me); }   // ancien code gradé partagé reconnu : ce téléphone est légitime
-    if (pinStale(ui.me, a)) { pin.mode = 'renew'; return pinUi(); }      // plus de 2 mois, ou ancien code (moins de 6 chiffres, ancienne empreinte)
+    if (pinStale(ui.me, a)) { pin.mode = 'renew'; bioDrop(ui.me); return pinUi(); }      // plus de 2 mois, ou ancien code (moins de 6 chiffres, ancienne empreinte)
     return pinOpened();
   }
   $('#pinIn').value = ''; err.textContent = Guard.fail('pin');
 });
+
+/* ---------- v2.3.4 : déverrouillage par Face ID (WebAuthn + PRF, comme CIF 2.0) ----------
+   Le téléphone crée une clé d'accès (passkey) liée à Face ID. Son extension PRF ne délivre un secret qu'après Face ID :
+   ce secret chiffre le code personnel, gardé sur cet appareil seulement. Le code reste utilisable en secours ;
+   à son renouvellement (tous les 2 mois), Face ID est à réactiver. */
+const BIO_KEY = 'planningOp.bio';
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const bioName = () => IS_IOS ? 'Face ID' : 'la biométrie';
+const bioAll = () => { try { return JSON.parse(lsGet(BIO_KEY) || '{}'); } catch (e) { return {}; } };
+const bioRec = id => bioAll()[id] || null;
+const bioDrop = id => { const a = bioAll(); if (a[id]) { delete a[id]; lsSet(BIO_KEY, JSON.stringify(a)); } };
+async function bioAvailable() { try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; } }
+const prfKey = out => crypto.subtle.importKey('raw', out, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+async function prfGet(credId, salt) {
+  const cred = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, userVerification: 'required', timeout: 60000,
+    allowCredentials: [{ type: 'public-key', id: credId }], extensions: { prf: { eval: { first: salt } } } } });
+  const out = cred.getClientExtensionResults()?.prf?.results?.first; if (!out) throw new Error('noprf'); return out;
+}
+async function bioEnable(id, code) {
+  if (!await bioAvailable()) throw new Error('Biométrie non disponible sur cet appareil');
+  const salt = crypto.getRandomValues(new Uint8Array(32));
+  const cred = await navigator.credentials.create({ publicKey: { rp: { name: 'SERVICE 2.0', id: location.hostname }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: `SERVICE 2.0 · ${id}`, displayName: `SERVICE 2.0 · ${id}` },
+    challenge: crypto.getRandomValues(new Uint8Array(32)), timeout: 60000, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' }, extensions: { prf: { eval: { first: salt } } } } });
+  const ext = cred.getClientExtensionResults()?.prf; if (ext && ext.enabled === false) throw new Error('noprf');
+  const credId = new Uint8Array(cred.rawId), out = ext?.results?.first || await prfGet(credId, salt);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await prfKey(out), new TextEncoder().encode(code)));
+  const a = bioAll(); a[id] = { c: bytesToB64(credId), s: bytesToB64(salt), iv: bytesToB64(iv), d: bytesToB64(ct) }; lsSet(BIO_KEY, JSON.stringify(a));
+}
+let bioBusy = false;
+async function bioUnlock(auto) {
+  const r = bioRec(ui.me); if (!r || bioBusy || pin.mode !== 'check' || $('#pin').classList.contains('hidden')) return;
+  bioBusy = true;
+  try {
+    const out = await prfGet(b64ToBytes(r.c), b64ToBytes(r.s));
+    const code = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(r.iv) }, await prfKey(out), b64ToBytes(r.d)));
+    if (!await pinCheck(ui.me, code)) { bioDrop(ui.me); bioUi(); $('#pinErr').textContent = `${bioName()} désactivé (code changé) : saisis ton code.`; return; }
+    Guard.ok('pin'); $('#pinErr').textContent = '';
+    if (pinStale(ui.me, code)) { pin.mode = 'renew'; bioDrop(ui.me); bioUi(); return pinUi(); }
+    pinOpened();
+  } catch (e) {
+    if (!auto && e.name !== 'NotAllowedError' && e.name !== 'AbortError') $('#pinErr').textContent = `${bioName()} indisponible : saisis ton code.`;
+  } finally { bioBusy = false; }
+}
+function bioUi() { const on = pin.mode === 'check' && !!bioRec(ui.me); $('#bioBtn').classList.toggle('hidden', !on); $('#bioLbl').textContent = IS_IOS ? 'Ouvrir avec Face ID' : 'Ouvrir avec la biométrie'; return on; }
+$('#bioBtn').addEventListener('click', () => bioUnlock(false));
+{ const _g = pinGate; pinGate = async function (...a) { const r = await _g.apply(this, a); if (!$('#pin').classList.contains('hidden') && bioUi()) setTimeout(() => bioUnlock(true), 300); return r; }; }
 $('#pinHelp').addEventListener('click', () => {
   $('#pinErr').textContent = 'Code oublié : demande à un gradé de le réinitialiser (Réglages → Effectif → touche ton indicatif). Tu en choisiras un nouveau.';
 });
@@ -233,8 +281,21 @@ Object.assign(ACTIONS, {
       <label class="f">Nouveau code (6 chiffres minimum)<input type="password" id="mpNew" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
       <label class="f">Confirmer<input type="password" id="mpNew2" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
       <p class="hint">Gardé uniquement sur cet appareil. À changer tous les 2 mois.${gradeUser(ui.me) ? ' Il ouvre aussi le mode gradé.' : ''}</p>
-      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="mypinsave">Enregistrer</button></div>`);
+      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="mypinsave">Enregistrer</button></div>
+      <h3 style="margin-top:22px">${bioName()}</h3>
+      <p class="hint">${bioRec(ui.me) ? `L'appli s'ouvre avec ${bioName()}. Ton code reste utilisable en secours.` : `Ouvre l'appli avec ${bioName()} au lieu de taper ton code (iOS 18 ou Android récent). Saisis ton code actuel ci-dessus, puis active.`}</p>
+      <div class="actions" style="justify-content:flex-start">${bioRec(ui.me) ? `<button class="btn danger" data-act="biooff">Désactiver ${bioName()}</button>` : `<button class="btn primary" data-act="bioon">Activer ${bioName()}</button>`}</div>`);
   },
+  async bioon() {
+    const code = ($('#mpOld').value || '').trim();
+    if (!code) return toast('Saisis d\'abord ton code actuel');
+    if (Guard.wait('pin')) return toast(Guard.blocked('pin'));
+    if (!await pinCheck(ui.me, code)) return toast(Guard.fail('pin', 'Code actuel incorrect'));
+    Guard.ok('pin');
+    try { await bioEnable(ui.me, code); closeModal(); toast(IS_IOS ? 'Face ID activé : l\'appli s\'ouvrira avec ton visage' : 'Biométrie activée'); }
+    catch (e) { toast(e.name === 'NotAllowedError' || e.name === 'AbortError' ? 'Activation annulée' : e.message === 'noprf' ? 'Appareil non compatible (iOS 18 ou Android récent requis)' : 'Activation impossible : ' + (e.message || e.name)); }
+  },
+  biooff() { bioDrop(ui.me); closeModal(); toast(IS_IOS ? 'Face ID désactivé' : 'Biométrie désactivée'); },
   async mypinsave() {
     const has = hasPin(ui.me), a = $('#mpNew').value.trim();
     if (has && Guard.wait('pin')) return toast(Guard.blocked('pin'));
@@ -243,7 +304,8 @@ Object.assign(ACTIONS, {
     if (!PIN_RE.test(a)) return toast('6 chiffres minimum');
     if (a !== $('#mpNew2').value.trim()) return toast('Les deux codes sont différents');
     if (has && await pinCheck(ui.me, a)) return toast('Le nouveau code doit être différent de l\'ancien');
-    await savePin(ui.me, a); closeModal(); render(); toast('Code personnel modifié');
+    const hadBio = !!bioRec(ui.me); bioDrop(ui.me);
+    await savePin(ui.me, a); closeModal(); render(); toast(hadBio ? `Code personnel modifié — réactive ${bioName()} (Mon code)` : 'Code personnel modifié');
   },
   svcgen() {
     const c = svcGenerate(); $('#svcNew').value = c; $('#svcNew2').value = c;
