@@ -1,6 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.4.0', date: '2026-12-16',
+    items: [
+      'Mon planning : « Mon prochain service » en tête (vacation, horaires, binôme, repos d\'ici là), la semaine sur une ligne (toucher un jour pour le détail, 4 semaines), « Mes demandes » (RC ou échange, bourse, souhaits) avec l\'état des demandes en cours, compteurs CA / RC compacts',
+      'Opérationnel : bascule Jour / Semaine. Vue Jour (par défaut sur le téléphone des agents) : une journée lisible, qu\'on fait défiler en glissant le doigt. Vue Semaine : ouverte sur la colonne du jour, surlignée',
+      'Ton indicatif en or partout ; toucher un collègue affiche toute sa semaine',
+      'En-tête allégé (le + rejoint « Mes demandes »), bandeau d\'état réduit à « ● à jour à … »',
+    ],
+  },
+  {
     v: '2.3.7', date: '2026-12-16',
     items: [
       'Guide de démarrage : trois écrans à la première ouverture (ce que fait l\'appli, les 3 clés, les bons réflexes), même présentation que dans CIF 2.0. À revoir dans menu ☰ › Application › Guide de démarrage',

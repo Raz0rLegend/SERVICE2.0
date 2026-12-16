@@ -260,8 +260,8 @@ const Sync = {
     const t = this.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     b.className = 'banner' + (st === 'ok' || st === 'read' ? ' ok' : st === 'err' ? ' err' : '');
     b.textContent = {
-      ok: `Données partagées chiffrées · à jour à ${t}${this.lastBy ? ' · dernière modif. ' + this.lastBy : ''}`,
-      read: `Données partagées chiffrées · à jour à ${t}`,
+      ok: `● à jour à ${t}${this.lastBy && isGrade() ? ' · modif. ' + this.lastBy : ''}`,   /* v2.4.0 : bandeau réduit */
+      read: `● à jour à ${t}`,
       envoi: 'Enregistrement en cours…',
       err: `Synchronisation impossible (${detail || 'erreur'}) — modifications gardées sur cet appareil`,
       local: 'Mode local — données sur cet appareil uniquement',

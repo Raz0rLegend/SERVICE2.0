@@ -13,9 +13,9 @@ Onboard.setup({
     { icon: 'cal', title: 'Bienvenue dans SERVICE 2.0',
       lead: 'Le planning opérationnel du service, toujours à jour dans ta poche.',
       rows: [
-        { icon: 'cal', t: 'Opérationnel', d: 'Qui tient quelle vacation, jour par jour, pour toute la semaine.' },
-        { icon: 'user', t: 'Mon planning', d: 'Tes services, tes repos, ton binôme en PS.' },
-        { icon: 'menu', t: 'Menu ☰', d: 'Demandes de repos et d\'échange, bourse aux échanges, souhaits, feuille de service.' },
+        { icon: 'cal', t: 'Opérationnel', d: 'Qui tient quelle vacation : **jour par jour** (glisse le doigt pour changer de jour) ou la semaine entière. Ton indicatif est **en or**.' },
+        { icon: 'user', t: 'Mon planning', d: 'Ton **prochain service**, ta semaine, et **tes demandes** : RC ou échange, bourse, souhaits de repos.' },
+        { icon: 'menu', t: 'Menu ☰', d: 'Feuille de service, campagnes, diffusions de recherche, ton code et Face ID.' },
       ] },
     { icon: 'key', title: 'Trois clés pour entrer', numbered: true,
       lead: 'À saisir **une seule fois** sur ce téléphone.',

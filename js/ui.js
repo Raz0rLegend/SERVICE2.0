@@ -535,9 +535,11 @@ function openEdit(id, d) {
   const W = ui.week, wk = state.weeks[W], date = E.addDays(W, d), k = E.key(id, date);
   const cur = wk.cells[id][d], L = state.locks[k], ed = state.edits[k];
   if (!isGrade()) {
-    const hr = E.hoursFor(state, id, W, cur);
-    openModal(`<h3>${esc(idNom(id))} — ${dayLabel(W, d)}</h3><p><b>${cur}</b>${hr ? ` · ${hr.start}–${hr.end}` : ''}</p>
-      ${L ? `<p class="hint">Demande verrouillée${L.motif ? ' : ' + esc(L.motif) : ''}</p>` : ''}
+    /* v2.4.0 : toucher un indicatif montre toute sa semaine (le jour touché en gras) */
+    const row = wk.cells[id] || [];
+    openModal(`<h3>${esc(idNom(id))} — semaine du ${dm(W)}</h3><ul class="list daylist">${row.map((c, i) => { const hr = E.hoursFor(state, id, W, c);
+      return `<li${i === d ? ' style="font-weight:700"' : ''}><span>${dayLabel(W, i)}<br><small>${esc(vacLabel(c))}${hr && !E.vacOf(state, c) ? ` · ${hr.start}–${hr.end}` : ''}</small></span><span class="code ${catClass(c)}">${esc(codeLabel(c))}</span></li>`; }).join('')}</ul>
+      ${L ? `<p class="hint">${dayLabel(W, d)} : demande verrouillée${L.motif ? ' — ' + esc(L.motif) : ''}</p>` : ''}
       <div class="actions"><button class="btn" data-act="close">Fermer</button></div>`);
     return;
   }
