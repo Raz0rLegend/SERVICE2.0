@@ -100,7 +100,7 @@ function renderDrawer() {
   if (ui.me || isGrade()) mine += `<button class="ditem" data-act="matetog">${ico('duo')}<span>Mon planning : binôme en PS</span><span class="tagv">${showMate() ? 'affiché' : 'masqué'}</span></button>`;
   if (ui.me) mine += it('mypin', 'key', 'Mon code et Face ID');
   if (mine) h += '<div class="dsect">Mon compte</div>' + mine;
-  let app = it('checkupd', 'refresh', 'Rechercher une mise à jour') + go('about', 'info', 'Nouveautés', 'v' + esc(VERSION));
+  let app = it('guide', 'info', 'Guide de démarrage') + it('checkupd', 'refresh', 'Rechercher une mise à jour') + go('about', 'info', 'Nouveautés', 'v' + esc(VERSION));
   app += devMode ? go('dev', 'code', 'Mode développeur', 'actif') : it('devon', 'code', 'Mode développeur', '', 'dev');
   h += drawerFold('Application', app);
   $('#drawerBody').innerHTML = h;

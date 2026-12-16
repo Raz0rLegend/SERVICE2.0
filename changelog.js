@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.3.7', date: '2026-12-16',
+    items: [
+      'Guide de démarrage : trois écrans à la première ouverture (ce que fait l\'appli, les 3 clés, les bons réflexes), même présentation que dans CIF 2.0. À revoir dans menu ☰ › Application › Guide de démarrage',
+    ],
+  },
+  {
     v: '2.3.6', date: '2026-12-16',
     items: [
       'Mêmes repères que CIF 2.0 : titre sur une ligne dans l\'en-tête, connexion gradés rangée en tête du menu ☰',
