@@ -67,8 +67,48 @@ function viewSvc() {
     <label class="f">${Crypt.code ? 'Nouveau code service' : 'Code service'}<input type="password" id="svcNew" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
     <label class="f">Confirmer<input type="password" id="svcNew2" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
     <button class="btn primary wide" data-act="svcsave">${Crypt.code ? 'Changer le code et rechiffrer' : 'Définir le code'}</button>
-    <p class="hint">Changer le code rechiffre les données : tous les autres téléphones devront saisir le nouveau code, et les gradés afficher le nouveau QR code d'accès. Un nouveau code doit faire au moins 12 caractères ; le plus sûr est de le générer ici.</p></div>`;
+    <p class="hint">Changer le code rechiffre les données : tous les autres téléphones devront saisir le nouveau code, et les gradés afficher le nouveau QR code d'accès. Un nouveau code doit faire au moins 12 caractères ; le plus sûr est de le générer ici.</p></div>
+  ${Crypt.code ? `<div class="card"><h2>Fichiers chiffrés avec un ancien code</h2>
+    <p class="hint">Répertoire des infractions, photos des diffusions, stationnements abusifs et leurs photos : chacun est un fichier chiffré à part dans le dépôt. Si un changement de code ne les a pas tous rechiffrés, CIF 2.0 ne peut plus les ouvrir (« code service changé ? »).</p>
+    <button class="btn wide" data-act="rkscan">Vérifier les fichiers</button>
+    <div id="rkBox"></div></div>` : ''}`;
 }
+/* v2.3.5 — Rechiffrement de tous les fichiers chiffrés du dépôt privé (pas seulement le planning).
+   Chaque fichier garde sa version de chiffrement (v1 ou v2) : seule la clé change. Les fichiers déjà lisibles avec le code
+   actuel ne sont pas touchés. Intitulés d'enregistrement sans contenu. */
+const Rekey = {
+  async list() {
+    const r = await Sync.api(`git/trees/${REPO.branch}?recursive=1`); if (!r.ok) throw new Error('liste des fichiers illisible (HTTP ' + r.status + ')');
+    return ((await r.json()).tree || []).filter(t => t.type === 'blob' && /\.json$/.test(t.path) && t.path !== REPO.path);
+  },
+  async open(doc, keys) {   /* → octets en clair, ou null si aucune de ces clés n'ouvre le fichier */
+    for (const v of [doc.v === 2 ? 2 : 1, doc.v === 2 ? 1 : 2]) { const k = keys && keys[v]; if (!k) continue;
+      try { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv) }, k, b64ToBytes([].concat(doc.ct).join('')))); } catch (e) {} }
+    return null;
+  },
+  /* oldSets : jeux de clés {1,2} des anciens codes. Rend {ok, deja, reste, err} ; prog(n, total) pour l'affichage */
+  async run(oldSets, prog) {
+    const files = await this.list(), res = { ok: 0, deja: 0, reste: [], err: 0, total: 0 };
+    let i = 0;
+    for (const f of files) {
+      i++; prog && prog(i, files.length);
+      let doc; try { const t = await repoGet(f.path); doc = t && JSON.parse(t); } catch (e) { res.err++; continue; }
+      if (!doc || !doc.enc || !doc.iv || !doc.ct) continue;
+      res.total++;
+      if (await this.open(doc, Crypt.keys)) { res.deja++; continue; }
+      let pt = null; for (const ks of oldSets || []) { pt = await this.open(doc, ks); if (pt) break; }
+      if (!pt) { res.reste.push(f.path); continue; }
+      const v = doc.v === 2 ? 2 : 1, iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, Crypt.keys[v], pt));
+      const nd = Object.assign({}, doc, { iv: bytesToB64(iv), ct: bytesToB64(ct) });
+      const put = await Sync.api(`contents/${f.path}`, { method: 'PUT', body: JSON.stringify({ message: `Rechiffrement avec le code service actuel — ${by()}`, content: b64enc(JSON.stringify(nd)), sha: f.sha, branch: REPO.branch }) });
+      if (put.ok) res.ok++; else res.err++;
+    }
+    return res;
+  },
+  label: p => /^infractions/.test(p) ? 'répertoire des infractions' : /^abusifs/.test(p) ? 'liste des stationnements abusifs' : /^abus\//.test(p) ? 'photo de stationnement abusif' : /^diff\//.test(p) ? 'photo de diffusion' : p,
+  sum(paths) { const c = {}; paths.forEach(p => { const l = this.label(p); c[l] = (c[l] || 0) + 1; }); return Object.entries(c).map(([l, n]) => n > 1 ? `${n} × ${l}` : l).join(', '); },
+};
 /* v2.3.3 : code service vraiment aléatoire — 12 caractères tirés par le générateur cryptographique du téléphone, au moins 2 majuscules,
    2 minuscules, 2 chiffres et 1 signe, sans les caractères qui se confondent (0 O o, 1 l I, 5 S…). Environ 70 bits : hors de portée
    d'un essai systématique, même avec de gros moyens. */
@@ -322,9 +362,39 @@ Object.assign(ACTIONS, {
     if (/\s/.test(a)) return toast('Pas d\'espace dans le code service');
     if (a !== b) return toast('Les deux codes diffèrent');
     if (Crypt.code && !confirm('Changer le code service ? Tous les téléphones devront saisir le nouveau code.')) return;
+    const old = Crypt.code ? Object.assign({}, Crypt.keys) : null;
     await Crypt.set(a); if (Sync.token) await saveToken(Sync.token);
     E.log(state, by(), 'Code service', 'Code service défini / modifié');
     ui.svcGen = null; commit('Code service modifié — données rechiffrées'); render(); toast('Code service enregistré');
+    /* v2.3.5 : les autres fichiers chiffrés (infractions, photos, stationnements abusifs) suivent le nouveau code */
+    if (old && Sync.tk()) {
+      try { const r = await Rekey.run([old], (n, t) => toast(`Rechiffrement des fichiers… ${n}/${t}`));
+        toast(r.reste.length || r.err ? `Rechiffrement : ${r.ok} fichier(s) faits, ${r.reste.length + r.err} en échec — Code service › Vérifier les fichiers` : `Code service enregistré — ${r.ok} fichier(s) rechiffré(s)`); }
+      catch (e) { toast('Rechiffrement des fichiers interrompu : ' + e.message + ' — Code service › Vérifier les fichiers'); }
+    }
+  },
+  async rkscan() {
+    const box = $('#rkBox'); if (!Sync.tk()) return toast('Jeton d\'accès manquant sur ce téléphone');
+    box.innerHTML = '<p class="hint">Vérification…</p>';
+    try { const r = await Rekey.run([], (n, t) => { box.innerHTML = `<p class="hint">Vérification… ${n}/${t}</p>`; });
+      ui.rkLeft = r.reste;
+      box.innerHTML = !r.reste.length ? `<p class="hint"><b>Tout est lisible</b> avec le code actuel (${r.deja} fichier(s) chiffré(s)).</p>`
+        : `<p class="hint"><b>${r.reste.length} fichier(s) illisible(s)</b> avec le code actuel : ${esc(Rekey.sum(r.reste))}.</p>
+          <p class="hint">Saisis le ou les anciens codes service (séparés par un espace si plusieurs). Ils servent seulement à ouvrir ces fichiers pour les rechiffrer avec le code actuel, et ne sont pas gardés.</p>
+          <label class="f">Ancien(s) code(s) service<input type="password" id="rkOld" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
+          <button class="btn primary wide" data-act="rkfix">Rechiffrer avec le code actuel</button>`;
+    } catch (e) { box.innerHTML = `<p class="hint">Vérification impossible : ${esc(e.message)}</p>`; }
+  },
+  async rkfix() {
+    const box = $('#rkBox'), codes = ($('#rkOld')?.value || '').split(/\s+/).filter(Boolean);
+    if (!codes.length) return toast('Saisis au moins un ancien code');
+    box.innerHTML = '<p class="hint">Préparation des clés (quelques secondes par code)…</p>';
+    const sets = []; for (const c of codes) sets.push({ 1: await Crypt.derive(c, 1), 2: await Crypt.derive(c, 2) });
+    try { const r = await Rekey.run(sets, (n, t) => { box.innerHTML = `<p class="hint">Rechiffrement… ${n}/${t}</p>`; });
+      box.innerHTML = `<p class="hint"><b>${r.ok} fichier(s) rechiffré(s)</b> avec le code actuel.${r.reste.length ? ` Encore illisible(s) : ${esc(Rekey.sum(r.reste))} — essaie un autre ancien code.` : ' Tout est de nouveau lisible.'}${r.err ? ` ${r.err} envoi(s) en échec : relance.` : ''}</p>
+        ${r.reste.length || r.err ? '<button class="btn wide" data-act="rkscan">Vérifier à nouveau</button>' : ''}`;
+      E.log(state, by(), 'Code service', `Fichiers rechiffrés avec le code actuel (${r.ok})`); commit('Fichiers rechiffrés avec le code service actuel');
+    } catch (e) { box.innerHTML = `<p class="hint">Rechiffrement interrompu : ${esc(e.message)}</p>`; }
   },
   devon() {
     closeMenu();

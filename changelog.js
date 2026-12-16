@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.3.5', date: '2026-12-16',
+    items: [
+      'Changement du code service : tous les fichiers chiffrés du dépôt sont rechiffrés (répertoire des infractions, photos des diffusions, stationnements abusifs et leurs photos), plus seulement le planning',
+      'Code service › « Vérifier les fichiers » : repère les fichiers restés chiffrés avec un ancien code et les rechiffre avec le code actuel, une fois le ou les anciens codes saisis (ils ne sont pas gardés)',
+    ],
+  },
+  {
     v: '2.3.4', date: '2026-12-16',
     items: [
       'Ouverture par Face ID : menu ☰ → Mon code → « Activer Face ID » (code actuel demandé une fois). L\'appli propose ensuite Face ID dès l\'écran du code ; le code reste utilisable en secours. Nécessite iOS 18',
