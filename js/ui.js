@@ -31,8 +31,9 @@ function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
   const gaps = isGrade() ? gapsAhead() : [], nGap = gaps.reduce((a, g) => a + g.n, 0), ga = $('#gapAlert');
   ga.hidden = !nGap;
-  if (nGap) ga.innerHTML = `<b>${nGap} poste${nGap > 1 ? 's' : ''} non pourvu${nGap > 1 ? 's' : ''}</b><span>${gaps.slice(0, 4).map(g => `sem. ${dm(g.W)} : ${g.n}`).join(' · ')}${gaps.length > 4 ? ' …' : ''}</span><i>Voir ›</i>`;
-  $('#opsN').textContent = nGap > 99 ? '99+' : nGap; $('#opsN').hidden = !nGap;
+  if (nGap) { const g0 = gaps[0], x = g0.days[0];
+    ga.innerHTML = `<b>${nGap} poste${nGap > 1 ? 's' : ''} non pourvu${nGap > 1 ? 's' : ''} · ${dayLabel(g0.W, x.d)} ${esc([...new Set(x.list)].map(codeLabel).join(', '))}${nGap > x.list.length ? ' …' : ''}</b><i>Voir ›</i>`; }
+  $('#opsN').hidden = true;   // v2.5.0 : le compteur est sur l'onglet Gestion
   const W = ui.week, m = E.morningGroup(state, W);
   $('#weekLabel').textContent = `Semaine du ${dmy(W)}`;
   $('#weekSub').textContent = `Matin : groupe ${m} · Après-midi : groupe ${m === 'A' ? 'B' : 'A'}`;
@@ -78,27 +79,33 @@ function renderDrawer() {
   const it = (act, icon, label, extra, cls) => `<button class="ditem ${cls || ''}" data-act="${act}"${extra || ''}>${ico(icon)}<span>${label}</span></button>`;
   const go = (p, icon, label, tag) => `<button class="ditem" data-act="go" data-p="${p}">${ico(icon)}<span>${label}</span>${tag ? `<span class="tagv">${tag}</span>` : ''}</button>`;
   let h = `<div class="dhead"><img src="logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt=""><div><b>SERVICE 2.0</b><small>${isGrade() ? esc(by()) + ' · gradé' + (isAdmin() ? ' (admin)' : '') : 'Consultation'}</small></div></div>`;
-  h += isGrade() ? it('logout', 'logout', 'Déconnexion') : it('user', 'login', 'Connexion gradés');
+  if (!isGrade()) h += it('user', 'login', 'Connexion gradés');
+  /* v2.5.0 : côté gradé, ce qui se traite (demandes, maladies, congés, urgences, campagnes, brouillon) est dans l'onglet
+     Gestion ; le menu garde le QR code, les outils, l'administration (repliée) et le compte. */
+  const TAB = ['notifs', 'maladie', 'conges', 'urgence', 'campagnes', 'brouillon'], ADM = ['reglages', 'svc', 'import', 'vacprov', 'demandes'];
+  const tools = [], adm = {}, gk = (p, icon, label, tag) => { if (TAB.includes(p)) return ''; const x = go(p, icon, label, tag); if (ADM.includes(p)) adm[p] = x; else tools.push([p, x]); return ''; };
   if (isGrade()) {
     // v2.2.2 : QR code d'accès des agents, en évidence en tête du menu des gradés
     h += `<button class="ditem dqr" data-act="tkqr"${Sync.token && Crypt.code ? '' : ' disabled'}>${ico('qr')}<span>QR code d'accès<small>à faire scanner par un agent</small></span></button>`;
-    h += '<div class="dsect">Gestion</div>';
-    h += go('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
-    h += go('urgence', 'alert', 'Services d\'urgence / CHPG', (state.urgents || []).filter(u => E.uEnd(u) >= E.todayISO()).length || '');
-    h += go('maladie', 'sick', 'Maladies / AT', (state.sick || []).filter(x => x.code !== 'CA' && (!x.to || x.to >= E.todayISO())).length || '');
-    h += go('conges', 'sun', 'Congés (CA)', (state.sick || []).filter(x => x.code === 'CA' && x.to >= E.todayISO()).length || '');
-    h += go('histo', 'clock', 'Historique des modifications');
-    h += go('reglages', 'gear', 'Réglages');
-    HOOKS.drawerGestion.forEach(f => { h += f(go) || ''; });
-    if (isAdmin()) h += go('svc', 'key', 'Code service', Crypt.code ? 'défini' : 'à définir');
+    gk('histo', 'clock', 'Historique des modifications');
+    gk('reglages', 'gear', 'Réglages');
+    gk('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
+    HOOKS.drawerGestion.forEach(f => f(gk));
+    HOOKS.drawerAll.forEach(f => f(gk));
+    if (isAdmin()) gk('svc', 'key', 'Code service', Crypt.code ? 'défini' : 'à définir');
+    const ORD = ['feuille', 'diffusions', 'equite', 'histo', 'bourse', 'archives'];
+    tools.sort((x, y) => (ORD.indexOf(x[0]) + 1 || 99) - (ORD.indexOf(y[0]) + 1 || 99));
+    h += '<div class="dsect">Outils</div>' + tools.map(x => x[1]).join('');
+    h += drawerFold('Administration', ['reglages', 'svc', 'vacprov', 'demandes', 'import'].map(p => adm[p] || '').join(''));
+  } else {
+    if (ui.me) { h += go('newreq', 'plus', 'Faire une demande (RC, échange)'); h += go('notifs', 'bell', 'Notifications', notifCount() || ''); }
+    HOOKS.drawerAll.forEach(f => { h += f(go) || ''; });
   }
-  if (isGrade()) h += go('notifs', 'bell', 'Demandes des agents', notifCount() || '');
-  else if (ui.me) { h += go('newreq', 'plus', 'Faire une demande (RC, échange)'); h += go('notifs', 'bell', 'Notifications', notifCount() || ''); }
-  HOOKS.drawerAll.forEach(f => { h += f(go) || ''; });
   /* v2.3.6 : mêmes repères que CIF 2.0 — « Mon compte » toujours visible, « Application » repliable (fermée par défaut) */
   let mine = '';
   if (ui.me || isGrade()) mine += `<button class="ditem" data-act="matetog">${ico('duo')}<span>Mon planning : binôme en PS</span><span class="tagv">${showMate() ? 'affiché' : 'masqué'}</span></button>`;
   if (ui.me) mine += it('mypin', 'key', 'Mon code et Face ID');
+  if (isGrade()) mine += it('logout', 'logout', 'Déconnexion');
   if (mine) h += '<div class="dsect">Mon compte</div>' + mine;
   let app = it('guide', 'info', 'Guide de démarrage') + it('checkupd', 'refresh', 'Rechercher une mise à jour') + go('about', 'info', 'Nouveautés', 'v' + esc(VERSION));
   app += devMode ? go('dev', 'code', 'Mode développeur', 'actif') : it('devon', 'code', 'Mode développeur', '', 'dev');
@@ -322,18 +329,10 @@ function viewOps() {
   const fg = [0, 1, 2, 3, 4, 5, 6].map(d => (state.settings.femCover === false ? [] : E.femGaps(state, W, d)));
   const fgTxt = g => g.map(x => `${hm(x.from)} – ${hm(x.to)}`).join(', ');
   const noFem = (v, d) => { const x = E.vacOf(state, v); return !!x && x.start && fg[d].some(g => x.start < g.to && (x.end < x.start ? '24:00' : x.end) > g.from); };
-  if (isGrade() && nU) {
-    h += `<div class="gapcard"><div class="gh">${nU} poste${nU > 1 ? 's' : ''} non pourvu${nU > 1 ? 's' : ''} cette semaine</div>
-      <ul>${cov.map((c, d) => c.unfilled.length ? `<li><b>${dayLabel(W, d)}</b> ${[...new Set(c.unfilled)].map(v => { const k = c.unfilled.filter(x => x === v).length; return `<span>${esc(codeLabel(v))}${k > 1 ? ' ×' + k : ''}</span>`; }).join('')}</li>` : '').join('')}</ul>
-      <div class="actions"><button class="tb" data-act="gapshow">Voir dans le tableau</button></div></div>`;
-  }
-  if (isGrade() && fg.some(g => g.length)) {
-    h += `<div class="gapcard femcard"><div class="gh">♀︎ Pas de femme de service ${fg.filter(g => g.length).length > 1 ? 'certains jours' : 'un jour'} de la semaine</div>
-      <ul>${fg.map((g, d) => g.length ? `<li><b>${dayLabel(W, d)}</b> <span>${fgTxt(g)}</span></li>` : '').join('')}</ul>
-      <p class="hint" style="margin:4px 0 0">Les vacations de ce créneau sont encadrées en rose dans le tableau. Échange une fille sur l'une d'elles, ou rappelle une fille au repos.</p></div>`;
-  }
-  h += legend() + `<div class="meta">Généré par ${esc(wk.by)} le ${fmtDT(wk.generatedAt)}</div>`;
-  if (isGrade()) h += `<div class="toolbar">${nU ? '<button class="tb blue" data-act="fillgaps"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Compléter</span></button>' : ''}${guardBtn('gen', 'Régénérer')}${guardBtn('gen4', '4 semaines')}${guardBtn('delweek', 'Supprimer')}</div>`;
+  /* v2.5.0 : les cartes « postes non pourvus », « femme de service », la ligne « Généré par » et les boutons
+     Compléter / Régénérer / 4 semaines / Supprimer sont passés dans l'onglet Gestion : le tableau prend toute la place.
+     Il reste une seule ligne d'alerte (#gapAlert) au-dessus de la semaine. */
+  h += legend();
   h += '<div class="tablewrap"><table class="grid"><thead><tr><th class="sticky">Vacation</th>';
   for (let d = 0; d < 7; d++) {
     const c = cov[d];

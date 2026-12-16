@@ -1,6 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.5.0', date: '2026-12-16',
+    items: [
+      'Gradés : nouvel onglet « Gestion ». En haut, ce qui attend une décision (demandes des agents, postes non pourvus, femme de service, brouillon) ; puis l\'état des 5 prochaines semaines avec Générer, Compléter, Régénérer, Supprimer ; puis maladies, congés, urgences et campagnes',
+      'Opérationnel (gradés) : une seule ligne d\'alerte, le tableau prend toute la place (les boutons de génération sont dans Gestion)',
+      'Menu ☰ des gradés raccourci : QR code, outils, Administration repliée (réglages, code service, vacations ajoutées, demandes verrouillées, import), Mon compte',
+      'Réglages rangés sous 4 thèmes (effectif, règles du planning, accès et sécurité, données), avec une ligne d\'explication par rubrique',
+    ],
+  },
+  {
     v: '2.4.0', date: '2026-12-16',
     items: [
       'Mon planning : « Mon prochain service » en tête (vacation, horaires, binôme, repos d\'ici là), la semaine sur une ligne (toucher un jour pour le détail, 4 semaines), « Mes demandes » (RC ou échange, bourse, souhaits) avec l\'état des demandes en cours, compteurs CA / RC compacts',
