@@ -1,6 +1,14 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.3.6', date: '2026-12-16',
+    items: [
+      'Mêmes repères que CIF 2.0 : titre sur une ligne dans l\'en-tête, connexion gradés rangée en tête du menu ☰',
+      'Menu ☰ : rubrique « Mon compte » (binôme, code et Face ID), rubrique « Application » repliable comme dans CIF ; « Changelog » devient « Nouveautés »',
+      'Écran du code : texte d\'aide des champs lisible (plus espacé lettre par lettre)',
+    ],
+  },
+  {
     v: '2.3.5', date: '2026-12-16',
     items: [
       'Changement du code service : tous les fichiers chiffrés du dépôt sont rechiffrés (répertoire des infractions, photos des diffusions, stationnements abusifs et leurs photos), plus seulement le planning',

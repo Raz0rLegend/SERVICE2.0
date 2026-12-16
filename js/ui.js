@@ -95,15 +95,28 @@ function renderDrawer() {
   if (isGrade()) h += go('notifs', 'bell', 'Demandes des agents', notifCount() || '');
   else if (ui.me) { h += go('newreq', 'plus', 'Faire une demande (RC, échange)'); h += go('notifs', 'bell', 'Notifications', notifCount() || ''); }
   HOOKS.drawerAll.forEach(f => { h += f(go) || ''; });
-  h += '<div class="dsect">Application</div>';
-  if (ui.me || isGrade()) h += `<button class="ditem" data-act="matetog">${ico('duo')}<span>Mon planning : binôme en PS</span><span class="tagv">${showMate() ? 'affiché' : 'masqué'}</span></button>`;
-  h += `<button class="ditem" data-act="theme">${ico('sun')}<span>Affichage jour / nuit</span><span class="tagv">${Theme.label()}</span></button>`;
-  if (ui.me) h += it('mypin', 'key', 'Changer mon code personnel');
-  h += it('checkupd', 'refresh', 'Rechercher une mise à jour');
-  h += go('about', 'info', 'Changelog', 'v' + esc(VERSION));
-  h += devMode ? go('dev', 'code', 'Mode développeur', 'actif') : it('devon', 'code', 'Mode développeur', '', 'dev');
+  /* v2.3.6 : mêmes repères que CIF 2.0 — « Mon compte » toujours visible, « Application » repliable (fermée par défaut) */
+  let mine = '';
+  if (ui.me || isGrade()) mine += `<button class="ditem" data-act="matetog">${ico('duo')}<span>Mon planning : binôme en PS</span><span class="tagv">${showMate() ? 'affiché' : 'masqué'}</span></button>`;
+  if (ui.me) mine += it('mypin', 'key', 'Mon code et Face ID');
+  if (mine) h += '<div class="dsect">Mon compte</div>' + mine;
+  let app = it('checkupd', 'refresh', 'Rechercher une mise à jour') + go('about', 'info', 'Nouveautés', 'v' + esc(VERSION));
+  app += devMode ? go('dev', 'code', 'Mode développeur', 'actif') : it('devon', 'code', 'Mode développeur', '', 'dev');
+  h += drawerFold('Application', app);
   $('#drawerBody').innerHTML = h;
 }
+const FOLD_KEY = 'planningOp.menuFold';
+const foldAll = () => { try { return JSON.parse(lsGet(FOLD_KEY) || '{}') || {}; } catch (e) { return {}; } };
+function drawerFold(title, inner) {
+  const open = !!foldAll()[title];
+  return `<button class="dsect dfold${open ? ' open' : ''}" data-fold="${esc(title)}" aria-expanded="${open}"><span>${esc(title)}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button><div class="dfbody"${open ? '' : ' hidden'}>${inner}</div>`;
+}
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-fold]'); if (!f || !f.closest('#drawer')) return;
+  const b = f.nextElementSibling, open = b.hidden; b.hidden = !open; f.classList.toggle('open', open); f.setAttribute('aria-expanded', open);
+  const a = foldAll(); a[f.dataset.fold] = open; lsSet(FOLD_KEY, JSON.stringify(a));
+  if (open) setTimeout(() => b.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30);
+});
 function openMenu() { renderDrawer(); $('#drawer').classList.remove('hidden'); }
 function closeMenu() { $('#drawer').classList.add('hidden'); }
 

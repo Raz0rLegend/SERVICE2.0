@@ -437,3 +437,14 @@ html.jour .grid th.sticky.v-CS { background: linear-gradient(90deg, rgba(227,185
 /* v2.3.4 : déverrouillage par Face ID (même bleu que CIF 2.0) */
 #pin .btn.bio { display: flex; align-items: center; justify-content: center; gap: 10px; background: #1e6fe8; color: #fff; border-color: #1e6fe8; margin-top: 10px; }
 #pin .btn.bio.hidden { display: none; }
+
+/* v2.3.6 — mêmes repères que CIF 2.0 */
+#btnUser { display: none; }                                   /* connexion gradés : dans le menu ☰ (en tête) */
+.htitle h1 { white-space: nowrap; font-size: 19px; font-weight: 600; letter-spacing: 0; }
+.htitle #who { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dfold { display: flex; align-items: center; width: calc(100% - 20px); margin: 10px 10px 2px; padding: 8px; border: 0; background: none; border-radius: 10px; text-align: left; font-family: inherit; cursor: pointer; }
+.dfold:active { background: var(--card2); }
+.dfold svg { width: 16px; height: 16px; margin-left: auto; transition: transform .18s; }
+.dfold.open svg { transform: rotate(90deg); }
+.dfbody[hidden] { display: none; }
+.gate input::placeholder { letter-spacing: 0; }                /* comme CIF 2.0 : le texte d'aide n'est pas espacé, seule la saisie l'est */
