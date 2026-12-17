@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.6.1', date: '2026-12-17',
+    items: [
+      'Diffusions : badge « IA » sur une photo retravaillée par IA (défloutage, portrait reconstitué), cochée dans CIF : ressemblance indicative',
+    ],
+  },
+  {
     v: '2.6.0', date: '2026-12-17',
     items: [
       'Échange express (gradés) : toucher une case → « ⇄ Échanger avec un collègue » → toucher l\'autre agent du même jour : les deux positions basculent aussitôt (matin ⇄ après-midi, 5 h ⇄ 7 h…). « Annuler » reste 10 secondes dans le bandeau bleu',
