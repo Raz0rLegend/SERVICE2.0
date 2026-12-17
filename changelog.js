@@ -1,6 +1,16 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.6.0', date: '2026-12-17',
+    items: [
+      'Échange express (gradés) : toucher une case → « ⇄ Échanger avec un collègue » → toucher l\'autre agent du même jour : les deux positions basculent aussitôt (matin ⇄ après-midi, 5 h ⇄ 7 h…). « Annuler » reste 10 secondes dans le bandeau bleu',
+      'Appui long sur une case : passe directement en mode échange',
+      'Contrôles gardés : gradé seul sur une PS, repos entre deux services, demande verrouillée → avertissement et « Échanger quand même »',
+      'Une demande d\'échange des deux mêmes agents pour ce jour est validée du même coup',
+      'Agents : toucher sa propre case → « ⇄ Proposer un échange » → toucher le collègue : la demande part aux gradés',
+    ],
+  },
+  {
     v: '2.5.0', date: '2026-12-16',
     items: [
       'Gradés : nouvel onglet « Gestion ». En haut, ce qui attend une décision (demandes des agents, postes non pourvus, femme de service, brouillon) ; puis l\'état des 5 prochaines semaines avec Générer, Compléter, Régénérer, Supprimer ; puis maladies, congés, urgences et campagnes',
