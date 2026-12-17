@@ -259,7 +259,7 @@ function viewReglages() {
   h += fold('prio', 'Priorité des vacations', `${lkBtn('prio')}<p class="hint">1 = la plus recherchée du créneau. Les plus anciens sont servis en premier. Les gradés prennent CPM / CPAM (s'ils sont habilités) puis un PS chacun dans cet ordre ; les agents complètent les équipages et le reste. <b>Glisse une vacation</b> par sa poignée ⠿ (ou toute la ligne à la souris) pour la classer dans son créneau.</p><div class="vboard ${isLk('prio') ? 'is-locked' : ''}">${pv.replace(/<h3 class="sub">/g, '</div><div class="vcol"><h3 class="sub">').replace(/^<\/div>/, '')}</div></div>`, isLk('prio') ? 'Verrouillé' : '');
 
   h += fold('partage', `Accès aux données`, `
-    <p class="hint">Les données partagées sont dans un dépôt GitHub <b>privé</b> (SERVICE2.0-data), chiffrées avec le code service. Chaque téléphone a besoin du jeton d'accès : un gradé l'affiche en QR code, l'agent le scanne devant lui. Le QR est chiffré avec le code service : sans ce code, une photo du QR ne sert à rien. Ne le publie jamais (page de téléchargement, messagerie…).</p>
+    <p class="hint">Les données partagées sont dans un dépôt GitHub <b>privé</b> (SERVICE2.0-data), chiffrées avec le code maître. Chaque téléphone a besoin du jeton d'accès : un gradé l'affiche en QR code, l'agent le scanne devant lui. Le QR est chiffré avec le code maître : sans ce code, une photo du QR ne sert à rien. Ne le publie jamais (page de téléchargement, messagerie…).</p>
     <p class="hint">Pour faire scanner un agent : menu ☰ → <b>QR code d'accès</b>, en haut du menu.</p>
     ${isAdmin() ? `<h3 class="sub">Jeton GitHub (administrateur)</h3>
     <p class="hint">Jeton « fine-grained » limité au seul dépôt SERVICE2.0-data, droit « Contents : Read and write ». En cas de départ ou de téléphone perdu : crée un nouveau jeton, enregistre-le ici, supprime l'ancien sur GitHub, puis fais rescanner le QR à tous.</p>
@@ -756,7 +756,7 @@ Object.assign(ACTIONS, {
   async tkqr() {
     closeMenu();
     if (!Sync.token || !Crypt.code) return toast('Ce téléphone n\'a pas d\'accès à partager');
-    try { await QR.show(await QR.pack(Sync.token), 'QR code d\'accès', 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code service. Ne le photographie pas et ne l\'envoie pas.'); }
+    try { await QR.show(await QR.pack(Sync.token), 'QR code d\'accès', 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code maître. Ne le photographie pas et ne l\'envoie pas.'); }
     catch (e) { toast(e.message); }
   },
   async tksave() {
@@ -770,7 +770,7 @@ Object.assign(ACTIONS, {
       if (!perm.push) { toast('Jeton valide mais sans droit d\'écriture'); return; }
       const rem = await Sync.pull();
       if (rem) Sync.adopt(rem);
-      else if (!Crypt.code) { Sync.setStatus('err', 'code service à définir'); render(); return toast('Jeton OK. Définis maintenant le code service (menu ☰ → Code service).'); }
+      else if (!Crypt.code) { Sync.setStatus('err', 'code maître à définir'); render(); return toast('Jeton OK. Définis maintenant le code maître (menu ☰ → Code maître).'); }
       else { Sync.queue('Initialisation des données partagées'); }
       Sync.setStatus('ok'); render(); toast('Jeton enregistré : partage actif');
     } catch (e) { Sync.setStatus('err', e.message); toast('Jeton refusé (' + e.message + ')'); }

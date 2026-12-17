@@ -43,7 +43,7 @@ function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return n
 function lsSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
 function ssSet(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }
-// v2.1.8 : protection contre les essais de code (code personnel, code service, mode gradé, mode développeur).
+// v2.1.8 : protection contre les essais de code (code personnel, code maître, mode gradé, mode développeur).
 // 4 erreurs permises ; à la 5e blocage 1 min, puis 5 min, 15 min, 1 h et 3 h à chaque nouvelle erreur. Compteur gardé sur
 // l'appareil (fermer l'appli ne le remet pas à zéro), un par code, remis à zéro au premier bon code.
 const Guard = (() => {
@@ -68,8 +68,8 @@ function load() {
   try { const raw = lsGet(LS_KEY); if (raw) return E.migrate(JSON.parse(raw)); } catch (e) {}
   return E.defaultState();
 }
-// v2.1.9 : la copie locale des données (planning, diffusions, jeton partagé…) est chiffrée avec la clé du code service
-// et rangée dans la base locale ; plus rien en clair dans le stockage du navigateur. Sans clé (code service pas encore
+// v2.1.9 : la copie locale des données (planning, diffusions, jeton partagé…) est chiffrée avec la clé du code maître
+// et rangée dans la base locale ; plus rien en clair dans le stockage du navigateur. Sans clé (code maître pas encore
 // saisi), il n'y a pas de données partagées à protéger : copie simple.
 let saveChain = Promise.resolve();
 function save() {
@@ -104,10 +104,10 @@ async function saveToken(t) {
 const b64enc = str => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
 const b64dec = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
 
-// Chiffrement des données partagées : AES-GCM 256, clé dérivée du code service (PBKDF2, 600 000 itérations depuis la v2.1.9)
+// Chiffrement des données partagées : AES-GCM 256, clé dérivée du code maître (PBKDF2, 600 000 itérations depuis la v2.1.9)
 const bytesToB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-// v2.1.9 : le code service n'est plus jamais gardé en clair. Seules deux clés non exportables sont rangées dans
+// v2.1.9 : le code maître n'est plus jamais gardé en clair. Seules deux clés non exportables sont rangées dans
 // la base locale (IndexedDB) : v1 (150 000 itérations, anciens fichiers : répertoire, photos, fichiers de CIF) et
 // v2 (600 000 itérations, tout ce qui est écrit maintenant). Un fichier dit lui-même sa version (v: 2), sinon v1.
 const KV = (() => {
@@ -140,18 +140,18 @@ const Crypt = {
     if (code) await KV.set('svcKeys', this.keys); else await KV.del('svcKeys');
   },
   async encrypt(obj) {
-    const key = await this.getKey(2); if (!key) throw new Error('code service manquant');
+    const key = await this.getKey(2); if (!key) throw new Error('code maître manquant');
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
     return { enc: 'AES-GCM', v: 2, iv: bytesToB64(iv), ct: bytesToB64(new Uint8Array(ct)) };
   },
   async decrypt(doc) {
     if (!doc || !doc.enc) return doc;                       // ancien format non chiffré
-    const key = await this.getKey(doc.v === 2 ? 2 : 1); if (!key) { const e = new Error('code service requis'); e.code = 'NEEDKEY'; throw e; }
+    const key = await this.getKey(doc.v === 2 ? 2 : 1); if (!key) { const e = new Error('code maître requis'); e.code = 'NEEDKEY'; throw e; }
     try {
       const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv) }, key, b64ToBytes([].concat(doc.ct).join('')));
       return JSON.parse(new TextDecoder().decode(pt));
-    } catch (err) { const e = new Error('code service incorrect'); e.code = 'BADKEY'; throw e; }
+    } catch (err) { const e = new Error('code maître incorrect'); e.code = 'BADKEY'; throw e; }
   },
 };
 
@@ -450,7 +450,7 @@ function addCss(css) { const st = document.createElement('style'); st.textConten
 
 // ---------- Registres partagés entre les fichiers ----------
 const PAGES = {}, ACTIONS = {};
-const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies et accidents du travail', conges: 'Congés annuels (CA)', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode développeur', svc: 'Code service' };
+const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies et accidents du travail', conges: 'Congés annuels (CA)', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode développeur', svc: 'Code maître' };
 // pages réservées aux gradés (le mode dev, lui, est protégé par son propre code)
 const GRADE_PAGES = ['urgence', 'maladie', 'conges', 'reglages', 'demandes', 'histo', 'svc'];
 // points d'extension : chaque fichier y ajoute ses éléments (menu, cloche, page des notifications)

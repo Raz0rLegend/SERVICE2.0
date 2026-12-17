@@ -1,4 +1,4 @@
-/* SERVICE 2.0 — accès : connexion des gradés, codes personnels, mode dev, code service. */
+/* SERVICE 2.0 — accès : connexion des gradés, codes personnels, mode dev, code maître. */
 'use strict';
 // liste de tous les fonctionnaires (groupe A, groupe B, puis accès gradés hors effectif)
 function devPinOptions() {
@@ -14,8 +14,8 @@ function viewDev() {
     <label class="f">Nouveau code<input type="password" id="dvNew" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
     <label class="f">Confirmer<input type="password" id="dvNew2" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
     <button class="btn wide" data-act="devcode">Changer le code développeur</button></div>`;
-  // v2.2.2 : le développeur peut aussi afficher le QR code d'accès (même QR que celui des gradés, chiffré avec le code service)
-  const qrSec = `<div class="card"><h2>QR code d'accès</h2><p class="hint">${Sync.token && Crypt.code ? 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code service. Ne le photographie pas et ne l\'envoie pas.' : 'Indisponible : ce téléphone n\'a pas encore le jeton d\'accès ou le code service.'}</p>
+  // v2.2.2 : le développeur peut aussi afficher le QR code d'accès (même QR que celui des gradés, chiffré avec le code maître)
+  const qrSec = `<div class="card"><h2>QR code d'accès</h2><p class="hint">${Sync.token && Crypt.code ? 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code maître. Ne le photographie pas et ne l\'envoie pas.' : 'Indisponible : ce téléphone n\'a pas encore le jeton d\'accès ou le code maître.'}</p>
     <button class="btn wide primary" data-act="tkqr" ${Sync.token && Crypt.code ? '' : 'disabled'}>Afficher le QR code d'accès</button></div>`;
   return qrSec + devSec + `<div class="card devbox"><h2>Mode développeur</h2>
     <ul class="list">
@@ -60,16 +60,16 @@ function selfTest(W) {
 }
 
 function viewSvc() {
-  return `<div class="card"><h2>Code service</h2>
+  return `<div class="card"><h2>Code maître</h2>
     <p class="hint">Le planning partagé est chiffré (AES-256) avec ce code. Tout le monde le saisit une fois sur son téléphone, consultation comprise. Sans lui, le fichier sur GitHub est illisible.</p>
     <p>État sur ce téléphone : <b>${Crypt.code ? 'code enregistré' : 'aucun code'}</b></p>
     ${Crypt.code ? `<button class="btn wide" data-act="svcgen">Générer un code sécurisé (12 caractères)</button><div id="svcGenBox"></div>` : ''}
-    <label class="f">${Crypt.code ? 'Nouveau code service' : 'Code service'}<input type="password" id="svcNew" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
+    <label class="f">${Crypt.code ? 'Nouveau code maître' : 'Code maître'}<input type="password" id="svcNew" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
     <label class="f">Confirmer<input type="password" id="svcNew2" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
     <button class="btn primary wide" data-act="svcsave">${Crypt.code ? 'Changer le code et rechiffrer' : 'Définir le code'}</button>
     <p class="hint">Changer le code rechiffre les données : tous les autres téléphones devront saisir le nouveau code, et les gradés afficher le nouveau QR code d'accès. Un nouveau code doit faire au moins 12 caractères ; le plus sûr est de le générer ici.</p></div>
   ${Crypt.code ? `<div class="card"><h2>Fichiers chiffrés avec un ancien code</h2>
-    <p class="hint">Répertoire des infractions, photos des diffusions, stationnements abusifs et leurs photos : chacun est un fichier chiffré à part dans le dépôt. Si un changement de code ne les a pas tous rechiffrés, CIF 2.0 ne peut plus les ouvrir (« code service changé ? »).</p>
+    <p class="hint">Répertoire des infractions, photos des diffusions, stationnements abusifs et leurs photos : chacun est un fichier chiffré à part dans le dépôt. Si un changement de code ne les a pas tous rechiffrés, CIF 2.0 ne peut plus les ouvrir (« code maître changé ? »).</p>
     <button class="btn wide" data-act="rkscan">Vérifier les fichiers</button>
     <div id="rkBox"></div></div>` : ''}`;
 }
@@ -101,7 +101,7 @@ const Rekey = {
       const v = doc.v === 2 ? 2 : 1, iv = crypto.getRandomValues(new Uint8Array(12));
       const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, Crypt.keys[v], pt));
       const nd = Object.assign({}, doc, { iv: bytesToB64(iv), ct: bytesToB64(ct) });
-      const put = await Sync.api(`contents/${f.path}`, { method: 'PUT', body: JSON.stringify({ message: `Rechiffrement avec le code service actuel — ${by()}`, content: b64enc(JSON.stringify(nd)), sha: f.sha, branch: REPO.branch }) });
+      const put = await Sync.api(`contents/${f.path}`, { method: 'PUT', body: JSON.stringify({ message: `Rechiffrement avec le code maître actuel — ${by()}`, content: b64enc(JSON.stringify(nd)), sha: f.sha, branch: REPO.branch }) });
       if (put.ok) res.ok++; else res.err++;
     }
     return res;
@@ -109,7 +109,7 @@ const Rekey = {
   label: p => /^infractions/.test(p) ? 'répertoire des infractions' : /^abusifs/.test(p) ? 'liste des stationnements abusifs' : /^abus\//.test(p) ? 'photo de stationnement abusif' : /^diff\//.test(p) ? 'photo de diffusion' : p,
   sum(paths) { const c = {}; paths.forEach(p => { const l = this.label(p); c[l] = (c[l] || 0) + 1; }); return Object.entries(c).map(([l, n]) => n > 1 ? `${n} × ${l}` : l).join(', '); },
 };
-/* v2.3.3 : code service vraiment aléatoire — 12 caractères tirés par le générateur cryptographique du téléphone, au moins 2 majuscules,
+/* v2.3.3 : code maître vraiment aléatoire — 12 caractères tirés par le générateur cryptographique du téléphone, au moins 2 majuscules,
    2 minuscules, 2 chiffres et 1 signe, sans les caractères qui se confondent (0 O o, 1 l I, 5 S…). Environ 70 bits : hors de portée
    d'un essai systématique, même avec de gros moyens. */
 const SVC_SETS = ['ABCDEFGHJKMNPQRTUVWXYZ', 'abcdefghijkmnpqrtuvwxyz', '2346789', '!#?%+=@'];
@@ -358,19 +358,19 @@ Object.assign(ACTIONS, {
   async svccopy() { try { await navigator.clipboard.writeText(ui.svcGen || ''); toast('Code copié : colle-le puis efface le presse-papiers'); } catch (e) { toast('Copie impossible : recopie-le à la main'); } },
   async svcsave() {
     const a = $('#svcNew').value, b = $('#svcNew2').value;
-    if (Crypt.code ? a.length < 12 : a.length < 6) return toast(Crypt.code ? '12 caractères minimum pour un nouveau code service' : 'Code service trop court');
-    if (/\s/.test(a)) return toast('Pas d\'espace dans le code service');
+    if (Crypt.code ? a.length < 12 : a.length < 6) return toast(Crypt.code ? '12 caractères minimum pour un nouveau code maître' : 'Code maître trop court');
+    if (/\s/.test(a)) return toast('Pas d\'espace dans le code maître');
     if (a !== b) return toast('Les deux codes diffèrent');
-    if (Crypt.code && !confirm('Changer le code service ? Tous les téléphones devront saisir le nouveau code.')) return;
+    if (Crypt.code && !confirm('Changer le code maître ? Tous les téléphones devront saisir le nouveau code.')) return;
     const old = Crypt.code ? Object.assign({}, Crypt.keys) : null;
     await Crypt.set(a); if (Sync.token) await saveToken(Sync.token);
-    E.log(state, by(), 'Code service', 'Code service défini / modifié');
-    ui.svcGen = null; commit('Code service modifié — données rechiffrées'); render(); toast('Code service enregistré');
+    E.log(state, by(), 'Code maître', 'Code maître défini / modifié');
+    ui.svcGen = null; commit('Code maître modifié — données rechiffrées'); render(); toast('Code maître enregistré');
     /* v2.3.5 : les autres fichiers chiffrés (infractions, photos, stationnements abusifs) suivent le nouveau code */
     if (old && Sync.tk()) {
       try { const r = await Rekey.run([old], (n, t) => toast(`Rechiffrement des fichiers… ${n}/${t}`));
-        toast(r.reste.length || r.err ? `Rechiffrement : ${r.ok} fichier(s) faits, ${r.reste.length + r.err} en échec — Code service › Vérifier les fichiers` : `Code service enregistré — ${r.ok} fichier(s) rechiffré(s)`); }
-      catch (e) { toast('Rechiffrement des fichiers interrompu : ' + e.message + ' — Code service › Vérifier les fichiers'); }
+        toast(r.reste.length || r.err ? `Rechiffrement : ${r.ok} fichier(s) faits, ${r.reste.length + r.err} en échec — Code maître › Vérifier les fichiers` : `Code maître enregistré — ${r.ok} fichier(s) rechiffré(s)`); }
+      catch (e) { toast('Rechiffrement des fichiers interrompu : ' + e.message + ' — Code maître › Vérifier les fichiers'); }
     }
   },
   async rkscan() {
@@ -380,7 +380,7 @@ Object.assign(ACTIONS, {
       ui.rkLeft = r.reste;
       box.innerHTML = !r.reste.length ? `<p class="hint"><b>Tout est lisible</b> avec le code actuel (${r.deja} fichier(s) chiffré(s)).</p>`
         : `<p class="hint"><b>${r.reste.length} fichier(s) illisible(s)</b> avec le code actuel : ${esc(Rekey.sum(r.reste))}.</p>
-          <p class="hint">Saisis le ou les anciens codes service (séparés par un espace si plusieurs). Ils servent seulement à ouvrir ces fichiers pour les rechiffrer avec le code actuel, et ne sont pas gardés.</p>
+          <p class="hint">Saisis le ou les anciens codes maîtres (séparés par un espace si plusieurs). Ils servent seulement à ouvrir ces fichiers pour les rechiffrer avec le code actuel, et ne sont pas gardés.</p>
           <label class="f">Ancien(s) code(s) service<input type="password" id="rkOld" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
           <button class="btn primary wide" data-act="rkfix">Rechiffrer avec le code actuel</button>`;
     } catch (e) { box.innerHTML = `<p class="hint">Vérification impossible : ${esc(e.message)}</p>`; }
@@ -393,7 +393,7 @@ Object.assign(ACTIONS, {
     try { const r = await Rekey.run(sets, (n, t) => { box.innerHTML = `<p class="hint">Rechiffrement… ${n}/${t}</p>`; });
       box.innerHTML = `<p class="hint"><b>${r.ok} fichier(s) rechiffré(s)</b> avec le code actuel.${r.reste.length ? ` Encore illisible(s) : ${esc(Rekey.sum(r.reste))} — essaie un autre ancien code.` : ' Tout est de nouveau lisible.'}${r.err ? ` ${r.err} envoi(s) en échec : relance.` : ''}</p>
         ${r.reste.length || r.err ? '<button class="btn wide" data-act="rkscan">Vérifier à nouveau</button>' : ''}`;
-      E.log(state, by(), 'Code service', `Fichiers rechiffrés avec le code actuel (${r.ok})`); commit('Fichiers rechiffrés avec le code service actuel');
+      E.log(state, by(), 'Code maître', `Fichiers rechiffrés avec le code actuel (${r.ok})`); commit('Fichiers rechiffrés avec le code maître actuel');
     } catch (e) { box.innerHTML = `<p class="hint">Rechiffrement interrompu : ${esc(e.message)}</p>`; }
   },
   devon() {

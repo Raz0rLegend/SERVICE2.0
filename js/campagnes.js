@@ -374,7 +374,7 @@ window.Camp = (() => {
   // ---------- infractions : proposées pendant la saisie (« Infraction(s) constatée(s) ») ----------
   // Format proposé : « Libellé - Prévu par - Réprimé par - Montant € » ; on peut toujours écrire une infraction libre.
   const INFR_REF = [];   // rempli par le répertoire commun ci-dessous (plus de liste interne)
-  // v2.0.1 : répertoire commun CIF 2.0 / SERVICE 2.0 (infractions.json, branche data, chiffré avec le code service).
+  // v2.0.1 : répertoire commun CIF 2.0 / SERVICE 2.0 (infractions.json, branche data, chiffré avec le code maître).
   // Une correction ou un ajout dans ce fichier vaut pour les deux applis.
   const INFR_LS = 'svc.infrDoc';   // v2.2.0 : répertoire lu dans le dépôt privé (repoGet)
   let infrBusy = false, infrAt = 0;

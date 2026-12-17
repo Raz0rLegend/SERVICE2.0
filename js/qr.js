@@ -1,7 +1,7 @@
 /* SERVICE 2.0 — v2.2.0 : jeton d'accès par QR code.
    Les données partagées sont dans un dépôt GitHub privé (Raz0rLegend/SERVICE2.0-data) : sans jeton, rien ne se télécharge.
    Le jeton n'est jamais en ligne : un gradé l'affiche en QR code sur son téléphone, l'agent le scanne en face de lui.
-   Le QR est lui-même chiffré avec la clé du code service : une photo du QR ne sert à rien sans le code service, et le
+   Le QR est lui-même chiffré avec la clé du code maître : une photo du QR ne sert à rien sans le code maître, et le
    scan vérifie au passage que l'agent a saisi le bon code.
    Bibliothèques QR (open source, MIT) téléchargées une fois, empreinte SHA-256 vérifiée, gardées dans la base locale. */
 'use strict';
@@ -46,7 +46,7 @@ const QR = (() => {
     if (!String(text || '').startsWith(PREFIX)) { const e = new Error('Ce QR code n\'est pas un accès SERVICE 2.0'); e.code = 'NOTQR'; throw e; }
     const all = b64ToBytes(text.slice(PREFIX.length));
     try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await Crypt.getKey(2), all.slice(12))); }
-    catch (e) { const er = new Error('QR illisible avec ce code service : vérifie le code service'); er.code = 'BADKEY'; throw er; }
+    catch (e) { const er = new Error('QR illisible avec ce code maître : vérifie le code maître'); er.code = 'BADKEY'; throw er; }
   }
 
   // ---------- afficher un QR (gradé) ----------

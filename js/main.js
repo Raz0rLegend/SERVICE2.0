@@ -7,7 +7,7 @@
 // ---------- Démarrage ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 (async () => {
-await secureInit();   // v2.1.9 : clés du code service et copie locale chiffrée, avant tout affichage des données
+await secureInit();   // v2.1.9 : clés du code maître et copie locale chiffrée, avant tout affichage des données
 render();
 if (!ui.me) showIdPick();
 pinGate();

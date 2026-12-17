@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.6.2', date: '2026-12-17',
+    items: [
+      '« Code service » renommé « code maître » partout (le code commun qui ouvre les données partagées), pour ne plus le confondre avec le code personnel',
+      'Campagnes : les agents peuvent aussi déclarer leurs PV depuis CIF 2.0 (téléphone relié) ; les déclarations arrivent « en attente » comme d\'habitude, à valider dans Gestion',
+    ],
+  },
+  {
     v: '2.6.1', date: '2026-12-17',
     items: [
       'Diffusions : badge « IA » sur une photo retravaillée par IA (défloutage, portrait reconstitué), cochée dans CIF : ressemblance indicative',

@@ -2,7 +2,7 @@
 'use strict';
 Onboard.setup({
   key: 'planningOp.guide', name: 'SERVICE 2.0', logo: 'IMG_3730.png',
-  /* première ouverture = téléphone pas encore relié (ni code service ni QR code d'accès) */
+  /* première ouverture = téléphone pas encore relié (ni code maître ni QR code d'accès) */
   isFirst: () => {
     const vis = id => { const e = document.getElementById(id); return e && !e.classList.contains('hidden'); };
     if (Crypt.code || Sync.token) return false;
@@ -20,7 +20,7 @@ Onboard.setup({
     { icon: 'key', title: 'Trois clés pour entrer', numbered: true,
       lead: 'À saisir **une seule fois** sur ce téléphone.',
       rows: [
-        { t: 'Code service', d: 'Commun au service. Donné **de vive voix** par l\'administrateur.' },
+        { t: 'Code maître', d: 'Commun au service. Donné **de vive voix** par l\'administrateur.' },
         { t: 'QR code d\'accès', d: 'Un gradé l\'affiche sur son téléphone : tu le **scannes**.' },
         { t: 'Code personnel', d: '6 chiffres minimum, **choisi par toi**, gardé sur ce téléphone. Face ID possible ensuite.' },
       ],

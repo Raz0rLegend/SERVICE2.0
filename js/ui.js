@@ -92,7 +92,7 @@ function renderDrawer() {
     gk('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
     HOOKS.drawerGestion.forEach(f => f(gk));
     HOOKS.drawerAll.forEach(f => f(gk));
-    if (isAdmin()) gk('svc', 'key', 'Code service', Crypt.code ? 'défini' : 'à définir');
+    if (isAdmin()) gk('svc', 'key', 'Code maître', Crypt.code ? 'défini' : 'à définir');
     const ORD = ['feuille', 'diffusions', 'equite', 'histo', 'bourse', 'archives'];
     tools.sort((x, y) => (ORD.indexOf(x[0]) + 1 || 99) - (ORD.indexOf(y[0]) + 1 || 99));
     h += '<div class="dsect">Outils</div>' + tools.map(x => x[1]).join('');
@@ -156,14 +156,14 @@ $('#idForm').addEventListener('submit', e => {
   pinGate();
 });
 
-// Écran d'accès : 1. code service (données chiffrées), 2. jeton d'accès au dépôt privé, remis par QR code (v2.2.0)
+// Écran d'accès : 1. code maître (données chiffrées), 2. jeton d'accès au dépôt privé, remis par QR code (v2.2.0)
 function lockStep() {
-  const tk = !!Crypt.code;                                   // code service déjà saisi → il reste le jeton
+  const tk = !!Crypt.code;                                   // code maître déjà saisi → il reste le jeton
   $('#lockCode').hidden = tk; $('#lockTk').hidden = !tk;
   setTimeout(() => { const i = tk ? null : $('#svcIn'); if (i) i.focus(); }, 80);
 }
 function showLock(why) {
-  $('#lockErr').textContent = why === 'BADKEY' ? 'Code service incorrect ou modifié : saisis le code en vigueur.'
+  $('#lockErr').textContent = why === 'BADKEY' ? 'Code maître incorrect ou modifié : saisis le code en vigueur.'
     : why === 'NOTOKEN' && Sync.token ? 'Accès refusé ou expiré : scanne le nouveau QR code d\'accès.' : '';
   if (why === 'BADKEY') Crypt.set('');
   $('#lock').classList.remove('hidden'); lockStep();
@@ -171,7 +171,7 @@ function showLock(why) {
 async function lockFinish() {
   const rem = await Sync.pull();
   if (rem) Sync.adopt(rem);
-  await saveToken(Sync.token);                               // jeton rangé chiffré avec la clé du code service
+  await saveToken(Sync.token);                               // jeton rangé chiffré avec la clé du code maître
   $('#lock').classList.add('hidden'); $('#svcIn').value = ''; $('#lockErr').textContent = '';
   Sync.setStatus('ok'); render(); toast('Accès aux données activé sur ce téléphone');
   pinGate();
@@ -179,7 +179,7 @@ async function lockFinish() {
 async function lockTry() {
   try { await lockFinish(); }
   catch (err) {
-    if (err.code === 'BADKEY') { await Crypt.set(''); lockStep(); $('#lockErr').textContent = Guard.fail('svc', 'Code service incorrect'); return; }
+    if (err.code === 'BADKEY') { await Crypt.set(''); lockStep(); $('#lockErr').textContent = Guard.fail('svc', 'Code maître incorrect'); return; }
     if (err.code === 'NOTOKEN') { $('#lockErr').textContent = 'Jeton d\'accès refusé : demande un QR code à jour.'; await saveToken(''); return; }
     $('#lockErr').textContent = 'Connexion impossible : ' + err.message;
   }
@@ -201,7 +201,7 @@ $('#tkScan').addEventListener('click', async () => {
   if (Guard.wait('svc')) { $('#lockErr').textContent = Guard.blocked('svc'); return; }
   try { await saveToken(await QR.unpack(txt)); Guard.ok('svc'); }
   catch (er) {
-    if (er.code === 'BADKEY') { await Crypt.set(''); lockStep(); $('#lockErr').textContent = Guard.fail('svc', 'Code service incorrect (le QR ne s\'ouvre pas avec ce code)'); return; }
+    if (er.code === 'BADKEY') { await Crypt.set(''); lockStep(); $('#lockErr').textContent = Guard.fail('svc', 'Code maître incorrect (le QR ne s\'ouvre pas avec ce code)'); return; }
     $('#lockErr').textContent = er.message; return;
   }
   $('#lockErr').textContent = 'Connexion…'; lockTry();
@@ -216,7 +216,7 @@ $('#tkFile').addEventListener('change', async e => {
   if (Guard.wait('svc')) { $('#lockErr').textContent = Guard.blocked('svc'); return; }
   try { await saveToken(await QR.unpack(txt)); Guard.ok('svc'); }
   catch (er) {
-    if (er.code === 'BADKEY') { await Crypt.set(''); lockStep(); $('#lockErr').textContent = Guard.fail('svc', 'Code service incorrect (le QR ne s\'ouvre pas avec ce code)'); return; }
+    if (er.code === 'BADKEY') { await Crypt.set(''); lockStep(); $('#lockErr').textContent = Guard.fail('svc', 'Code maître incorrect (le QR ne s\'ouvre pas avec ce code)'); return; }
     $('#lockErr').textContent = er.message; return;
   }
   $('#lockErr').textContent = 'Connexion…'; lockTry();

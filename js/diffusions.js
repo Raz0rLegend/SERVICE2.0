@@ -2,7 +2,7 @@
    Tout le monde voit, ajoute, modifie et retire (le retrait est demandé une fois en confirmation).
    Données : state.diffP (personnes : nom, prénom, date de naissance, motif, date de la diffusion, auteur)
              state.diffV (véhicules : type, plaque, pays, description, motif, date, auteur)
-   Rangées dans les données partagées chiffrées avec le code service (le même fichier que le planning) ;
+   Rangées dans les données partagées chiffrées avec le code maître (le même fichier que le planning) ;
    CIF 2.0 les lit avec sa liaison SERVICE 2.0 pour ses alertes rouges, sans rien envoyer.
    Pas de photo ici : elles restent dans les téléphones (CIF les transmet d'appli à appli, en fichier chiffré).
    Les messages de commit restent neutres (« Diffusions de recherche mises à jour ») : aucun nom n'apparaît sur GitHub en clair.
@@ -101,7 +101,7 @@ window.Diff = (() => {
     if (canWrite()) h += `<div class="card"><h3 class="sub" style="margin-top:0">Verser une liste de CIF 2.0</h3>
       <p class="hint">Dans CIF 2.0 (Diffusion › « Verser dans la liste commune »), crée le fichier puis importe-le ici. Les doublons sont écartés ; les photos sont réduites (240 × 300) et chiffrées avant l'envoi.</p>
       <div class="actions" style="justify-content:flex-start"><button class="btn small" data-act="dfimp">Importer un fichier de CIF 2.0</button></div><input type="file" id="dfFile" hidden></div>`;
-    h += `<p class="hint">Liste commune chiffrée avec le code service, lue par CIF 2.0 pour ses alertes. Photos réduites (240 × 300) et chiffrées une par une.</p>`;
+    h += `<p class="hint">Liste commune chiffrée avec le code maître, lue par CIF 2.0 pour ses alertes. Photos réduites (240 × 300) et chiffrées une par une.</p>`;
     setTimeout(hydrate, 0);
     return h;
   }
@@ -178,7 +178,7 @@ window.Diff = (() => {
     dfimp() { const f = $('#dfFile'); if (f) f.click(); },
   };
 
-  // fichier de CIF 2.0 (« Diffusions CIF vers SERVICE.json ») : { enc:1, iv, ct } chiffré avec la clé du code service → { kind:'cif-diffusion', p:[…], v:[…] }
+  // fichier de CIF 2.0 (« Diffusions CIF vers SERVICE.json ») : { enc:1, iv, ct } chiffré avec la clé du code maître → { kind:'cif-diffusion', p:[…], v:[…] }
   async function importFile(file) {
     try {
       const doc = JSON.parse(await file.text());
@@ -206,7 +206,7 @@ window.Diff = (() => {
       render();
       toast(`${np} personne${np > 1 ? 's' : ''} et ${nv} véhicule${nv > 1 ? 's' : ''} ajouté${np + nv > 1 ? 's' : ''}${nph ? ` (${nph} photo${nph > 1 ? 's' : ''})` : ''}${nadd ? ` · photo ajoutée à ${nadd} fiche${nadd > 1 ? 's' : ''} existante${nadd > 1 ? 's' : ''}` : ''}${skip ? ` · ${skip} déjà présent${skip > 1 ? 's' : ''} ou incomplet${skip > 1 ? 's' : ''}` : ''}${nerr ? ` · ${nerr} photo${nerr > 1 ? 's' : ''} non envoyée${nerr > 1 ? 's' : ''} (réseau ?) : réimporte le fichier` : ''}`);
     } catch (e) {
-      toast(e && e.code === 'BADKEY' ? 'Fichier illisible : il n\'a pas été créé avec ce code service' : 'Fichier non reconnu (fichier « Diffusions CIF » attendu)');
+      toast(e && e.code === 'BADKEY' ? 'Fichier illisible : il n\'a pas été créé avec ce code maître' : 'Fichier non reconnu (fichier « Diffusions CIF » attendu)');
     }
   }
   // garde ce qui est tapé quand la fiche se réaffiche (choix ou retrait de photo)
