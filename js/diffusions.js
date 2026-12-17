@@ -14,7 +14,7 @@ window.Diff = (() => {
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const nk = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
   const pk = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const pName = d => [(d.nom || '').toUpperCase(), d.prenom].filter(Boolean).join(' ');
+  const pName = d => [(d.nom || '').toUpperCase(), d.prenom].filter(Boolean).join(' ') || 'INCONNU';   /* v2.6.0 : personne inconnue (intitulé seul, depuis CIF) */
   const vName = d => `${d.plaque} (${d.pays || 'F'})`;
   const todayFR = () => { const t = E.todayISO(); return `${t.slice(8, 10)}/${t.slice(5, 7)}/${t.slice(0, 4)}`; };
   const atFR = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
@@ -92,9 +92,9 @@ window.Diff = (() => {
         <div id="dfDup"></div>
         <div class="actions">${ed ? '<button class="btn" data-act="dfcancel">Annuler</button>' : ''}<button class="btn primary" data-act="dfsave">${ed ? '✓ Enregistrer' : '＋ Ajouter à la diffusion'}</button></div></div>`;
     const all = (tab === 'p' ? P().slice().sort((a, b) => pName(a).localeCompare(pName(b), 'fr')) : V().slice().sort((a, b) => pk(a.plaque).localeCompare(pk(b.plaque))));
-    const list = q ? all.filter(d => tab === 'p' ? (nk(d.nom + d.prenom).includes(nk(ui2.q)) || (d.dn || '').includes(ui2.q.trim())) : pk(d.plaque + d.desc).includes(pk(ui2.q))) : all;
+    const list = q ? all.filter(d => tab === 'p' ? (nk(d.nom + d.prenom + (d.motif || '')).includes(nk(ui2.q)) || (d.dn || '').includes(ui2.q.trim())) : pk(d.plaque + d.desc).includes(pk(ui2.q))) : all;
     h += `<div class="card"><input id="dfQ" class="dfq" type="search" placeholder="${tab === 'p' ? 'Rechercher un nom…' : 'Rechercher une plaque…'}" value="${esc(ui2.q)}" autocomplete="off">
-      ${list.length ? `<ul class="list">${list.map(d => `<li class="${d.id === e ? 'dfed' : ''}">${tab === 'p' ? (d.ph ? `<span class="dfth"><img data-dfph="${esc(d.ph)}" alt=""></span>` : '') : `<span class="dfvi">${VIC[d.type === '2RM' ? '2RM' : 'VL']}</span>`}<span class="dfx"><b>${tab === 'p' ? esc(pName(d)) : esc(vName(d))}</b>${tab === 'p' ? (d.dn ? ` · né(e) le ${esc(d.dn)}` : '') : (d.desc ? ' · ' + esc(d.desc) : '')}
+      ${list.length ? `<ul class="list">${list.map(d => `<li class="${d.id === e ? 'dfed' : ''}">${tab === 'p' ? (d.ph ? `<span class="dfth"><img data-dfph="${esc(d.ph)}" alt=""></span>` : '') + ((d.phs || []).length ? `<small class="dfnph">+${d.phs.length}</small>` : '') : `<span class="dfvi">${VIC[d.type === '2RM' ? '2RM' : 'VL']}</span>`}<span class="dfx"><b>${tab === 'p' ? esc(pName(d)) : esc(vName(d))}</b>${tab === 'p' ? (d.dn ? ` · né(e) le ${esc(d.dn)}` : '') : (d.desc ? ' · ' + esc(d.desc) : '')}
         <br><small>${esc(d.motif || 'Diffusion')}${d.le ? ' · établie le ' + esc(d.le) : ''} · saisie par ${esc(d.by || '?')}${d.at ? ' le ' + atFR(d.at) : ''}${d.mod ? ` · modifiée par ${esc(d.mod)}` : ''}</small></span>
         ${canWrite() ? `<span class="rqb"><button class="btn small" data-act="dfedit" data-id="${d.id}" aria-label="Modifier">✎</button><button class="btn small danger" data-act="dfdel" data-id="${d.id}" aria-label="Retirer">✕</button></span>` : ''}</li>`).join('')}</ul>`
         : `<p class="hint">${q ? 'Aucun résultat.' : tab === 'p' ? 'Aucune personne en diffusion.' : 'Aucun véhicule en diffusion.'}</p>`}</div>`;
@@ -137,9 +137,9 @@ window.Diff = (() => {
       const at = new Date().toISOString(), me = by();
       if (ui2.tab === 'p') {
         const nom = $('#dfNom').value.trim().toUpperCase(), prenom = $('#dfPre').value.trim().replace(/\s+/g, ' '), dn = dateFix($('#dfDn').value), le = dateFix($('#dfLe').value), motif = $('#dfMot').value.trim();
-        if (!nom || !prenom) return toast('Nom et prénom obligatoires');
+        if (!(nom && prenom) && !motif) return toast('Nom et prénom, ou un motif pour une personne inconnue');
         if (!okDate(dn) || !okDate(le)) return toast('Date au format JJ/MM/AAAA');
-        const dup = dupP(nom, prenom, ui2.edit);
+        const dup = nom && prenom ? dupP(nom, prenom, ui2.edit) : [];
         if (dup.length) { $('#dfDup').innerHTML = dupHtml(dup, 'p'); return toast('Diffusion déjà renseignée'); }
         const old = ui2.edit && P().find(x => x.id === ui2.edit);
         let ph = old ? old.ph || '' : '', drop = '';
@@ -171,7 +171,7 @@ window.Diff = (() => {
       const isP = ui2.tab === 'p', d = (isP ? P() : V()).find(x => x.id === el.dataset.id); if (!d) return;
       if (!confirm(`Retirer ${isP ? pName(d) : vName(d)} de la diffusion commune ?\nIl disparaîtra pour tous les utilisateurs, ici et dans CIF 2.0.`)) return;
       if (isP) state.diffP = P().filter(x => x !== d); else state.diffV = V().filter(x => x !== d);
-      if (d.ph) phDel(d.ph);
+      [d.ph, ...(d.phs || [])].filter(Boolean).forEach(phDel);   // v2.6.0 : toutes les photos de la fiche
       if (ui2.edit === d.id) ui2.edit = null;
       commit(COMMIT); render(); toast('Retiré de la diffusion');
     },

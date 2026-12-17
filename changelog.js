@@ -8,6 +8,7 @@ window.CHANGELOG = [
       'Contrôles gardés : gradé seul sur une PS, repos entre deux services, demande verrouillée → avertissement et « Échanger quand même »',
       'Une demande d\'échange des deux mêmes agents pour ce jour est validée du même coup',
       'Agents : toucher sa propre case → « ⇄ Proposer un échange » → toucher le collègue : la demande part aux gradés',
+      'Diffusions : personne inconnue acceptée (intitulé / motif sans nom ni prénom, depuis CIF) ; plusieurs photos par fiche (« +2 » sur la vignette), toutes retirées avec la fiche',
     ],
   },
   {
