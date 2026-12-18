@@ -3,6 +3,7 @@ window.CHANGELOG = [
   {
     v: '2.6.5', date: '2026-12-18',
     items: [
+      'Diffusions de recherche : le signalement saisi dans CIF 2.0 (outil « Signalement ») s\'affiche sous le motif',
       'Après une mise à jour, un petit bandeau « Mise à jour installée » propose un bouton « Nouveautés » pour voir ce qui a changé (il se ferme seul au bout de 20 secondes)',
     ],
   },
