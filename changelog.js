@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.7.0', date: 'à venir',
+    items: [
+      'Notifications sur le téléphone (menu ☰ › Mon compte) : réponse à une demande, échange proposé, nouvelle demande à traiter pour les gradés, nouveau planning publié. Texte neutre, sans aucune donnée du service',
+    ],
+  },
+  {
     v: '2.6.5', date: '2026-12-18',
     items: [
       'Après une mise à jour, un petit bandeau « Mise à jour installée » propose un bouton « Nouveautés » pour voir ce qui a changé (il se ferme seul au bout de 20 secondes)',
