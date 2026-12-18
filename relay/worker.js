@@ -3,12 +3,12 @@
    - POST /sub   {id, sub}       : un téléphone s'abonne (indicatif + adresse de notification du navigateur)
    - POST /unsub {id, endpoint}  : il se désabonne
    - POST /ping  {to:[ids], kind}: une appli demande de prévenir des indicatifs ; le texte est choisi ICI parmi une liste fixe
-   Chaque appel porte « Authorization: Bearer <jeton d'accès> » : le relais vérifie seulement auprès de GitHub que ce jeton
-   ouvre le dépôt de données (sans rien y lire), puis l'oublie. Rien n'est enregistré à part indicatif → abonnements.
+   Chaque appel porte « Authorization: Relay <clé du relais> » : une clé propre au relais, générée par l'administrateur dans
+   SERVICE 2.0 et rangée chiffrée dans les données partagées. Le relais ne voit jamais le jeton GitHub ni le code maître.
+   Rien n'est enregistré à part indicatif → abonnements.
    Le contenu des notifications est chiffré de bout en bout (RFC 8291) : Apple / Google ne le lisent pas.
-   Secrets (jamais dans le dépôt) : VAPID_PUBLIC, VAPID_PRIVATE (clés générées par vapid.mjs), VAPID_SUBJECT (mailto:…).
+   Secrets (jamais dans le dépôt) : RELAY_KEY (clé du relais), VAPID_PUBLIC, VAPID_PRIVATE (vapid.mjs), VAPID_SUBJECT (mailto:…).
    Stockage : un espace KV nommé SUBS. */
-const REPO = 'Raz0rLegend/SERVICE2.0-data';
 const ORIGINS = ['https://raz0rlegend.github.io'];
 const TEXTS = {
   req: ['SERVICE 2.0', 'Réponse à ta demande'],
@@ -59,15 +59,11 @@ async function send(sub, kind, env){
   const payload = await encryptPush(sub, JSON.stringify({title, body, kind}));
   return fetch(sub.endpoint, {method:'POST', headers:{'Content-Encoding':'aes128gcm', 'Content-Type':'application/octet-stream', TTL:'86400', Urgency:'normal', Authorization: await vapidAuth(sub.endpoint, env)}, body:payload});
 }
-/* Le jeton ouvre-t-il le dépôt de données ? (réponse gardée 10 min sous forme d'empreinte, jamais le jeton lui-même) */
-const okCache = new Map();
-async function allowed(req){
-  const m = /^Bearer (\S{20,200})$/.exec(req.headers.get('Authorization') || ''); if (!m) return false;
-  const h = b64u(await crypto.subtle.digest('SHA-256', enc.encode(m[1])));
-  const c = okCache.get(h); if (c && c > Date.now()) return true;
-  const r = await fetch(`https://api.github.com/repos/${REPO}`, {headers:{Authorization:'Bearer ' + m[1], 'User-Agent':'service2-relay', Accept:'application/vnd.github+json'}});
-  if (r.status !== 200) return false;
-  okCache.set(h, Date.now() + 600e3); return true;
+/* Clé du relais : comparaison à durée constante */
+async function allowed(req, env){
+  const m = /^Relay (\S{32,128})$/.exec(req.headers.get('Authorization') || ''); if (!m || !env.RELAY_KEY) return false;
+  const [x, y] = await Promise.all([m[1], env.RELAY_KEY].map(v => crypto.subtle.digest('SHA-256', enc.encode(v))));
+  const a = new Uint8Array(x), b = new Uint8Array(y); let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0;
 }
 const subKey = async (id, endpoint) => `sub:${id}:${b64u(await crypto.subtle.digest('SHA-256', enc.encode(endpoint))).slice(0, 16)}`;
 export default {
@@ -77,7 +73,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, {headers:cors});
     if (req.method !== 'POST') return out({error:'method'}, 405);
     if (!ORIGINS.includes(origin)) return out({error:'origin'}, 403);
-    if (!await allowed(req)) return out({error:'token'}, 401);
+    if (!await allowed(req, env)) return out({error:'key'}, 401);
     let b; try { b = await req.json(); } catch { return out({error:'json'}, 400); }
     const path = new URL(req.url).pathname;
     if (path === '/sub') {

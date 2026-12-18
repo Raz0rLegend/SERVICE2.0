@@ -1,24 +1,44 @@
-# Relais de notifications SERVICE 2.0 (préparé, non déployé)
+# Relais de notifications SERVICE 2.0
 
 Fait sonner le téléphone d'un agent (« Réponse à ta demande », « Nouveau planning publié »…).
-Le relais ne lit jamais les données du service : il garde seulement, par indicatif, l'adresse de notification de chaque téléphone abonné.
+Le relais ne lit jamais les données du service et ne voit ni le jeton GitHub ni le code maître : il garde seulement,
+par indicatif, l'adresse de notification de chaque téléphone abonné.
 
-## Ce que l'administrateur fait, une seule fois (sur ordinateur)
+## Marche à suivre (administrateur, une seule fois, environ 20 minutes)
 
-1. Créer un compte gratuit sur dash.cloudflare.com (un seul compte, celui de l'administrateur ; les agents n'ont rien à créer).
-2. Workers & Pages › KV › créer un espace nommé `SUBS`.
-3. Workers & Pages › Créer › Worker « service2-relais » › coller le contenu de `worker.js` › Déployer.
-4. Réglages du Worker :
-   - Liaisons › KV › variable `SUBS` → l'espace créé à l'étape 2 ;
-   - Variables › secrets : `VAPID_PUBLIC`, `VAPID_PRIVATE` (donnés par `node vapid.mjs`), `VAPID_SUBJECT` = `mailto:` + une adresse de contact.
-5. Donner à Claude l'adresse du Worker (`https://service2-relais.<compte>.workers.dev`) et la clé `VAPID_PUBLIC` : elles vont dans `js/push.js` (jamais la clé privée).
+### A. Dans SERVICE 2.0 (téléphone ou ordinateur), mode développeur › carte « Notifications (relais) »
+1. « Générer les clés VAPID » : la clé publique se met dans le champ, la clé privée s'affiche une seule fois.
+   Garde cet écran ouvert jusqu'à l'étape B6.
+2. « Générer la clé du relais » : elle s'affiche une seule fois. Garde-la aussi pour B6.
 
-## Ce que fait chaque agent
+### B. Sur dash.cloudflare.com (ordinateur)
+1. Créer un compte gratuit (adresse mail + mot de passe), activer la double authentification.
+2. Menu Compute (Workers) › Workers & Pages › Create › Worker › « Hello World » › nom : `service2-relais` › Deploy.
+3. Edit code : tout effacer, coller le contenu de `relay/worker.js`, Deploy.
+4. Menu Storage & Databases › Workers KV › Create : nom `SUBS`.
+5. Retour au Worker › Settings › Bindings › Add › KV namespace : variable `SUBS`, espace `SUBS`.
+6. Settings › Variables and Secrets › Add, type « Secret », quatre fois :
+   - `RELAY_KEY` = la clé du relais (A2)
+   - `VAPID_PUBLIC` = la clé publique (A1)
+   - `VAPID_PRIVATE` = la clé privée (A1)
+   - `VAPID_SUBJECT` = `mailto:` suivi d'une adresse de contact
+   Deploy.
+7. Noter l'adresse du Worker, en haut de sa page : `https://service2-relais.<ton-compte>.workers.dev`.
 
-Menu ☰ › Mon compte › « Notifications sur ce téléphone », puis accepter la question de l'iPhone. L'appli doit être installée sur l'écran d'accueil (iOS 16.4 ou plus).
+### C. Retour dans SERVICE 2.0, carte « Notifications (relais) »
+1. Coller l'adresse du Worker dans « Adresse du relais ».
+2. « Enregistrer » (les réglages partent chiffrés dans les données partagées ; la clé privée n'est gardée nulle part).
+3. Effacer le presse-papiers.
+
+### D. Essai
+1. Menu ☰ › Mon compte › « Notifications sur ce téléphone » › accepter. L'appli doit être installée sur l'écran d'accueil (iPhone : iOS 16.4 ou plus).
+2. Une notification « Les notifications fonctionnent sur ce téléphone » doit arriver.
+3. Sinon : la carte « Notifications (relais) » › « Tester sur ce téléphone » affiche l'erreur (401 = clé du relais différente, 403 = adresse de l'appli refusée).
+
+## Changer la clé ou tout couper
+- Nouvelle clé : carte « Notifications (relais) » › « Nouvelle clé du relais » › la recopier dans le secret `RELAY_KEY` › Enregistrer.
+- Tout couper : supprimer le Worker sur Cloudflare. Les applis continuent de fonctionner, sans notifications.
 
 ## Sécurité
-
-- Appels acceptés seulement depuis l'adresse des applis et avec le jeton d'accès (vérifié auprès de GitHub, sans rien lire, puis oublié).
+- Appels acceptés seulement depuis l'adresse des applis et avec la clé du relais, rangée chiffrée dans les données partagées.
 - Texte des notifications fixé dans le relais, sans nom, vacation ni date ; chiffré de bout en bout (Apple et Google ne le lisent pas).
-- Pour tout couper : supprimer le Worker. Les applis continuent de fonctionner, sans notifications.

@@ -18,7 +18,7 @@ function viewDev() {
   // v2.2.2 : le développeur peut aussi afficher le QR code d'accès (même QR que celui des gradés, chiffré avec le code maître)
   const qrSec = `<div class="card"><h2>QR code d'accès</h2><p class="hint">${Sync.token && Crypt.code ? 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code maître. Ne le photographie pas et ne l\'envoie pas.' : 'Indisponible : ce téléphone n\'a pas encore le jeton d\'accès ou le code maître.'}</p>
     <button class="btn wide primary" data-act="tkqr" ${Sync.token && Crypt.code ? '' : 'disabled'}>Afficher le QR code d'accès</button></div>`;
-  return qrSec + devSec + `<div class="card devbox"><h2>Mode développeur</h2>
+  return qrSec + devSec + (window.PUSH ? PUSH.card() : '') + `<div class="card devbox"><h2>Mode développeur</h2>
     <ul class="list">
       <li><small>Version</small><b>${esc(VERSION)}</b></li>
       <li><small>Données</small><b>${(json.length / 1024).toFixed(1)} Ko · ${n('weeks')} sem. · ${n('locks')} verrous · ${state.log.length} logs</b></li>
