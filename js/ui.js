@@ -103,6 +103,7 @@ function renderDrawer() {
   let mine = '';
   if (ui.me || isGrade()) mine += `<button class="ditem" data-act="matetog">${ico('duo')}<span>Mon planning : binôme en PS</span><span class="tagv">${showMate() ? 'affiché' : 'masqué'}</span></button>`;
   if (ui.me) mine += it('mypin', 'key', 'Mon code et Face ID');
+  if (ui.me && window.PUSH && PUSH.on()) mine += `<button class="ditem" data-act="pushtog">${ico('bell')}<span>Notifications sur ce téléphone</span><span class="tagv">${PUSH.active() ? 'activées' : 'désactivées'}</span></button>`;
   if (isGrade()) mine += it('logout', 'logout', 'Déconnexion');
   if (mine) h += '<div class="dsect">Mon compte</div>' + mine;
   let app = it('guide', 'info', 'Guide de démarrage') + it('checkupd', 'refresh', 'Rechercher une mise à jour') + go('about', 'info', 'Nouveautés', 'v' + esc(VERSION));

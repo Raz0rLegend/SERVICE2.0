@@ -219,7 +219,7 @@ const Sync = {
       const body = { message: msg, content: b64enc(JSON.stringify(await Crypt.encrypt(state))), branch: REPO.branch };
       if (this.sha) body.sha = this.sha;
       const r = await this.api(`contents/${REPO.path}`, { method: 'PUT', body: JSON.stringify(body) });
-      if (r.ok) { this.sha = (await r.json()).content.sha; this.base = JSON.stringify(state); this.lastBy = by(); this.setStatus('ok'); }
+      if (r.ok) { const prev = this.base; this.sha = (await r.json()).content.sha; this.base = JSON.stringify(state); this.lastBy = by(); this.setStatus('ok'); HOOKS.pushed.forEach(f => { try { f(prev, state); } catch (e) {} }); }
       else if (r.status === 409 || r.status === 422) {
         // quelqu'un a enregistré entre-temps : on fusionne ses changements et les nôtres au lieu d'écraser
         const rem = await this.pull();
@@ -458,6 +458,7 @@ const HOOKS = {
   drawerGestion: [],   // f(go) → html : entrées du menu, section Gestion (gradés)
   drawerAll: [],       // f(go) → html : entrées du menu pour tout le monde
   notifCount: [],      // f() → nombre à ajouter à la cloche
+  pushed: [],          // v2.7.0 : f(ancienJSON, état) après un enregistrement réussi (notifications sur le téléphone)
   seen: [],            // f() : la page des notifications vient d'être lue
   notifTop: [],        // f() → html en haut de la page des notifications
   afterPage: [],       // f(page) : juste après l'affichage d'une page
