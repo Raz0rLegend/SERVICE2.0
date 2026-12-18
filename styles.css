@@ -448,3 +448,7 @@ html.jour .grid th.sticky.v-CS { background: linear-gradient(90deg, rgba(227,185
 .dfold.open svg { transform: rotate(90deg); }
 .dfbody[hidden] { display: none; }
 .gate input::placeholder { letter-spacing: 0; }                /* comme CIF 2.0 : le texte d'aide n'est pas espacé, seule la saisie l'est */
+
+/* v2.6.3 : ancienneté */
+.tile .fl .f-anc { color: #a7f3d0; }
+.tadd input.yr { width: 74px; flex: 0 0 74px; }

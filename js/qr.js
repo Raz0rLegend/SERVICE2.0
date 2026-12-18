@@ -35,26 +35,49 @@ const QR = (() => {
   }
 
   // ---------- jeton chiffré ↔︎ texte du QR ----------
-  const PREFIX = 'S2T1:';
+  /* v2.6.3 : QR daté (S2T2) — l'heure d'affichage est chiffrée avec le jeton ; il n'est accepté que 5 minutes.
+     Une photo ou une capture qui traîne ne sert plus. L'ancien format (S2T1, sans heure) est refusé.
+     Le jeton et le code maître ne changent pas. */
+  const PREFIX = 'S2T2:', OLD = 'S2T1:', TTL = 5 * 60e3, SKEW = 2 * 60e3;
   async function pack(token) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await Crypt.getKey(2), new TextEncoder().encode(token)));
+    const pt = new TextEncoder().encode(JSON.stringify({ k: token, at: Date.now() }));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await Crypt.getKey(2), pt));
     const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
     return PREFIX + bytesToB64(all);
   }
   async function unpack(text) {
-    if (!String(text || '').startsWith(PREFIX)) { const e = new Error('Ce QR code n\'est pas un accès SERVICE 2.0'); e.code = 'NOTQR'; throw e; }
+    text = String(text || '');
+    if (text.startsWith(OLD)) { const e = new Error('QR code d\'une ancienne version : le gradé doit mettre à jour SERVICE 2.0, puis l\'afficher à nouveau'); e.code = 'OLDQR'; throw e; }
+    if (!text.startsWith(PREFIX)) { const e = new Error('Ce QR code n\'est pas un accès SERVICE 2.0'); e.code = 'NOTQR'; throw e; }
     const all = b64ToBytes(text.slice(PREFIX.length));
-    try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await Crypt.getKey(2), all.slice(12))); }
+    let o;
+    try { o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await Crypt.getKey(2), all.slice(12)))); }
     catch (e) { const er = new Error('QR illisible avec ce code maître : vérifie le code maître'); er.code = 'BADKEY'; throw er; }
+    const age = Date.now() - (+o.at || 0);
+    if (age > TTL) { const e = new Error('QR code expiré (valable 5 minutes) : demande au gradé de l\'afficher à nouveau'); e.code = 'EXPIRED'; throw e; }
+    if (age < -SKEW) { const e = new Error('L\'heure du téléphone est fausse : règle l\'heure automatique, puis scanne à nouveau'); e.code = 'CLOCK'; throw e; }
+    return String(o.k || '');
   }
 
   // ---------- afficher un QR (gradé) ----------
-  async function show(text, title, note) {
+  /* v2.6.3 : ttl (secondes) → la fenêtre se ferme seule, compte à rebours affiché */
+  let showT = null;
+  async function show(text, title, note, ttl) {
     await libs();
     const q = qrcode(0, 'M'); q.addData(text); q.make();
+    clearInterval(showT);
     openModal(`<h3>${esc(title)}</h3><div class="qrbox">${q.createSvgTag({ cellSize: 6, margin: 3, scalable: true })}</div>
+      ${ttl ? `<p class="hint qrttl" style="text-align:center">Se ferme dans <b>${ttl}</b> s</p>` : ''}
       <p class="hint">${note}</p><div class="actions"><button class="btn primary" data-act="close">Fermer</button></div>`);
+    if (!ttl) return;
+    const box = $('#sheet .qrbox'), end = Date.now() + ttl * 1e3;
+    showT = setInterval(() => {
+      const left = Math.ceil((end - Date.now()) / 1e3), b = $('#sheet .qrttl b');
+      if (!b || $('#sheet .qrbox') !== box) return clearInterval(showT);   // fenêtre déjà fermée ou remplacée
+      if (left <= 0) { clearInterval(showT); closeModal(); return; }
+      b.textContent = left;
+    }, 500);
   }
 
   // ---------- scanner un QR (agent) : renvoie le texte lu, ou null si annulé ----------

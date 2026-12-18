@@ -636,7 +636,7 @@ document.addEventListener('click', e => {
   }
   const tab = e.target.closest('[data-view]');
   if (tab) { ui.view = tab.dataset.view; window.scrollTo(0, 0); return render(); }
-  if (e.target.id === 'modal') return closeModal();
+  if (e.target.id === 'modal') return $('#sheet .force') ? null : closeModal();   // v2.6.3 : fenêtre obligatoire (changement du code développeur)
   const el = e.target.closest('[data-act]');
   if (el && !el.disabled && el.tagName !== 'SELECT' && el.tagName !== 'INPUT' && ACTIONS[el.dataset.act]) ACTIONS[el.dataset.act](el);
 });

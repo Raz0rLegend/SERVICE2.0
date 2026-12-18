@@ -10,9 +10,10 @@ function devPinOptions() {
 function viewDev() {
   const json = JSON.stringify(state);
   const n = k => Object.keys(state[k]).length;
-  const devSec = `<div class="card"><h2>Code développeur</h2><p class="hint">${state.cfg && state.cfg.dev ? 'Code personnalisé (empreinte dans les données chiffrées).' : 'Code d\'origine (4 chiffres, retrouvable) : change-le.'} 8 chiffres minimum.</p>
-    <label class="f">Nouveau code<input type="password" id="dvNew" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
-    <label class="f">Confirmer<input type="password" id="dvNew2" inputmode="numeric" pattern="[0-9]*" autocomplete="new-password"></label>
+  /* v2.6.3 : code développeur (administrateur) de 12 caractères minimum, lettres, chiffres et signes. Seule son empreinte (PBKDF2,
+     600 000 itérations, sel aléatoire) est gardée, dans les données partagées chiffrées : jamais le code, jamais dans le code public. */
+  const devSec = `<div class="card"><h2>Code développeur</h2><p class="hint">${devStrong() ? 'Code personnalisé : seule son empreinte est gardée, dans les données chiffrées.' : 'Code d\'origine ou trop court : change-le.'} 12 caractères minimum (lettres, chiffres, signes).</p>
+    ${devFields()}
     <button class="btn wide" data-act="devcode">Changer le code développeur</button></div>`;
   // v2.2.2 : le développeur peut aussi afficher le QR code d'accès (même QR que celui des gradés, chiffré avec le code maître)
   const qrSec = `<div class="card"><h2>QR code d'accès</h2><p class="hint">${Sync.token && Crypt.code ? 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code maître. Ne le photographie pas et ne l\'envoie pas.' : 'Indisponible : ce téléphone n\'a pas encore le jeton d\'accès ou le code maître.'}</p>
@@ -109,6 +110,18 @@ const Rekey = {
   label: p => /^infractions/.test(p) ? 'répertoire des infractions' : /^abusifs/.test(p) ? 'liste des stationnements abusifs' : /^abus\//.test(p) ? 'photo de stationnement abusif' : /^diff\//.test(p) ? 'photo de diffusion' : p,
   sum(paths) { const c = {}; paths.forEach(p => { const l = this.label(p); c[l] = (c[l] || 0) + 1; }); return Object.entries(c).map(([l, n]) => n > 1 ? `${n} × ${l}` : l).join(', '); },
 };
+/* v2.6.3 : code développeur fort = choisi depuis la 2.6.3 (12 caractères minimum) ; l'ancien (4 chiffres d'origine ou 8 chiffres) doit être changé */
+const devStrong = () => !!(state.cfg && state.cfg.dev && state.cfg.dev.v >= 2);
+const devFields = () => `<label class="f">Nouveau code<input type="password" id="dvNew" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="new-password"></label>
+    <label class="f">Confirmer<input type="password" id="dvNew2" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="new-password"></label>`;
+function devForce() {
+  openModal(`<div class="force"><h3>Change ton code développeur</h3>
+    <p class="hint">Le code actuel est trop court. Choisis-en un de <b>12 caractères minimum</b>, avec des lettres et des chiffres (les signes sont permis). Il n'est gardé nulle part en clair : seule son empreinte, dans les données chiffrées.</p>
+    ${devFields()}
+    <div class="actions"><button class="btn" data-act="devlater">Plus tard</button><button class="btn primary" data-act="devcode">Enregistrer</button></div></div>`);
+  setTimeout(() => { const i = $('#sheet .force #dvNew'); if (i) i.focus(); }, 50);
+}
+
 /* v2.3.3 : code maître vraiment aléatoire — 12 caractères tirés par le générateur cryptographique du téléphone, au moins 2 majuscules,
    2 minuscules, 2 chiffres et 1 signe, sans les caractères qui se confondent (0 O o, 1 l I, 5 S…). Environ 70 bits : hors de portée
    d'un essai systématique, même avec de gros moyens. */
@@ -130,7 +143,7 @@ function openLogin() {
   if (!gActive(ui.me)) {
     openModal(`<h3>Activer le mode gradé sur ce téléphone</h3>
       <p class="hint">Une seule fois par téléphone. Saisis le code d'activation à 8 chiffres donné par un administrateur (Réglages → Accès gradés → « Activer un téléphone », valable 30 min, une seule fois)${u.owner ? ', ou le code développeur' : ''}.</p>
-      <label class="f">Code d'activation<input type="password" id="gaCode" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+      <label class="f">Code d'activation<input type="password" id="gaCode" ${u.owner ? 'autocapitalize="off" autocorrect="off" spellcheck="false"' : 'inputmode="numeric" pattern="[0-9]*"'} autocomplete="off"></label>
       <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="gact">Activer</button></div>`);
     setTimeout(() => { const i = $('#gaCode'); if (i) i.focus(); }, 50);
     return;
@@ -398,7 +411,7 @@ Object.assign(ACTIONS, {
   },
   devon() {
     closeMenu();
-    openModal(`<h3>Mode développeur</h3><label class="f">Code<input type="password" id="devCode" inputmode="numeric"></label>
+    openModal(`<h3>Mode développeur</h3><label class="f">Code<input type="password" id="devCode" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></label>
       <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="devok">Valider</button></div>`);
     setTimeout(() => $('#devCode') && $('#devCode').focus(), 50);
   },
@@ -406,17 +419,24 @@ Object.assign(ACTIONS, {
     if (Guard.wait('dev')) return toast(Guard.blocked('dev'));
     if (!await devCheck($('#devCode').value)) return toast(Guard.fail('dev'));
     Guard.ok('dev');
-    devMode = true; ssSet(DEV_KEY, '1'); closeModal(); ui.page = 'dev'; render(); toast('Mode développeur activé');
+    devMode = true; ssSet(DEV_KEY, '1'); closeModal(); ui.page = 'dev'; render();
+    if (!devStrong()) return devForce();
+    toast('Mode développeur activé');
   },
   async devcode() {
-    const a = $('#dvNew').value.trim();
-    if (!/^\d{8,}$/.test(a)) return toast('8 chiffres minimum');
-    if (a !== $('#dvNew2').value.trim()) return toast('Les deux codes sont différents');
+    const box = $('#sheet .force'), forced = !!box, q = sel => (box || document).querySelector(sel);   // fenêtre imposée : ses propres champs
+    const a = q('#dvNew').value;
+    if (a.length < 12) return toast('12 caractères minimum');
+    if (!/[A-Za-z]/.test(a) || !/\d/.test(a)) return toast('Mélange au moins des lettres et des chiffres');
+    if (a !== q('#dvNew2').value) return toast('Les deux codes sont différents');
+    if (await devCheck(a)) return toast('Choisis un code différent de l\'actuel');
     if (!Sync.tk() || !Crypt.code) return toast('Enregistrement partagé non activé sur cet appareil');
     const s = 'SERVICE2.0|dev|' + bytesToB64(crypto.getRandomValues(new Uint8Array(12)));
-    state.cfg = Object.assign({}, state.cfg, { dev: { s, h: await devDerive(a, s) } });
-    commit('Sécurité : code développeur modifié'); render(); toast('Code développeur modifié');
+    state.cfg = Object.assign({}, state.cfg, { dev: { s, h: await devDerive(a, s), v: 2 } });
+    E.log(state, by(), 'Sécurité', 'Code développeur modifié');
+    commit('Sécurité : code développeur modifié'); if (forced) closeModal(); render(); toast('Code développeur modifié');
   },
+  devlater() { closeModal(); ACTIONS.devoff(); toast('Mode développeur fermé : le code doit d\'abord être changé'); },
   devpinreset() { const id = $('#devPin') && $('#devPin').value; if (id) ACTIONS.pinreset({ dataset: { id } }); },
   devoff() { devMode = false; ssSet(DEV_KEY, null); ui.page = null; render(); },
   devtest() {
@@ -444,6 +464,7 @@ Object.assign(ACTIONS, {
     const act = await actCheck(ui.me, code), dev = !act && u.owner && await devCheck(code);
     if (!act && !dev) return toast(Guard.fail('gact', 'Code d\'activation incorrect ou expiré'));
     Guard.ok('gact'); gActivate(ui.me);
+    if (dev && !devStrong()) setTimeout(devForce, 400);   // v2.6.3 : activé avec l'ancien code développeur → changement imposé
     if (act) { state.gAct = Object.assign({}, state.gAct); delete state.gAct[ui.me]; }
     session = u.login; ssSet(SS_KEY, session); closeModal();
     E.log(state, by(), 'Accès', `Mode gradé activé sur un téléphone : ${ui.me}`);

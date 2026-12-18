@@ -1,6 +1,16 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.6.3', date: '2026-12-18',
+    items: [
+      'QR code d\'accès daté : valable 5 minutes après son affichage, puis refusé. Une photo ou une capture qui traîne ne sert plus à rien. Le code maître et l\'accès ne changent pas : les téléphones déjà reliés n\'ont rien à refaire',
+      'La fenêtre du QR code d\'accès se ferme seule au bout d\'une minute (compte à rebours affiché)',
+      'Les QR codes d\'accès des versions précédentes sont refusés : les gradés mettent à jour SERVICE 2.0 avant d\'enrôler un agent',
+      'Ancienneté : année d\'entrée dans la police, facultative, saisie à la création d\'un indicatif (case « Entrée » à côté) ou en touchant un indicatif dans l\'effectif. L\'ancienneté s\'affiche sur la tuile (ex. « 12 ans ») ; l\'ordre de l\'effectif ne change pas',
+      'Code développeur : 12 caractères minimum (lettres et chiffres, signes permis), clavier complet. L\'ancien code, trop court, doit être changé à l\'entrée du mode développeur. Seule son empreinte est gardée, dans les données chiffrées',
+    ],
+  },
+  {
     v: '2.6.2', date: '2026-12-17',
     items: [
       '« Code service » renommé « code maître » partout (le code commun qui ouvre les données partagées), pour ne plus le confondre avec le code personnel',

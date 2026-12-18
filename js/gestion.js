@@ -36,15 +36,22 @@ const lkStop = k => { if (!isLk(k)) return false; toast(k === 'prio' ? 'Priorit�
 
 // ---------- Effectif : tuiles déplaçables (priorité, groupe, indicatif, création, suppression) ----------
 const FLAGS = [['grade', '★', 'Gradé'], ['cp', 'CP', 'Habilité CP'], ['f', 'F', 'Fille'], ['chef', 'CG', 'Chef de groupe'], ['jr', 'Jr', 'Junior']];
+/* v2.6.3 : ancienneté — année d'entrée dans la police (info[id].entree), facultative ; simple information affichée
+   sur la tuile de l'effectif (aucun classement automatique). */
+const ANC_MIN = 1970, curYear = () => new Date().getFullYear();
+const entree = id => { const y = +((state.info[id] || {}).entree) || 0; return y >= ANC_MIN && y <= curYear() ? y : 0; };
+const ancAns = id => { const y = entree(id); return y ? curYear() - y : null; };
+const ancTxt = id => { const n = ancAns(id); return n == null ? '' : n === 0 ? 'moins d\'un an' : n === 1 ? '1 an' : `${n} ans`; };
+const yearOk = v => { v = String(v || '').trim(); if (!v) return 0; const y = +v; return /^\d{4}$/.test(v) && y >= ANC_MIN && y <= curYear() ? y : -1; };
 function effectifBoard() {
   const col = g => {
     const ord = state.order[g], nG = ord.filter(id => (state.info[id] || {}).grade).length;
     return `<div class="bcol" data-g="${g}"><div class="bhead"><b>Groupe ${g}</b><small>${nG} gradé(s) · ${ord.length - nG} agent(s)</small></div>
       <div class="tiles" data-g="${g}">${ord.map((id, i) => { const inf = state.info[id] || {};
         return `<div class="tile ${inf.grade ? 'gr' : ''} ${inf.jr ? 'jr' : ''}" data-id="${id}"><span class="hd" aria-label="Déplacer">⠿</span><span class="rk">${i + 1}</span>
-          <button class="tid" data-act="tedit" data-id="${id}">${esc(id)}${inf.nom ? `<span class="tnom"> - ${esc(inf.nom)}</span>` : ''}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}${((state.settings.fixed || {})[id] || {}).code === 'CS' ? '<i class="f-cs">CS</i>' : ''}${((state.settings.restFixed || {})[id] || []).length ? `<i class="f-rf" title="Repos fixes">R ${state.settings.restFixed[id].map(d => E.DAYS[d].slice(0, 2)).join('·')}</i>` : ''}</span>
+          <button class="tid" data-act="tedit" data-id="${id}">${esc(id)}${inf.nom ? `<span class="tnom"> - ${esc(inf.nom)}</span>` : ''}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}${((state.settings.fixed || {})[id] || {}).code === 'CS' ? '<i class="f-cs">CS</i>' : ''}${entree(id) ? `<i class="f-anc" title="Entré en ${entree(id)}">${ancTxt(id)}</i>` : ''}${((state.settings.restFixed || {})[id] || []).length ? `<i class="f-rf" title="Repos fixes">R ${state.settings.restFixed[id].map(d => E.DAYS[d].slice(0, 2)).join('·')}</i>` : ''}</span>
           <button class="tx" data-act="tdel" data-id="${id}" aria-label="Supprimer ${id}">✕</button></div>`; }).join('')}</div>
-      <div class="tadd"><input id="nw${g}" placeholder="Nouvel indicatif" autocapitalize="characters" autocomplete="off"><button class="tb blue" data-act="tadd" data-g="${g}">＋ Ajouter</button></div></div>`;
+      <div class="tadd"><input id="nw${g}" placeholder="Nouvel indicatif" autocapitalize="characters" autocomplete="off"><input id="ny${g}" class="yr" type="text" inputmode="numeric" maxlength="4" placeholder="Entrée" aria-label="Année d'entrée dans la police (facultatif)" autocomplete="off"><button class="tb blue" data-act="tadd" data-g="${g}">＋ Ajouter</button></div></div>`;
   };
   const nb = g => state.order[g].length;
   return fold('eff', 'Effectif et priorité', `${lkBtn('eff')}
@@ -59,7 +66,10 @@ function openTile(id) {
       <label class="f">Groupe<select id="teG">${E.GROUPS.map(x => `<option ${x === g ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="f">Rang<input type="number" id="teRk" min="1" max="${state.order[g].length}" value="${state.order[g].indexOf(id) + 1}"></label>
     </div>
-    <label class="f">Nom (facultatif)<input id="teNom" value="${esc(inf.nom || '')}" autocapitalize="characters" autocomplete="off"></label>
+    <div class="row">
+      <label class="f" style="flex:2">Nom (facultatif)<input id="teNom" value="${esc(inf.nom || '')}" autocapitalize="characters" autocomplete="off"></label>
+      <label class="f" style="flex:1">Entrée police<input id="teAnc" type="text" inputmode="numeric" maxlength="4" placeholder="Année" value="${entree(id) || ''}" autocomplete="off"></label>
+    </div>${entree(id) ? `<p class="hint" style="margin-top:-4px">Ancienneté : ${ancTxt(id)}.</p>` : ''}
     <div class="row">${FLAGS.map(([k, t, l]) => `<label class="mini"><input type="checkbox" class="teF" value="${k}" ${inf[k] ? 'checked' : ''}>${t} ${l}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="teCS" ${cs ? 'checked' : ''}> Chef de section (CS 09h–17h, hors rotation, repos = jours fixes ci-dessous ou mer. + jeu.)</label>
     <h3 class="sub">Jours de repos fixes</h3>
@@ -455,9 +465,12 @@ Object.assign(ACTIONS, {
     if (lkStop('eff')) return;
     const g = el.dataset.g, inp = $('#nw' + g), id = normId(inp.value);
     if (!id) { inp.focus(); return toast('Saisis l\'indicatif à créer'); }
+    const y = yearOk($('#ny' + g) && $('#ny' + g).value);
+    if (y < 0) return toast(`Année d'entrée : 4 chiffres, entre ${ANC_MIN} et ${curYear()}`);
     const r = E.addAgent(state, id, { group: g }, by());
     if (!r.ok) return toast(r.msg);
-    commit(`Création ${r.id}`); render(); toast(`${r.id} créé dans le groupe ${g} — touche-le pour ses cases (★, CP, F…)`);
+    if (y) { state.info[r.id].entree = y; E.log(state, by(), 'Ancienneté', `${r.id} : entré en ${y}`); }
+    commit(`Création ${r.id}`); render(); toast(`${r.id} créé dans le groupe ${g}${y ? ` (entré en ${y})` : ''} — touche-le pour ses cases (★, CP, F…)`);
   },
   tdel(el) {
     if (lkStop('eff')) return;
@@ -492,6 +505,10 @@ Object.assign(ACTIONS, {
     // v2.2.4 : nom du fonctionnaire, affiché « A1 - NOM » (suit la personne en cas de changement d'indicatif)
     const nom = $('#teNom').value.trim().replace(/\s+/g, ' ').toUpperCase();
     if (nom !== (inf.nom || '')) { if (nom) inf.nom = nom; else delete inf.nom; E.log(state, by(), 'Effectif', `${id} : nom ${nom ? '« ' + nom + ' »' : 'retiré'}`); msgs.push(nom ? `${id} - ${nom}` : `${id} : nom retiré`); }
+    // v2.6.3 : année d'entrée dans la police
+    const ay = yearOk($('#teAnc').value), oldY = entree(id);
+    if (ay >= 0 && ay !== oldY) { if (ay) inf.entree = ay; else delete inf.entree; E.log(state, by(), 'Ancienneté', `${id} : ${ay ? 'entré en ' + ay : 'année retirée'}`); msgs.push(ay ? `entré en ${ay}` : 'année d\'entrée retirée'); }
+    else if (ay < 0) msgs.push('année d\'entrée ignorée (4 chiffres attendus)');
     document.querySelectorAll('.teF').forEach(c => { inf[c.value] = c.checked; });
     if (!inf.grade) inf.chef = false;
     if (/^JR/.test(id)) inf.jr = true;
@@ -756,7 +773,7 @@ Object.assign(ACTIONS, {
   async tkqr() {
     closeMenu();
     if (!Sync.token || !Crypt.code) return toast('Ce téléphone n\'a pas d\'accès à partager');
-    try { await QR.show(await QR.pack(Sync.token), 'QR code d\'accès', 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code maître. Ne le photographie pas et ne l\'envoie pas.'); }
+    try { await QR.show(await QR.pack(Sync.token), 'QR code d\'accès', 'À scanner par l\'agent, devant toi, depuis l\'écran « Accès aux données » de son appli, après avoir saisi le code maître. Valable 5 minutes. Ne le photographie pas et ne l\'envoie pas.', 60); }
     catch (e) { toast(e.message); }
   },
   async tksave() {
