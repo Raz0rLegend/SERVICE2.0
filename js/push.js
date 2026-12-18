@@ -18,14 +18,14 @@ const PUSH = (() => {
     if (p !== 'granted') return toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Notifications refusées : Réglages iPhone › Notifications › SERVICE 2.0' : 'Notifications refusées par le téléphone');
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: u8(cfg().vapid) });
-    const r = await call('/sub', { id: ui.me, sub: sub.toJSON() });
+    const r = await call('/sub', { id: ui.me, app: 'svc', sub: sub.toJSON() });
     if (!r.ok) return toast('Relais injoignable (HTTP ' + r.status + ')');
     lsSet(KEY, ui.me); await call('/ping', { to: [ui.me], kind: 'test' }).catch(() => {});
     toast('Notifications activées sur ce téléphone'); renderDrawer();
   }
   async function disable() {
     try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
-      if (sub) { await call('/unsub', { id: ui.me, endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } } catch (e) {}
+      if (sub) { await call('/unsub', { id: ui.me, app: 'svc', endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } } catch (e) {}
     lsSet(KEY, null); toast('Notifications désactivées sur ce téléphone'); renderDrawer();
   }
   ACTIONS.pushtog = () => (active() ? disable() : enable()).catch(e => toast('Notifications : ' + e.message));
@@ -40,6 +40,12 @@ const PUSH = (() => {
       else if (o && o.status === 'wait' && r.status !== 'wait') add('req', [r.by].concat(r.type === 'ECH' && r.status === 'ok' && r.with ? [r.with] : []));
     }
     if (Object.keys(cur.weeks || {}).some(W => !(prev.weeks || {})[W])) add('pub', E.allAgents(cur));
+    // déclarations de campagne validées ou refusées → dans CIF 2.0, l'agent et ses équipiers
+    const oc = new Map((prev.campReports || []).map(r => [r.id, r]));
+    (cur.campReports || []).forEach(r => { const o = oc.get(r.id); if (o && o.status === 'wait' && r.status !== 'wait') add('campok', [r.by].concat(r.with || [])); });
+    // nouvelle diffusion de recherche saisie dans SERVICE 2.0 → dans CIF 2.0, tout le monde
+    const known = new Set((prev.diffP || []).concat(prev.diffV || []).map(x => x.id));
+    if ((cur.diffP || []).concat(cur.diffV || []).some(x => x.id && !known.has(x.id))) add('diff', E.allAgents(cur));
     const me = [ui.me, session && normId(session)];
     Object.values(out).forEach(s => me.forEach(m => s.delete(m)));
     return out;
@@ -47,7 +53,7 @@ const PUSH = (() => {
   HOOKS.pushed.push((prevJSON, cur) => {
     if (!on() || !prevJSON) return;
     const t = targets(JSON.parse(prevJSON), cur);
-    Object.entries(t).forEach(([kind, ids]) => { if (ids.size) call('/ping', { to: [...ids], kind }).catch(() => {}); });
+    Object.entries(t).forEach(([kind, ids]) => { const a = [...ids]; for (let i = 0; i < a.length; i += 40) call('/ping', { to: a.slice(i, i + 40), kind }).catch(() => {}); });
   });
   /* Administrateur : réglages du relais (mode développeur) */
   const newKey = () => { const b = crypto.getRandomValues(new Uint8Array(32)); let x = ''; for (const c of b) x += String.fromCharCode(c); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
