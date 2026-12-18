@@ -701,7 +701,6 @@ ACTIONS.update = async () => {
 // au redémarrage : la version voulue n'est pas encore là (GitHub publie encore) → on le dit au lieu de reboucler
 (() => { try { const t = JSON.parse(sessionStorage.getItem('svc.updTry') || 'null'); if (!t) return; sessionStorage.removeItem('svc.updTry');
   if (t.v !== VERSION && Date.now() - t.at < 120000) setTimeout(() => toast(`La version ${t.v} est encore en cours de publication : réessaie dans une minute`), 800);
-  else if (t.v === VERSION) setTimeout(() => toast(`Mise à jour faite : version ${VERSION}`), 800);
   if (location.search.includes('maj=')) history.replaceState(null, '', location.pathname); } catch (e) {} })();
 Object.assign(ACTIONS, {
   group(el) { ui.group = el.dataset.g; render(); },
@@ -771,3 +770,31 @@ addCss(`.grid th .fgap { margin-top: 3px; font-size: 10.5px; font-weight: 800; c
   .grid td.fembad { color: #fff; background: rgba(194,24,91,.75); font-weight: 700; font-size: 11px; white-space: nowrap; } .grid td.femok { color: var(--muted); }
   .femcard { background: rgba(236,72,153,.12); border-color: rgba(236,72,153,.6); border-left-color: #ec4899; } .femcard .gh { color: #f9a8d4; }
   html.jour .femcard .gh { color: #9d174d; }`);
+/* v2.6.5 : après une mise à jour, petit bandeau « Mise à jour installée » avec un bouton « Nouveautés »
+   (même présentation dans SERVICE 2.0 et CIF 2.0). Il s'affiche une fois, appli ouverte, et se ferme seul au bout de 20 s. */
+(() => {
+  const K = 'planningOp.lastVer', cur = VERSION;
+  let prev = null; try { prev = localStorage.getItem(K); if (!prev) localStorage.setItem(K, cur); } catch (e) { return; }
+  if (!prev || prev === cur) return;
+  const st = document.createElement('style');
+  st.textContent = `#newsBar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:900;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:14px;background:#14532d;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:14.5px;line-height:1.3;max-width:520px;margin:0 auto;animation:nbIn .25s ease-out}
+#newsBar svg{width:22px;height:22px;flex:none;color:#86efac}
+#newsBar .nb-t{flex:1;min-width:0}#newsBar .nb-t small{display:block;opacity:.8;font-size:12px}
+#newsBar .nb-go{border:0;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;color:#111;background:linear-gradient(180deg,#fbfbfc 0%,#e3e5e9 45%,#b9bdc4 100%);flex:none}
+#newsBar .nb-x{border:0;background:none;color:#fff;opacity:.7;font-size:20px;line-height:1;padding:4px 6px;flex:none}
+@keyframes nbIn{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}`;
+  document.head.appendChild(st);
+  const ready = () => ![...document.querySelectorAll('.gate')].some(g => !g.classList.contains('hidden'));
+  let tries = 0;
+  const show = () => {
+    if (!ready()) { if (++tries < 600) setTimeout(show, 1000); return; }
+    try { localStorage.setItem(K, cur); } catch (e) {}
+    const b = document.createElement('div'); b.id = 'newsBar'; b.setAttribute('role', 'status');
+    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><div class="nb-t">Mise à jour installée<small>Version ${cur}</small></div><button class="nb-go" type="button">Nouveautés</button><button class="nb-x" type="button" aria-label="Fermer">×</button>`;
+    document.body.appendChild(b);
+    const close = () => { clearTimeout(t); b.remove(); }, t = setTimeout(close, 20000);
+    b.querySelector('.nb-x').onclick = close;
+    b.querySelector('.nb-go').onclick = () => { close(); closeMenu(); ui.page = 'about'; render(); };
+  };
+  setTimeout(show, 1200);
+})();

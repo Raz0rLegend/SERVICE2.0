@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.6.5', date: '2026-12-18',
+    items: [
+      'Après une mise à jour, un petit bandeau « Mise à jour installée » propose un bouton « Nouveautés » pour voir ce qui a changé (il se ferme seul au bout de 20 secondes)',
+    ],
+  },
+  {
     v: '2.6.4', date: '2026-12-18',
     items: [
       'Gradés : le bouton rouge « QR code d\'accès » passe tout en bas du menu ☰ (même présentation que dans CIF 2.0)',
