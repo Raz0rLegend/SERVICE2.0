@@ -85,8 +85,6 @@ function renderDrawer() {
   const TAB = ['notifs', 'maladie', 'conges', 'urgence', 'campagnes', 'brouillon'], ADM = ['reglages', 'svc', 'import', 'vacprov', 'demandes'];
   const tools = [], adm = {}, gk = (p, icon, label, tag) => { if (TAB.includes(p)) return ''; const x = go(p, icon, label, tag); if (ADM.includes(p)) adm[p] = x; else tools.push([p, x]); return ''; };
   if (isGrade()) {
-    // v2.2.2 : QR code d'accès des agents, en évidence en tête du menu des gradés
-    h += `<button class="ditem dqr" data-act="tkqr"${Sync.token && Crypt.code ? '' : ' disabled'}>${ico('qr')}<span>QR code d'accès<small>à faire scanner par un agent</small></span></button>`;
     gk('histo', 'clock', 'Historique des modifications');
     gk('reglages', 'gear', 'Réglages');
     gk('demandes', 'lock', 'Demandes verrouillées', Object.keys(state.locks).length || '');
@@ -110,6 +108,8 @@ function renderDrawer() {
   let app = it('guide', 'info', 'Guide de démarrage') + it('checkupd', 'refresh', 'Rechercher une mise à jour') + go('about', 'info', 'Nouveautés', 'v' + esc(VERSION));
   app += devMode ? go('dev', 'code', 'Mode développeur', 'actif') : it('devon', 'code', 'Mode développeur', '', 'dev');
   h += drawerFold('Application', app);
+  // v2.6.4 : QR code d'accès des agents, bouton rouge tout en bas du menu des gradés (même présentation que dans CIF 2.0)
+  if (isGrade()) h += `<button class="ditem dqr" data-act="tkqr"${Sync.token && Crypt.code ? '' : ' disabled'}>${ico('qr')}<span>QR code d'accès<small>à faire scanner par un agent</small></span></button>`;
   $('#drawerBody').innerHTML = h;
 }
 const FOLD_KEY = 'planningOp.menuFold';

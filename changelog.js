@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.6.4', date: '2026-12-18',
+    items: [
+      'Gradés : le bouton rouge « QR code d\'accès » passe tout en bas du menu ☰ (même présentation que dans CIF 2.0)',
+    ],
+  },
+  {
     v: '2.6.3', date: '2026-12-18',
     items: [
       'QR code d\'accès daté : valable 5 minutes après son affichage, puis refusé. Une photo ou une capture qui traîne ne sert plus à rien. Le code maître et l\'accès ne changent pas : les téléphones déjà reliés n\'ont rien à refaire',
