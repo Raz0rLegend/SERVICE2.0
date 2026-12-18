@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.6.6', date: '2026-12-18',
+    items: [
+      'Diffusions de recherche : la plus récente en haut de la liste (personnes et véhicules)',
+    ],
+  },
+  {
     v: '2.6.5', date: '2026-12-18',
     items: [
       'Diffusions de recherche : le signalement saisi dans CIF 2.0 (outil « Signalement ») s\'affiche sous le motif',
