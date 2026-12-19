@@ -382,11 +382,16 @@ function viewOps() {
     });
   }
   h += '<tr class="blockrow"><td colspan="8"><span class="bl">Effectifs du jour</span></td></tr>';
+  // v2.8.1 : les DISPO sont nommées (DISPO d'abord, puis DISPO2), plus seulement comptées
+  const dRank = c => (c === 'DISPO' ? 0 : 1);
   for (const [label, sh] of [['Dispo matin', 'M'], ['Dispo aprèm', 'A']]) {
     h += `<tr><th class="sticky v-DI">${label}</th>`;
     for (let d = 0; d < 7; d++) {
-      const n = cov[d].dispo[sh];
-      h += `<td class="cell ${n >= E.dispoNeed(wk) ? '' : 'warn'}" data-act="day" data-d="${d}">${n}</td>`;
+      const ids = Object.keys(wk.cells).filter(id => E.DISPO_CODES.includes(wk.cells[id][d]) && E.shiftFor(state, id, W) === sh)
+        .sort((a, b) => dRank(wk.cells[a][d]) - dRank(wk.cells[b][d]) || a.localeCompare(b, 'fr', { numeric: true }));
+      const warn = ids.length < E.dispoNeed(wk) ? ' warn' : '';
+      h += ids.length ? `<td class="cell crew${warn}">${ids.map(id => crewSpan(id, W, d, 'v-DI')).join('')}</td>`
+        : `<td class="cell${warn}" data-act="day" data-d="${d}">—</td>`;
     }
     h += '</tr>';
   }

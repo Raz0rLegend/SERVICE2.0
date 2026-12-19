@@ -88,6 +88,7 @@ html.jour .ox-names .mate{background:#ececf0;border-color:#d6d6dc}
 /* colonne du jour dans le tableau de la semaine */
 table.grid .ox-td{background-color:rgba(232,185,49,.09)}
 table.grid th.ox-td{box-shadow:inset 0 3px 0 #e8b931;color:#e8b931}
+table.grid thead th.ox-td,table.grid .sticky.ox-td{background-color:var(--thead);background-image:linear-gradient(rgba(232,185,49,.09),rgba(232,185,49,.09))}
 html.jour table.grid th.ox-td{color:#9a6b00}
 #btnPlus{display:none!important}
 `);
@@ -220,6 +221,12 @@ html.jour table.grid th.ox-td{color:#9a6b00}
       const crew = E.whoAll(wk, code, day); return `<div class="ox-row"><span class="code ${catClass(code)}">${esc(codeLabel(code))}</span><div class="ox-names">${crew.map(id => crewSpan(id, W, day, '')).join('') || '<span class="hint">—</span>'}</div></div>`; }).join(''); }
     const fx = Object.keys(state.settings.fixed || {}).filter(id => wk.cells[id] && works(id, { W, d: day, c: wk.cells[id][day] }));
     if (fx.length) { any = true; h += '<div class="ox-blk">Hors rotation</div>' + fx.map(id => `<div class="ox-row"><span class="code ${catClass(wk.cells[id][day])}">${esc(codeLabel(wk.cells[id][day]))}</span><div class="ox-names">${crewSpan(id, W, day, '')}</div></div>`).join(''); }
+    // v2.8.1 : les DISPO du jour, matin et après-midi (DISPO d'abord, puis DISPO2)
+    const dR = c => (c === 'DISPO' ? 0 : 1);
+    const dRows = [['M', 'Matin'], ['A', 'Aprèm']].map(([sh, lb]) => { const ids = Object.keys(wk.cells).filter(id => E.DISPO_CODES.includes(wk.cells[id][day]) && E.shiftFor(state, id, W) === sh)
+      .sort((a, b) => dR(wk.cells[a][day]) - dR(wk.cells[b][day]) || a.localeCompare(b, 'fr', { numeric: true }));
+      return ids.length ? `<div class="ox-row"><span class="code v-DI">${lb}</span><div class="ox-names">${ids.map(id => crewSpan(id, W, day, '')).join('')}</div></div>` : ''; }).join('');
+    if (dRows) { any = true; h += '<div class="ox-blk">Disponibilité</div>' + dRows; }
     if (!any) h += '<div class="ox-empty">Rien de prévu ce jour-là.</div>';
     return h;
   }
