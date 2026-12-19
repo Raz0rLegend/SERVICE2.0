@@ -16,6 +16,8 @@ window.Camp = (() => {
   const active = c => !c.closed && c.from <= today() && today() <= c.to;
   const status = c => c.closed ? 'clôturée' : c.to < today() ? 'terminée' : c.from > today() ? 'à venir' : 'en cours';
   const over = c => !!c.closed || c.to < today();
+  // archivée : clôturée, ou terminée sans déclaration en attente (sinon elle reste en haut, à valider)
+  const archived = c => over(c) && !reps().some(r => r.camp === c.id && r.status === 'wait');
   const okReps = c => reps().filter(r => r.camp === c.id && r.status === 'ok');
   const sum = (list, c) => { const t = {}; c.infr.forEach(i => { t[i.id] = 0; }); list.forEach(r => c.infr.forEach(i => { t[i.id] += +(r.counts[i.id] || 0); })); return t; };
   const total = t => Object.values(t).reduce((a, n) => a + n, 0);
@@ -62,10 +64,15 @@ window.Camp = (() => {
         <button class="btn primary wide" data-act="cpcreate">Lancer la campagne</button>
         <p class="hint">Les agents concernés voient la campagne et déclarent leur participation (équipier, jour, nombre de verbalisations par infraction). Tu valides ou refuses chaque déclaration ; seuls les gradés voient l'archive.</p>`);
     }
-    const list = camps().filter(c => isGrade() || forMe(c)).filter(c => isGrade() || c.to >= E.addDays(today(), -7))
-      .sort((a, b) => over(a) - over(b) || a.from.localeCompare(b.from));
+    // v2.8.1 : les campagnes clôturées (ou terminées sans déclaration à valider) passent dans « Archives », tout reste consultable
+    const all = camps().filter(c => isGrade() || forMe(c) || reps().some(r => r.camp === c.id && crew(r).includes(ui.me)));
+    const list = all.filter(c => !archived(c)).sort((a, b) => over(a) - over(b) || a.from.localeCompare(b.from));
+    const arch = all.filter(archived).sort((a, b) => b.to.localeCompare(a.to) || b.from.localeCompare(a.from));
+    const card = c => isGrade() ? cardGrade(c) : cardAgent(c);
     if (!list.length) h += `<div class="card empty">Aucune campagne${isGrade() ? '' : ' en cours pour toi'}.</div>`;
-    list.forEach(c => { h += isGrade() ? cardGrade(c) : cardAgent(c); });
+    list.forEach(c => { h += card(c); });
+    if (arch.length) h += fold('cparchive', 'Archives', `<p class="hint">Campagnes clôturées, de la plus récente à la plus ancienne. ${isGrade() ? 'Totaux, qui a verbalisé et combien, bilan Excel et .csv restent disponibles.' : 'Tes participations restent consultables.'}</p>
+      <div class="cparchlist">${arch.map(card).join('')}</div>`, String(arch.length));
     if (isGrade() && Sync.tk()) h += `<div class="actions" style="justify-content:flex-start"><button class="btn small" data-act="cprecup">Récupérer une campagne supprimée…</button></div>`;
     return h;
   }

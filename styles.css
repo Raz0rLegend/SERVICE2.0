@@ -452,3 +452,4 @@ html.jour .grid th.sticky.v-CS { background: linear-gradient(90deg, rgba(227,185
 /* v2.6.3 : ancienneté */
 .tile .fl .f-anc { color: #a7f3d0; }
 .tadd input.yr { width: 74px; flex: 0 0 74px; }
+.cparchlist .card { margin: 10px 0 0; background: var(--card2); border: 1px solid var(--line); box-shadow: none; }
