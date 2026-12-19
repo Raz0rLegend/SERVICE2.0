@@ -65,10 +65,16 @@ const PUSH = (() => {
   HOOKS.pushed.push((prevJSON, cur) => {
     if (!on() || !prevJSON) return;
     const t = targets(JSON.parse(prevJSON), cur);
-    Object.entries(t).forEach(([kind, ids]) => { const a = [...ids]; for (let i = 0; i < a.length; i += 8) call('/ping', { to: a.slice(i, i + 8), kind }).catch(() => {}); });
+    Object.entries(t).forEach(([kind, ids]) => { const a = [...ids]; for (let i = 0; i < a.length; i += 8) { const to = a.slice(i, i + 8);
+      call('/ping', { to, kind }).then(async r => logSend(kind, to, r.status + ' ' + (await r.text().catch(() => '')).slice(0, 60)), e => logSend(kind, to, 'injoignable')); } });
+    if (!Object.keys(t).length) logSend('—', [], 'enregistrement sans destinataire (moi exclu : ' + [ui.me, session].filter(Boolean).join(', ') + ')');
   });
   /* Administrateur : réglages du relais (mode développeur) */
   const newKey = () => { const b = crypto.getRandomValues(new Uint8Array(32)); let x = ''; for (const c of b) x += String.fromCharCode(c); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  // v2.8.1 : journal des 12 derniers envois de ce téléphone (mode développeur), pour comprendre une notification qui n'arrive pas
+  const LOG = [];
+  function logSend(kind, to, res) { LOG.unshift({ at: new Date().toLocaleTimeString('fr-FR'), kind, to: to.join(', '), res }); LOG.length = Math.min(LOG.length, 12); if (ui.page === 'dev') render(); }
+  const logHtml = () => `<h3 class="sub">Derniers envois de ce téléphone</h3>${LOG.length ? `<ul class="list">${LOG.map(x => `<li><span><b>${esc(x.at)} · ${esc(x.kind)}</b>${x.to ? ' → ' + esc(x.to) : ''}<br><small>${esc(x.res)}</small></span></li>`).join('')}</ul>` : '<p class="hint">Rien depuis l\'ouverture de l\'appli.</p>'}`;
   function card() {
     const c = cfg();
     return `<div class="card"><h2>Notifications (relais)</h2><p class="hint">${c.url && c.vapid && c.key ? 'Relais configuré : les agents peuvent activer les notifications (menu ☰ › Mon compte).' : 'Pas encore configuré. Marche à suivre : relay/README.md.'} Ces réglages sont rangés chiffrés dans les données partagées.</p>
@@ -76,7 +82,7 @@ const PUSH = (() => {
       <label class="f">Clé publique VAPID<input id="pfVap" value="${esc(c.vapid || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <div id="pfVapBox"></div><div class="actions" style="justify-content:flex-start;margin-top:0"><button class="btn" data-act="pfvapid">Générer les clés VAPID</button></div>
       <p class="hint">Clé du relais : ${c.key ? 'définie' : 'pas encore générée'}.</p><div id="pfKeyBox"></div>
-      <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="pfkey">${c.key ? 'Nouvelle clé du relais' : 'Générer la clé du relais'}</button><button class="btn primary" data-act="pfsave">Enregistrer</button>${c.url && c.key ? '<button class="btn" data-act="pftest">Tester sur ce téléphone</button>' : ''}</div></div>`;
+      <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="pfkey">${c.key ? 'Nouvelle clé du relais' : 'Générer la clé du relais'}</button><button class="btn primary" data-act="pfsave">Enregistrer</button>${c.url && c.key ? '<button class="btn" data-act="pftest">Tester sur ce téléphone</button>' : ''}</div>${logHtml()}</div>`;
   }
   Object.assign(ACTIONS, {
     pfkey() {
