@@ -461,7 +461,9 @@ Object.assign(ACTIONS, {
     if (!u || !code) return;
     if (Guard.wait('gact')) return toast(Guard.blocked('gact'));
     toast('Vérification…');
-    const act = await actCheck(ui.me, code), dev = !act && u.owner && await devCheck(code);
+    let act = await actCheck(ui.me, code); const dev = !act && u.owner && await devCheck(code);
+    // v2.8.1 : code créé il y a quelques secondes sur un autre téléphone, pas encore reçu ici → on relit les données avant de refuser
+    if (!act && !dev) try { const r = (await Sync.pull())?.state?.gAct?.[ui.me]; if (r) { state.gAct = Object.assign({}, state.gAct, { [ui.me]: r }); act = await actCheck(ui.me, code); } } catch (e) {}
     if (!act && !dev) return toast(Guard.fail('gact', 'Code d\'activation incorrect ou expiré'));
     Guard.ok('gact'); gActivate(ui.me);
     if (dev && !devStrong()) setTimeout(devForce, 400);   // v2.6.3 : activé avec l'ancien code développeur → changement imposé

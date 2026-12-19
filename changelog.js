@@ -1,6 +1,12 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.8.2', date: '2026-12-19',
+    items: [
+      'Activation d\'un téléphone gradé : un code créé quelques instants plus tôt sur un autre appareil n\'est plus refusé (« code incorrect ») ; l\'appli relit les données avant de refuser',
+    ],
+  },
+  {
     v: '2.8.1', date: '2026-12-19',
     items: [
       'Campagnes : dossier « Archives » en bas de la page. Une campagne clôturée (ou terminée, sans déclaration à valider) y passe, de la plus récente à la plus ancienne, avec toutes ses données : totaux, qui a verbalisé et combien, déclarations validées, bilan Excel et .csv. Les agents y retrouvent leurs participations',
