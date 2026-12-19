@@ -21,7 +21,7 @@ function render() {
   if (ui.view === 'agents' && !isGrade()) ui.view = 'ops';
   if (ui.view === 'moi' && !ui.me && !isGrade()) ui.view = 'ops';   // consultation sans indicatif : rien à montrer dans « Mon planning »
   document.querySelector('#tabs [data-view=agents]').hidden = !isGrade();
-  $('#who').textContent = isGrade() ? `${by()} · gradé${isAdmin() ? ' (admin)' : ''}` : (ui.me || 'Consultation');
+  $('#who').textContent = isGrade() ? `${by()} · gradé${isAdminRole() ? ' (admin)' : ''}` : (ui.me || 'Consultation');
   $('#btnUser').classList.toggle('on', isGrade());
   const nb = notifCount();
   $('#btnBell').hidden = !isGrade() && !ui.me;
@@ -80,7 +80,7 @@ const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function renderDrawer() {
   const it = (act, icon, label, extra, cls) => `<button class="ditem ${cls || ''}" data-act="${act}"${extra || ''}>${ico(icon)}<span>${label}</span></button>`;
   const go = (p, icon, label, tag) => `<button class="ditem" data-act="go" data-p="${p}">${ico(icon)}<span>${label}</span>${tag ? `<span class="tagv">${tag}</span>` : ''}</button>`;
-  let h = `<div class="dhead"><img src="logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt=""><div><b>SERVICE 2.0</b><small>${isGrade() ? esc(by()) + ' · gradé' + (isAdmin() ? ' (admin)' : '') : 'Consultation'}</small></div></div>`;
+  let h = `<div class="dhead"><img src="logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt=""><div><b>SERVICE 2.0</b><small>${isGrade() ? esc(by()) + ' · gradé' + (isAdminRole() ? ' (admin)' : '') : 'Consultation'}</small></div></div>`;
   if (!isGrade()) h += it('user', 'login', 'Connexion gradés');
   /* v2.5.0 : côté gradé, ce qui se traite (demandes, maladies, congés, urgences, campagnes, brouillon) est dans l'onglet
      Gestion ; le menu garde le QR code, les outils, l'administration (repliée) et le compte. */

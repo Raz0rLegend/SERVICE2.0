@@ -288,7 +288,10 @@ const OWNER = 'A29';
 const ownerUser = () => Object.assign({}, state.users.find(x => normId(x.login) === OWNER) || { login: OWNER }, { name: 'Dev', role: 'admin', owner: true });
 const currentUser = () => (!session ? null : normId(session) === OWNER ? ownerUser() : state.users.find(u => u.login === session) || null);
 const isGrade = () => !!currentUser();
-const isAdmin = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
+// v2.8.1 : tous les gradés ont les outils d'administration (comptes gradés, jeton, code maître, toutes les demandes…).
+// Seul le mode développeur (code développeur, relais des notifications) reste au développeur.
+const isAdmin = () => isGrade();
+const isAdminRole = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
 // v2.2.7 : indicatif suivi du nom du fonctionnaire quand il est renseigné (« A1 - NOM »)
 const idNom = id => { const n = ((state.info || {})[id] || {}).nom; return n ? `${id} - ${n}` : String(id); };
 const by = () => { const u = currentUser(); return u ? (u.name || u.login) : (ui.me || '?'); };

@@ -5,6 +5,7 @@ window.CHANGELOG = [
     items: [
       'Campagnes : dossier « Archives » en bas de la page. Une campagne clôturée (ou terminée, sans déclaration à valider) y passe, de la plus récente à la plus ancienne, avec toutes ses données : totaux, qui a verbalisé et combien, déclarations validées, bilan Excel et .csv. Les agents y retrouvent leurs participations',
       'Planning opérationnel : les DISPO sont nommées (matin et après-midi), dans le tableau de la semaine comme en vue Jour, au lieu d\'un simple nombre',
+      'Tous les gradés ont maintenant les outils d\'administration : accès gradés (ajouter un gradé, activer un téléphone), jeton GitHub, code maître, demandes de tous les groupes, réinitialisation. Seul le mode développeur reste réservé',
       'Tableau de la semaine : l\'en-tête du jour (surligné en or) ne laisse plus voir les cases qui défilent dessous',
     ],
   },
