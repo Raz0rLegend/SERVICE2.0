@@ -40,6 +40,11 @@ const PUSH = (() => {
       else if (o && o.status === 'wait' && r.status !== 'wait') add('req', [r.by].concat(r.type === 'ECH' && r.status === 'ok' && r.with ? [r.with] : []));
     }
     if (Object.keys(cur.weeks || {}).some(W => !(prev.weeks || {})[W])) add('pub', E.allAgents(cur));
+    // service d'un agent modifié dans une semaine déjà publiée (à partir d'aujourd'hui) → cet agent
+    const today = E.todayISO();
+    Object.keys(cur.weeks || {}).forEach(W => { const a = (prev.weeks || {})[W], b = cur.weeks[W]; if (!a || !b || E.addDays(W, 6) < today) return;
+      Object.keys(b.cells || {}).forEach(id => { for (let d = 0; d < 7; d++) if (E.addDays(W, d) >= today && ((a.cells || {})[id] || [])[d] !== (b.cells[id] || [])[d]) { add('mod', [id]); break; } }); });
+    if (out.pub && out.mod) out.pub.forEach(i => out.mod.delete(i));
     // déclarations de campagne validées ou refusées → dans CIF 2.0, l'agent et ses équipiers
     const oc = new Map((prev.campReports || []).map(r => [r.id, r]));
     (cur.campReports || []).forEach(r => { const o = oc.get(r.id); if (o && o.status === 'wait' && r.status !== 'wait') add('campok', [r.by].concat(r.with || [])); });

@@ -16,6 +16,7 @@ const TEXTS = {   // kind : [appli, titre, texte]
   ech:    ['svc', 'SERVICE 2.0', 'Un collègue te propose un échange'],
   new:    ['svc', 'SERVICE 2.0', 'Nouvelle demande à traiter'],
   pub:    ['svc', 'SERVICE 2.0', 'Nouveau planning publié'],
+  mod:    ['svc', 'SERVICE 2.0', 'Ton service a été modifié'],
   camp:   ['svc', 'SERVICE 2.0', 'Déclaration de campagne à valider'],
   test:   ['svc', 'SERVICE 2.0', 'Les notifications fonctionnent sur ce téléphone'],
   mis:    ['cif', 'CIF 2.0', 'Nouvelle mission du jour pour ton secteur'],
