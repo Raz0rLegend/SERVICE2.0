@@ -84,7 +84,7 @@ function renderDrawer() {
   if (!isGrade()) h += it('user', 'login', 'Connexion gradés');
   /* v2.5.0 : côté gradé, ce qui se traite (demandes, maladies, congés, urgences, campagnes, brouillon) est dans l'onglet
      Gestion ; le menu garde le QR code, les outils, l'administration (repliée) et le compte. */
-  const TAB = ['notifs', 'maladie', 'conges', 'urgence', 'campagnes', 'brouillon'], ADM = ['reglages', 'svc', 'import', 'vacprov', 'demandes'];
+  const TAB = ['notifs', 'maladie', 'conges', 'urgence', 'campagnes', 'brouillon', 'vacprov', 'demandes'], ADM = ['reglages', 'svc', 'import', 'vacprov', 'demandes'];
   const tools = [], adm = {}, gk = (p, icon, label, tag) => { if (TAB.includes(p)) return ''; const x = go(p, icon, label, tag); if (ADM.includes(p)) adm[p] = x; else tools.push([p, x]); return ''; };
   if (isGrade()) {
     gk('histo', 'clock', 'Historique des modifications');
@@ -154,7 +154,7 @@ $('#idForm').addEventListener('submit', e => {
   const id = $('#idSel').value;
   if (!id) { $('#idErr').textContent = 'Choisis ton indicatif.'; return; }
   if (!E.allAgents(state).includes(id)) { idPickList(); $('#idErr').textContent = 'Cet indicatif n\'existe plus (liste mise à jour) : choisis à nouveau.'; return; }
-  if (!confirm(`Confirmer l'indicatif ${id} ? Il ne pourra être changé que par un gradé.`)) return;
+  if (!confirm(`Confirmer l'indicatif ${id} ? Il ne pourra plus être changé sur ce téléphone.`)) return;
   ui.me = id; lsSet(ME_KEY, id); lsSet(MEAT_KEY, new Date().toISOString()); $('#idpick').classList.add('hidden');
   ui.view = 'moi'; render(); toast(`Indicatif ${id} enregistré`);
   pinGate();
@@ -438,21 +438,21 @@ function viewAgents() {
 
 // ---------- Mon planning (consultation) ----------
 // Réglage de l'appareil (menu ☰ → Application) : afficher le binôme sous chaque PS. Activé par défaut.
-const START_LBL = { moi: 'Mon planning', ops: 'Opérationnel', agents: 'Par agent' };
+const START_LBL = { moi: 'Mon planning', ops: 'Opérationnel', agents: 'Par agent', gest: 'Gestion' };
 const MATE_KEY = 'planningOp.mate';
 const showMate = () => lsGet(MATE_KEY) !== '0';
 function viewMoi() {
   const ids = E.allAgents(state);
   let h;
-  if (isGrade()) {
+  if (isOwnerDev()) {
     if (!ids.includes(ui.me)) ui.me = ids[0] || '';
     h = `<div class="card"><h2>Mon planning</h2>
       <label class="f">Indicatif affiché<select data-act="me">${ids.map(id => `<option ${id === ui.me ? 'selected' : ''}>${id}</option>`).join('')}</select></label>
-      <p class="hint">En tant que gradé, tu peux afficher n'importe quel indicatif. Le choix est mémorisé comme indicatif de ce téléphone.</p></div>`;
+      <p class="hint">Développeur : tu peux afficher n'importe quel indicatif. Le choix est mémorisé comme indicatif de ce téléphone.</p></div>`;
   } else {
     if (!ids.includes(ui.me)) return `<div class="card empty">Aucun indicatif choisi sur ce téléphone.<br><button class="btn primary" data-act="idpick">Choisir mon indicatif</button></div>`;
     h = `<div class="card"><h2>Mon planning</h2><div class="meid">${esc(ui.me)}</div>
-      <p class="hint">Indicatif de ce téléphone. Pour le modifier, demande à un gradé.</p></div>`;
+      <p class="hint">Indicatif de ce téléphone, choisi à la première connexion.</p></div>`;
   }
   if (!isGrade()) h += `<div class="card"><h2>Demandes</h2><p class="hint">RC spécial ou échange de vacation avec un collègue : les gradés reçoivent une notification et tu es prévenu dès qu'ils ont répondu.</p><button class="btn primary wide" data-act="go" data-p="newreq">Faire une demande</button></div>`;
   if (ids.includes(ui.me)) {
@@ -657,7 +657,7 @@ document.addEventListener('change', e => {
   if (el.id === 'skOpen') { $('#skTo').disabled = el.checked; return; }
   if (el.id === 'rqType') { $('#rqWithL').hidden = el.value !== 'ECH'; rqLive(); return; }
   if (el.id === 'rqWith' || el.id === 'rqDate') { rqLive(); return; }
-  if (el.dataset.act === 'me') { ui.me = el.value; lsSet(ME_KEY, ui.me); lsSet(MEAT_KEY, new Date().toISOString()); render(); }
+  if (el.dataset.act === 'me' && isOwnerDev()) { ui.me = el.value; lsSet(ME_KEY, ui.me); lsSet(MEAT_KEY, new Date().toISOString()); render(); }
   else if (el.dataset.act === 'icsabs') { ui.icsAbs = el.checked; }
   else if (el.id === 'importFile' && el.files[0]) {
     const r = new FileReader();
@@ -729,7 +729,7 @@ Object.assign(ACTIONS, {
   },
   theme() { Theme.next(); renderDrawer(); toast(Theme.hint()); },
   starttog() {
-    const L = ['moi', 'ops'].concat(isGrade() ? ['agents'] : []), i = L.indexOf(startView()), v = L[(i + 1) % L.length];
+    const L = ['moi', 'ops'].concat(isGrade() ? ['agents', 'gest'] : []), i = L.indexOf(startView()), v = L[(i + 1) % L.length];
     lsSet(START_KEY, v); renderDrawer(); toast(`À l'ouverture : ${START_LBL[v]}`);
   },
   matetog() { lsSet(MATE_KEY, showMate() ? '0' : '1'); renderDrawer(); render(); toast(showMate() ? 'Mon planning : ton binôme s\'affiche sous tes PS' : 'Mon planning : binôme masqué'); },

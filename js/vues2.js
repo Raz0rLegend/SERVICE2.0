@@ -110,7 +110,7 @@ html.jour table.grid th.ox-td{color:#9a6b00}
   function viewMoi2() {
     const ids = E.allAgents(state), me = ui.me;
     let h = '';
-    if (isGrade()) {
+    if (isOwnerDev()) {
       h += `<div class="nx-card"><label class="f" style="margin:0">Indicatif affiché<select data-act="me">${ids.map(id => `<option ${id === me ? 'selected' : ''}>${id}</option>`).join('')}</select></label></div>`;
     } else if (!ids.includes(me)) return baseMoi();
     if (!ids.includes(me)) return h + baseMoi();

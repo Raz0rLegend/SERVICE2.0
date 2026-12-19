@@ -113,10 +113,28 @@ details.fold > summary .rg-d{display:block;font-size:12.5px;font-weight:400;colo
     h += tile('conges', 'sun', 'Congés (CA)', ca ? `${ca} à venir` : 'aucun à venir');
     h += tile('urgence', 'alert', 'Urgences / CHPG', urg ? `${urg} en cours ou à venir` : 'aucun');
     if (PAGES.campagnes) h += tile('campagnes', ICON.flag ? 'flag' : 'list', 'Campagnes', 'verbalisations, objectifs');
+    // v2.8.3 : ce qui se règle souvent quitte les Réglages pour l'onglet Gestion
+    const nV = (state.extraVacs || []).filter(x => x.to >= today).length, nL = Object.keys(state.locks || {}).length;
+    h += tile('vacprov', 'plus', 'Vacations de renfort', nV ? `${nV} en cours ou à venir` : 'PS15, renforts ponctuels');
+    h += tile('demandes', 'lock', 'Demandes verrouillées', nL ? `${nL} case${nL > 1 ? 's' : ''} verrouillée${nL > 1 ? 's' : ''}` : 'aucune');
+    h += '</div><div class="gx-lbl">Effectif</div><div class="gx-grid">';
+    h += tile('gdroits', 'duo', 'Droits particuliers', 'créneau ou vacation imposés');
+    h += tile('gtrust', 'key', 'Agents de confiance', 'habilités chef de poste');
+    h += tile('grf', 'sun', 'Repos fixes', 'jours de repos imposés');
     h += '</div><div style="height:16px"></div>';
     return h;
   }
   VIEWS.gest = viewGest;
+  /* pages tirées des Réglages : la rubrique seule, ouverte */
+  const SUB = { gdroits: ['droits', 'Droits particuliers'], gtrust: ['trust', 'Agents de confiance'], grf: ['rf', 'Repos fixes'] };
+  const MOVED = new Set(Object.values(SUB).map(x => x[0]));
+  Object.entries(SUB).forEach(([p, [k, t]]) => {
+    PAGE_TITLES[p] = t; GRADE_PAGES.push(p);
+    PAGES[p] = () => { const tmp = document.createElement('div'); tmp.innerHTML = PAGES.reglages();
+      const d = tmp.querySelector(`details[data-fold="${k}"]`); if (!d) return '<div class="card empty">Rubrique introuvable.</div>';
+      d.setAttribute('open', ''); d.querySelector('summary')?.remove();
+      return `<div class="card">${d.innerHTML}</div><p class="hint" style="margin:6px 4px">Aussi dans menu ☰ › Administration › Réglages.</p>`; };
+  });
 
   Object.assign(ACTIONS, {
     gxw(el) { ui.week = el.dataset.w; render(); },
@@ -138,7 +156,7 @@ details.fold > summary .rg-d{display:block;font-size:12.5px;font-weight:400;colo
 
   /* ----- Réglages : 4 thèmes, une ligne d'explication par rubrique ----- */
   const THEMES = [
-    ['Effectif', ['eff', 'trust', 'droits', 'hors', 'rf']],
+    ['Effectif', ['eff', 'hors']],
     ['Règles du planning', ['cycle', 'regles', 'prio', 'ret']],
     ['Accès et sécurité', ['admin', 'partage']],
     ['Données', ['sauv']],
@@ -168,6 +186,7 @@ details.fold > summary .rg-d{display:block;font-size:12.5px;font-weight:400;colo
       const hd = document.createElement('div'); hd.className = 'rg-th'; hd.textContent = t; frag.appendChild(hd);
       list.forEach(d => { frag.appendChild(d); used.add(d.dataset.fold); });
     });
+    Object.keys(all).forEach(k => { if (MOVED.has(k)) { all[k].remove(); delete all[k]; } });   // v2.8.3 : dans l'onglet Gestion
     const rest = Object.keys(all).filter(k => !used.has(k));
     if (rest.length) { const hd = document.createElement('div'); hd.className = 'rg-th'; hd.textContent = 'Autres'; frag.appendChild(hd); rest.forEach(k => frag.appendChild(all[k])); }
     body.appendChild(frag);

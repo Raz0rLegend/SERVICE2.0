@@ -2,7 +2,13 @@
 window.CHANGELOG = [
   {
     v: '2.8.3', date: '2026-12-19',
-    items: ['Notifications : le titre donne le sujet (Demandes, Échanges, Planning, Campagnes…) au lieu de répéter « SERVICE 2.0 »'],
+    items: [
+      'Notifications : le titre donne le sujet (Demandes, Échanges, Planning, Campagnes…) au lieu de répéter « SERVICE 2.0 »',
+      'Onglet Gestion enrichi : vacations de renfort (ex-« vacations ajoutées »), demandes verrouillées, droits particuliers, agents de confiance et repos fixes. Ils quittent le menu et les Réglages, réservés aux cas rares',
+      'Page d\'accueil : les gradés peuvent aussi choisir l\'onglet Gestion',
+      'Indicatif affiché : celui choisi à la première connexion reste celui du téléphone ; seul le développeur peut en afficher un autre',
+      'Guide de démarrage complété (notifications, onglet Gestion des gradés, QR code, nouveautés) et lisible sur ordinateur : un écran à la fois, centré',
+    ],
   },
   {
     v: '2.8.2', date: '2026-12-19',

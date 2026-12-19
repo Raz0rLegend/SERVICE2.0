@@ -40,7 +40,8 @@ html.jour #onb{background:#ffffff;color:#141414}
 html.jour #onb .ob-skip{color:#5b616b}
 #onb .ob-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #onb .ob-track::-webkit-scrollbar{display:none}
-#onb .ob-sl{flex:0 0 100%;scroll-snap-align:center;overflow-y:auto;box-sizing:border-box;padding:12px 24px 8px;display:flex;flex-direction:column;gap:14px;max-width:560px;margin:0 auto}
+#onb .ob-sl > *{flex-shrink:0}
+#onb .ob-sl{flex:0 0 100%;scroll-snap-align:center;overflow-y:auto;box-sizing:border-box;padding:12px max(24px,calc(50% - 280px)) 8px;display:flex;flex-direction:column;gap:14px}   /* un écran à la fois, même sur PC : le texte reste au centre */
 #onb .ob-hero{width:76px;height:76px;border-radius:38px;display:grid;place-items:center;margin:14px 0 2px;color:#111;
   background:linear-gradient(180deg,#fbfbfc 0%,#e3e5e9 45%,#b9bdc4 100%);box-shadow:0 0 0 3px ${RED},0 6px 18px rgba(0,0,0,.35)}
 html.jour #onb .ob-hero{box-shadow:0 0 0 3px ${RED},0 4px 12px rgba(0,0,0,.15)}

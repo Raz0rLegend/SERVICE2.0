@@ -36,7 +36,7 @@ async function repoGet(path) {
 let state = load();
 // v2.8.0 : page d'accueil au choix (menu ☰ › Mon compte), « Mon planning » par défaut
 const START_KEY = 'planningOp.start';
-const startView = () => { const v = lsGet(START_KEY); return ['ops', 'agents', 'moi'].includes(v) ? v : 'moi'; };
+const startView = () => { const v = lsGet(START_KEY); return ['ops', 'agents', 'moi', 'gest'].includes(v) ? v : 'moi'; };
 const ui = { page: null, view: startView(), week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || '', icsAbs: true };
 let session = ssGet(SS_KEY);
 let devMode = ssGet(DEV_KEY) === '1';
@@ -291,6 +291,8 @@ const isGrade = () => !!currentUser();
 // v2.8.1 : tous les gradés ont les outils d'administration (comptes gradés, jeton, code maître, toutes les demandes…).
 // Seul le mode développeur (code développeur, relais des notifications) reste au développeur.
 const isAdmin = () => isGrade();
+// v2.8.3 : seul le développeur (A29) change l'indicatif affiché ; les autres gardent celui choisi à la première connexion
+const isOwnerDev = () => !!(currentUser() || {}).owner;
 const isAdminRole = () => { const u = currentUser(); return !!u && u.role === 'admin'; };
 // v2.2.7 : indicatif suivi du nom du fonctionnaire quand il est renseigné (« A1 - NOM »)
 const idNom = id => { const n = ((state.info || {})[id] || {}).nom; return n ? `${id} - ${n}` : String(id); };
@@ -456,7 +458,7 @@ function addCss(css) { const st = document.createElement('style'); st.textConten
 
 // ---------- Registres partagés entre les fichiers ----------
 const PAGES = {}, ACTIONS = {};
-const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies et accidents du travail', conges: 'Congés annuels (CA)', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes', histo: 'Historique', about: 'À propos', dev: 'Mode développeur', svc: 'Code maître' };
+const PAGE_TITLES = { urgence: 'Services d\'urgence et CHPG', newreq: 'Faire une demande', maladie: 'Maladies et accidents du travail', conges: 'Congés annuels (CA)', notifs: 'Notifications', reglages: 'Réglages', demandes: 'Demandes verrouillées', histo: 'Historique', about: 'À propos', dev: 'Mode développeur', svc: 'Code maître' };
 // pages réservées aux gradés (le mode dev, lui, est protégé par son propre code)
 const GRADE_PAGES = ['urgence', 'maladie', 'conges', 'reglages', 'demandes', 'histo', 'svc'];
 // points d'extension : chaque fichier y ajoute ses éléments (menu, cloche, page des notifications)

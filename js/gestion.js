@@ -436,9 +436,9 @@ function viewVacProv() {
     <p class="hint">Un PS suit les règles des PS : jamais deux gradés, deux filles ou deux juniors, rotation des PS, filles dans les PS du créneau. Il est placé juste après les PS du même créneau dans « Priorité des vacations » (Réglages), où tu peux le déplacer.</p>
     <div class="actions"><button class="btn primary" data-act="addextra">Ajouter</button></div></div>`;
 }
-PAGE_TITLES.vacprov = 'Vacations ajoutées';
+PAGE_TITLES.vacprov = 'Vacations de renfort';
 GRADE_PAGES.push('vacprov');
-HOOKS.drawerGestion.unshift(go => go('vacprov', 'plus', 'Vacations ajoutées (PS15…)', state.extraVacs.filter(x => x.to >= E.todayISO()).length || ''));
+HOOKS.drawerGestion.unshift(go => go('vacprov', 'plus', 'Vacations de renfort', state.extraVacs.filter(x => x.to >= E.todayISO()).length || ''));
 
 Object.assign(PAGES, { conges: viewConges, urgence: viewUrgence, maladie: viewMaladie, reglages: viewReglages, demandes: viewDemandes, vacprov: viewVacProv });
 Object.assign(ACTIONS, {
