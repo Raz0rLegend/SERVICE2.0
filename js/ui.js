@@ -19,6 +19,7 @@ function render() {
   if (!isGrade() && GRADE_PAGES.includes(ui.page)) ui.page = null;
   if (ui.page === 'dev' && !devMode) ui.page = null;
   if (ui.view === 'agents' && !isGrade()) ui.view = 'ops';
+  if (ui.view === 'moi' && !ui.me && !isGrade()) ui.view = 'ops';   // consultation sans indicatif : rien à montrer dans « Mon planning »
   document.querySelector('#tabs [data-view=agents]').hidden = !isGrade();
   $('#who').textContent = isGrade() ? `${by()} · gradé${isAdmin() ? ' (admin)' : ''}` : (ui.me || 'Consultation');
   $('#btnUser').classList.toggle('on', isGrade());
@@ -56,6 +57,7 @@ function render() {
 }
 
 const ICON = {
+  home: '<path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/>',
   login: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
   logout: '<path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 17l5-5-5-5M21 12H9"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
@@ -101,6 +103,7 @@ function renderDrawer() {
   }
   /* v2.3.6 : mêmes repères que CIF 2.0 — « Mon compte » toujours visible, « Application » repliable (fermée par défaut) */
   let mine = '';
+  mine += `<button class="ditem" data-act="starttog">${ico('home')}<span>Page d'accueil</span><span class="tagv">${START_LBL[startView()]}</span></button>`;
   if (ui.me || isGrade()) mine += `<button class="ditem" data-act="matetog">${ico('duo')}<span>Mon planning : binôme en PS</span><span class="tagv">${showMate() ? 'affiché' : 'masqué'}</span></button>`;
   if (ui.me) mine += it('mypin', 'key', 'Mon code et Face ID');
   if (ui.me && window.PUSH && PUSH.on()) mine += `<button class="ditem" data-act="pushtog">${ico('bell')}<span>Notifications sur ce téléphone</span><span class="tagv">${PUSH.active() ? 'activées' : 'désactivées'}</span></button>`;
@@ -430,6 +433,7 @@ function viewAgents() {
 
 // ---------- Mon planning (consultation) ----------
 // Réglage de l'appareil (menu ☰ → Application) : afficher le binôme sous chaque PS. Activé par défaut.
+const START_LBL = { moi: 'Mon planning', ops: 'Opérationnel', agents: 'Par agent' };
 const MATE_KEY = 'planningOp.mate';
 const showMate = () => lsGet(MATE_KEY) !== '0';
 function viewMoi() {
@@ -719,10 +723,14 @@ Object.assign(ACTIONS, {
     ACTIONS[el.dataset.do](el, true);
   },
   theme() { Theme.next(); renderDrawer(); toast(Theme.hint()); },
+  starttog() {
+    const L = ['moi', 'ops'].concat(isGrade() ? ['agents'] : []), i = L.indexOf(startView()), v = L[(i + 1) % L.length];
+    lsSet(START_KEY, v); renderDrawer(); toast(`À l'ouverture : ${START_LBL[v]}`);
+  },
   matetog() { lsSet(MATE_KEY, showMate() ? '0' : '1'); renderDrawer(); render(); toast(showMate() ? 'Mon planning : ton binôme s\'affiche sous tes PS' : 'Mon planning : binôme masqué'); },
   idpick() { showIdPick(); },
   // logo / titre de l'en-tête : retour à l'accueil (Opérationnel, semaine en cours), comme CIF 2.0
-  home() { closeMenu(); closeModal(); ui.page = null; ui.view = 'ops'; ui.week = E.mondayOf(E.todayISO()); render(); },
+  home() { closeMenu(); closeModal(); ui.page = null; ui.view = startView(); ui.week = E.mondayOf(E.todayISO()); render(); },
   // cadenas : verrouille tout de suite (code personnel redemandé, mode gradé refermé)
   lockme() { closeMenu(); closeModal(); ssSet(PIN_OK, null); if (session) { session = null; ssSet(SS_KEY, null); } ui.page = null; render(); pinGate(); },
   menu() { openMenu(); },

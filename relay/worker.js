@@ -17,17 +17,23 @@ const TEXTS = {   // kind : [appli, titre, texte]
   new:    ['svc', 'SERVICE 2.0', 'Nouvelle demande à traiter'],
   pub:    ['svc', 'SERVICE 2.0', 'Nouveau planning publié'],
   mod:    ['svc', 'SERVICE 2.0', 'Ton service a été modifié'],
+  bo:     ['svc', 'SERVICE 2.0', 'Un collègue a pris ton jour en bourse'],
   camp:   ['svc', 'SERVICE 2.0', 'Déclaration de campagne à valider'],
   test:   ['svc', 'SERVICE 2.0', 'Les notifications fonctionnent sur ce téléphone'],
   mis:    ['cif', 'CIF 2.0', 'Nouvelle mission du jour pour ton secteur'],
   mist:   ['cif', 'CIF 2.0', 'Mission du jour mise à jour par un collègue'],
   soon:   ['cif', 'CIF 2.0', 'Mission du jour dans 15 minutes'],
+  campn:  ['cif', 'CIF 2.0', 'Nouvelle campagne'],
   campok: ['cif', 'CIF 2.0', 'Réponse à ta déclaration de campagne'],
+  abn:    ['cif', 'CIF 2.0', 'Nouveau stationnement abusif constaté'],
   abus:   ['cif', 'CIF 2.0', 'Un stationnement abusif est à vérifier'],
   diff:   ['cif', 'CIF 2.0', 'Nouvelle diffusion de recherche'],
   testc:  ['cif', 'CIF 2.0', 'Les notifications fonctionnent sur ce téléphone'],
 };
-const ID_RE = /^[A-Z]{1,4}\d{1,3}$/, APPS = ['svc', 'cif'], MAX_SEND = 40;   // 50 appels sortants au plus par exécution (offre gratuite)
+const ID_RE = /^[A-Z]{1,4}\d{1,3}$/, APPS = ['svc', 'cif'];
+/* Envois par exécution : 8 par défaut, pour tenir dans les 10 ms de calcul de l'offre gratuite (≈ 1 ms par notification chiffrée).
+   Avec l'offre payante : ajouter la variable MAX_SEND = 200 (Settings › Variables). Le reste part à la minute suivante. */
+const maxSend = env => Math.min(Math.max(parseInt(env.MAX_SEND, 10) || 8, 1), 500);
 
 const enc = new TextEncoder();
 const b64u = buf => { let s = ''; for (const c of new Uint8Array(buf)) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -53,8 +59,14 @@ export async function encryptPush(sub, text){
   return cat(salt, new Uint8Array([0, 0, 16, 0]), new Uint8Array([asPub.length]), asPub, ct);
 }
 /* En-tête VAPID (JWT ES256) */
+const VAPID = new Map();   // en-tête signé gardé une heure par service de notification (Apple, Google…) : moins de calcul
 export async function vapidAuth(endpoint, env){
-  const aud = new URL(endpoint).origin, exp = Math.floor(Date.now() / 1000) + 12 * 3600;
+  const aud = new URL(endpoint).origin, c = VAPID.get(aud);
+  if (c && c.k === env.VAPID_PUBLIC && c.until > Date.now()) return c.h;
+  const h = await vapidMake(aud, env); VAPID.set(aud, {h, k:env.VAPID_PUBLIC, until:Date.now() + 3600e3}); return h;
+}
+async function vapidMake(aud, env){
+  const exp = Math.floor(Date.now() / 1000) + 12 * 3600;
   const head = b64u(enc.encode(JSON.stringify({typ:'JWT', alg:'ES256'}))), body = b64u(enc.encode(JSON.stringify({aud, exp, sub:env.VAPID_SUBJECT})));
   const pub = unb64u(env.VAPID_PUBLIC);
   const jwk = {kty:'EC', crv:'P-256', d:env.VAPID_PRIVATE, x:b64u(pub.slice(1, 33)), y:b64u(pub.slice(33, 65))};
@@ -119,7 +131,7 @@ export default {
     if (path === '/ping') {
       const kind = String(b.kind || ''), to = ids(b.to);
       if (!TEXTS[kind] || !to.length) return out({error:'ping'}, 400);
-      const r = await deliver(env, to, kind, {n:MAX_SEND});
+      const r = await deliver(env, to, kind, {n:maxSend(env)});
       if (r.rest.length) await addLater(env, {ref:'p:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at:Date.now(), to:r.rest, kind});   // le reste part à la minute suivante
       return out({ok:true, sent:r.sent, later:r.rest.length});
     }
@@ -139,7 +151,7 @@ export default {
   /* Toutes les minutes : envois prévus arrivés à échéance (un retard de plus de 30 min = abandonné) */
   async scheduled(ev, env){
     const L = (await env.SUBS.get('later', 'json')) || []; if (!L.length) return;
-    const now = Date.now(), keep = [], budget = {n:MAX_SEND}; let ch = false;
+    const now = Date.now(), keep = [], budget = {n:maxSend(env)}; let ch = false;
     for (const x of L) {
       if (x.at > now) { keep.push(x); continue; }
       ch = true; if (now - x.at > 30 * 60e3 || !TEXTS[x.kind]) continue;

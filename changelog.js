@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.8.0', date: '2026-12-19',
+    items: [
+      'Page d\'accueil au choix (menu ☰ › Mon compte) : « Mon planning » par défaut, ou le planning opérationnel',
+      'Notifications sur le téléphone pour tout ce qui allume la cloche : jour en bourse pris par un collègue, réponse à un échange (aussi pour le collègue), semaine republiée, nouvelle campagne, déclaration de campagne faite dans SERVICE 2.0',
+    ],
+  },
+  {
     v: '2.7.1', date: '2026-12-19',
     items: [
       'Notifications : l\'agent est prévenu quand son service est modifié dans une semaine déjà publiée (jours à venir seulement)',

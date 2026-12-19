@@ -1,6 +1,6 @@
 # Relais de notifications SERVICE 2.0
 
-Fait sonner le téléphone d'un agent, dans SERVICE 2.0 (« Réponse à ta demande », « Nouveau planning publié », « Ton service a été modifié »…) comme dans CIF 2.0
+Fait sonner le téléphone d'un agent, dans SERVICE 2.0 (« Réponse à ta demande », « Nouveau planning publié », « Ton service a été modifié », « Nouvelle campagne »…) comme dans CIF 2.0
 (« Mission du jour dans 15 minutes », « Nouvelle diffusion de recherche »…). Chaque notification arrive dans la bonne appli, une seule fois.
 Le relais ne lit jamais les données du service et ne voit ni le jeton GitHub ni le code maître : il garde seulement,
 par indicatif, l'adresse de notification de chaque téléphone abonné.

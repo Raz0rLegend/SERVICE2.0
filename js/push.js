@@ -36,10 +36,12 @@ const PUSH = (() => {
     const grades = r => (cur.users || []).filter(u => u.role === 'admin' || E.groupOf(u.login, cur) === E.groupOf(r.by, cur)).map(u => u.login);
     for (const r of cur.requests || []) {
       const o = old.get(r.id);
-      if (!o && r.status === 'wait') { add('new', grades(r)); if (r.type === 'ECH' && r.with) add('ech', [r.with]); }
-      else if (o && o.status === 'wait' && r.status !== 'wait') add('req', [r.by].concat(r.type === 'ECH' && r.status === 'ok' && r.with ? [r.with] : []));
+      if (!o && r.status === 'wait') { add('new', grades(r)); if (r.type === 'ECH' && r.offer) add('bo', [r.by]); else if (r.type === 'ECH' && r.with) add('ech', [r.with]); }
+      else if (o && o.status === 'wait' && r.status !== 'wait') add('req', [r.by, r.with]);   // v2.8.0 : le collègue de l'échange aussi, validé ou refusé
     }
     if (Object.keys(cur.weeks || {}).some(W => !(prev.weeks || {})[W])) add('pub', E.allAgents(cur));
+    // semaine republiée (régénérée) : les agents qu'elle contient, comme la cloche « Nouveau service publié »
+    Object.keys(cur.weeks || {}).forEach(W => { const a = (prev.weeks || {})[W], b = cur.weeks[W]; if (a && b && a.generatedAt !== b.generatedAt && E.addDays(W, 6) >= E.todayISO()) add('pub', Object.keys(b.cells || {})); });
     // service d'un agent modifié dans une semaine déjà publiée (à partir d'aujourd'hui) → cet agent
     const today = E.todayISO();
     Object.keys(cur.weeks || {}).forEach(W => { const a = (prev.weeks || {})[W], b = cur.weeks[W]; if (!a || !b || E.addDays(W, 6) < today) return;
@@ -47,7 +49,12 @@ const PUSH = (() => {
     if (out.pub && out.mod) out.pub.forEach(i => out.mod.delete(i));
     // déclarations de campagne validées ou refusées → dans CIF 2.0, l'agent et ses équipiers
     const oc = new Map((prev.campReports || []).map(r => [r.id, r]));
-    (cur.campReports || []).forEach(r => { const o = oc.get(r.id); if (o && o.status === 'wait' && r.status !== 'wait') add('campok', [r.by].concat(r.with || [])); });
+    (cur.campReports || []).forEach(r => { const o = oc.get(r.id);
+      if (o && o.status === 'wait' && r.status !== 'wait') add('campok', [r.by].concat(r.with || []));
+      else if (!o && r.status === 'wait') add('camp', grades(r)); });   // v2.8.0 : déclaration faite dans SERVICE 2.0 → les gradés
+    // v2.8.0 : nouvelle campagne → les agents qu'elle vise (tout le monde si aucune liste)
+    const kc = new Set((prev.campaigns || []).map(c => c.id));
+    (cur.campaigns || []).forEach(c => { if (!kc.has(c.id) && !c.closed && Date.now() - Date.parse(c.at || 0) < 864e5) add('campn', c.agents && c.agents.length ? c.agents : E.allAgents(cur)); });
     // nouvelle diffusion de recherche saisie dans SERVICE 2.0 → dans CIF 2.0, tout le monde
     const known = new Set((prev.diffP || []).concat(prev.diffV || []).map(x => x.id));
     if ((cur.diffP || []).concat(cur.diffV || []).some(x => x.id && !known.has(x.id))) add('diff', E.allAgents(cur));
@@ -58,7 +65,7 @@ const PUSH = (() => {
   HOOKS.pushed.push((prevJSON, cur) => {
     if (!on() || !prevJSON) return;
     const t = targets(JSON.parse(prevJSON), cur);
-    Object.entries(t).forEach(([kind, ids]) => { const a = [...ids]; for (let i = 0; i < a.length; i += 40) call('/ping', { to: a.slice(i, i + 40), kind }).catch(() => {}); });
+    Object.entries(t).forEach(([kind, ids]) => { const a = [...ids]; for (let i = 0; i < a.length; i += 8) call('/ping', { to: a.slice(i, i + 8), kind }).catch(() => {}); });
   });
   /* Administrateur : réglages du relais (mode développeur) */
   const newKey = () => { const b = crypto.getRandomValues(new Uint8Array(32)); let x = ''; for (const c of b) x += String.fromCharCode(c); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };

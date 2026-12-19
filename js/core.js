@@ -34,7 +34,10 @@ async function repoGet(path) {
 }
 
 let state = load();
-const ui = { page: null, view: 'ops', week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || '', icsAbs: true };
+// v2.8.0 : page d'accueil au choix (menu ☰ › Mon compte), « Mon planning » par défaut
+const START_KEY = 'planningOp.start';
+const startView = () => { const v = lsGet(START_KEY); return ['ops', 'agents', 'moi'].includes(v) ? v : 'moi'; };
+const ui = { page: null, view: startView(), week: E.mondayOf(E.todayISO()), group: 'A', me: lsGet(ME_KEY) || '', icsAbs: true };
 let session = ssGet(SS_KEY);
 let devMode = ssGet(DEV_KEY) === '1';
 
