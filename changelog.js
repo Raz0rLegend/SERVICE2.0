@@ -1,6 +1,10 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.8.3', date: '2026-12-19',
+    items: ['Notifications : le titre donne le sujet (Demandes, Échanges, Planning, Campagnes…) au lieu de répéter « SERVICE 2.0 »'],
+  },
+  {
     v: '2.8.2', date: '2026-12-19',
     items: [
       'Activation d\'un téléphone gradé : un code créé quelques instants plus tôt sur un autre appareil n\'est plus refusé (« code incorrect ») ; l\'appli relit les données avant de refuser',
