@@ -70,6 +70,8 @@ function openTile(id) {
       <label class="f" style="flex:2">Nom (facultatif)<input id="teNom" value="${esc(inf.nom || '')}" autocapitalize="characters" autocomplete="off"></label>
       <label class="f" style="flex:1">Entrée police<input id="teAnc" type="text" inputmode="numeric" maxlength="4" placeholder="Année" value="${entree(id) || ''}" autocomplete="off"></label>
     </div>${entree(id) ? `<p class="hint" style="margin-top:-4px">Ancienneté : ${ancTxt(id)}.</p>` : ''}
+    ${inf.grade ? `<label class="f">Adresse e-mail (envoi au chef de poste depuis CIF 2.0)<input id="teMail" type="email" inputmode="email" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="prenom.nom@…" value="${esc(inf.mail || '')}"></label>
+    <p class="hint" style="margin-top:-4px">Gardée chiffrée avec les données du service. Quand ce gradé tient CPM, ACPM, CPAM ou ACPAM, CIF 2.0 la met en destinataire.</p>` : ''}
     <div class="row">${FLAGS.map(([k, t, l]) => `<label class="mini"><input type="checkbox" class="teF" value="${k}" ${inf[k] ? 'checked' : ''}>${t} ${l}</label>`).join('')}</div>
     <label class="chk"><input type="checkbox" id="teCS" ${cs ? 'checked' : ''}> Chef de section (CS 09h–17h, hors rotation, repos = jours fixes ci-dessous ou mer. + jeu.)</label>
     <h3 class="sub">Jours de repos fixes</h3>
@@ -505,6 +507,10 @@ Object.assign(ACTIONS, {
     // v2.2.4 : nom du fonctionnaire, affiché « A1 - NOM » (suit la personne en cas de changement d'indicatif)
     const nom = $('#teNom').value.trim().replace(/\s+/g, ' ').toUpperCase();
     if (nom !== (inf.nom || '')) { if (nom) inf.nom = nom; else delete inf.nom; E.log(state, by(), 'Effectif', `${id} : nom ${nom ? '« ' + nom + ' »' : 'retiré'}`); msgs.push(nom ? `${id} - ${nom}` : `${id} : nom retiré`); }
+    // v2.8.5 : adresse e-mail des gradés (destinataire de l'envoi au chef de poste dans CIF 2.0) ; jamais écrite dans l'historique
+    if ($('#teMail')) { const ml = $('#teMail').value.trim().toLowerCase();
+      if (ml && !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[a-z]{2,}$/.test(ml)) msgs.push('adresse e-mail ignorée (format incorrect)');
+      else if (ml !== (inf.mail || '')) { if (ml) inf.mail = ml; else delete inf.mail; E.log(state, by(), 'Effectif', `${id} : adresse e-mail ${ml ? 'enregistrée' : 'retirée'}`); msgs.push(ml ? 'adresse e-mail enregistrée' : 'adresse e-mail retirée'); } }
     // v2.6.3 : année d'entrée dans la police
     const ay = yearOk($('#teAnc').value), oldY = entree(id);
     if (ay >= 0 && ay !== oldY) { if (ay) inf.entree = ay; else delete inf.entree; E.log(state, by(), 'Ancienneté', `${id} : ${ay ? 'entré en ' + ay : 'année retirée'}`); msgs.push(ay ? `entré en ${ay}` : 'année d\'entrée retirée'); }
