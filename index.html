@@ -2,6 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<!-- Seuls les fichiers de l'appli s'exécutent, et elle ne parle qu'aux adresses listées ici -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob: mediastream:; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; script-src 'self' blob:; connect-src 'self' blob: data: https://api.github.com https://cdn.jsdelivr.net https://unpkg.com https://*.workers.dev">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1e1e1e">
 <meta name="robots" content="noindex, nofollow">
@@ -13,9 +15,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="IMG_3731.png">
 <link rel="icon" href="IMG_3732.png" type="image/png">
-<link rel="stylesheet" href="styles.css?v=2.8.6">
-<link rel="stylesheet" href="desktop.css?v=2.8.6">
-<script src="theme.js?v=2.8.6"></script>
+<link rel="stylesheet" href="styles.css?v=2.8.7">
+<link rel="stylesheet" href="desktop.css?v=2.8.7">
+<script src="theme.js?v=2.8.7"></script>
 <title>SERVICE 2.0</title>
 </head>
 <body>
@@ -23,7 +25,7 @@
 <!-- Code maître (données chiffrées) -->
 <div id="lock" class="gate hidden">
   <form class="box" id="lockForm" autocomplete="off">
-    <img class="biglogo" src="IMG_3730.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="">
+    <img class="biglogo" src="IMG_3730.png" alt="">
     <div class="app">SERVICE 2.0</div>
     <div id="lockCode">
     <h2>Code maître</h2>
@@ -48,7 +50,7 @@
 <!-- Premier lancement : choix de l'indicatif -->
 <div id="idpick" class="gate hidden">
   <form class="box" id="idForm" autocomplete="off">
-    <img class="biglogo" src="IMG_3730.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="">
+    <img class="biglogo" src="IMG_3730.png" alt="">
     <div class="app">SERVICE 2.0</div>
     <h2>Ton indicatif</h2>
     <p>Choisis ton indicatif : « Mon planning » affichera uniquement le tien. Pour le changer ensuite, il faudra passer par un gradé.</p>
@@ -61,7 +63,7 @@
 <!-- Code personnel (à chaque ouverture) -->
 <div id="pin" class="gate hidden">
   <form class="box" id="pinForm" autocomplete="off">
-    <img class="biglogo" src="IMG_3730.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="">
+    <img class="biglogo" src="IMG_3730.png" alt="">
     <div class="app">SERVICE 2.0</div>
     <div id="pinWho"></div>
     <p class="pinfo" id="pinInfo"></p>
@@ -77,7 +79,7 @@
 <div id="sbTint" aria-hidden="true"></div>
 <header>
   <button class="ib" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h11M4 18h7"/></svg></button>
-  <img class="hlogo" src="IMG_3730.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="Accueil" data-act="home">
+  <img class="hlogo" src="IMG_3730.png" alt="Accueil" data-act="home">
   <div class="htitle" data-act="home"><h1>SERVICE 2.0</h1><span id="who">Consultation</span></div>
   <button class="ib" id="btnPlus" data-act="plus" aria-label="Faire une demande" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></button>
   <button class="ib bell" id="btnBell" data-act="bell" aria-label="Notifications" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span id="bellN" class="badge" hidden></span></button>
@@ -120,34 +122,35 @@
 <div id="modal" class="modal hidden"><div class="msheet" id="sheet"></div></div>
 <div id="toast"></div>
 
-<script src="version.js?v=2.8.6"></script>
-<script src="engine.js?v=2.8.6"></script>
-<script src="js/core.js?v=2.8.6"></script>
-<script src="js/ui.js?v=2.8.6"></script>
-<script src="js/qr.js?v=2.8.6"></script>
-<script src="js/gestion.js?v=2.8.6"></script>
-<script src="js/acces.js?v=2.8.6"></script>
-<script src="js/demandes.js?v=2.8.6"></script>
-<script src="js/generation.js?v=2.8.6"></script>
-<script src="js/equite.js?v=2.8.6"></script>
-<script src="js/bourse.js?v=2.8.6"></script>
-<script src="js/souhaits.js?v=2.8.6"></script>
-<script src="js/regles.js?v=2.8.6"></script>
-<script src="js/archives.js?v=2.8.6"></script>
-<script src="js/feuille.js?v=2.8.6"></script>
-<script src="js/simulation.js?v=2.8.6"></script>
-<script src="js/xlsx.js?v=2.8.6"></script>
-<script src="js/campagnes.js?v=2.8.6"></script>
-<script src="js/diffusions.js?v=2.8.6"></script>
-<script src="js/annonces.js?v=2.8.6"></script>
-<script src="js/import.js?v=2.8.6"></script>
-<script src="onboard.js?v=2.8.6"></script>
-<script src="js/guide.js?v=2.8.6"></script>
-<script src="js/vues2.js?v=2.8.6"></script>
-<script src="js/gestion2.js?v=2.8.6"></script>
-<script src="js/echange.js?v=2.8.6"></script>
-<script src="js/push.js?v=2.8.6"></script>
-<script src="js/terrain.js?v=2.8.6"></script>
-<script src="js/main.js?v=2.8.6"></script>
+<script src="version.js?v=2.8.7"></script>
+<script src="engine.js?v=2.8.7"></script>
+<script src="js/core.js?v=2.8.7"></script>
+<script src="js/ui.js?v=2.8.7"></script>
+<script src="js/qr.js?v=2.8.7"></script>
+<script src="js/gestion.js?v=2.8.7"></script>
+<script src="js/acces.js?v=2.8.7"></script>
+<script src="js/demandes.js?v=2.8.7"></script>
+<script src="js/generation.js?v=2.8.7"></script>
+<script src="js/equite.js?v=2.8.7"></script>
+<script src="js/bourse.js?v=2.8.7"></script>
+<script src="js/souhaits.js?v=2.8.7"></script>
+<script src="js/regles.js?v=2.8.7"></script>
+<script src="js/archives.js?v=2.8.7"></script>
+<script src="js/feuille.js?v=2.8.7"></script>
+<script src="js/simulation.js?v=2.8.7"></script>
+<script src="js/xlsx.js?v=2.8.7"></script>
+<script src="js/campagnes.js?v=2.8.7"></script>
+<script src="js/diffusions.js?v=2.8.7"></script>
+<script src="js/annonces.js?v=2.8.7"></script>
+<script src="js/import.js?v=2.8.7"></script>
+<script src="onboard.js?v=2.8.7"></script>
+<script src="js/guide.js?v=2.8.7"></script>
+<script src="js/vues2.js?v=2.8.7"></script>
+<script src="js/sections.js?v=2.8.7"></script>
+<script src="js/gestion2.js?v=2.8.7"></script>
+<script src="js/echange.js?v=2.8.7"></script>
+<script src="js/push.js?v=2.8.7"></script>
+<script src="js/terrain.js?v=2.8.7"></script>
+<script src="js/main.js?v=2.8.7"></script>
 </body>
 </html>

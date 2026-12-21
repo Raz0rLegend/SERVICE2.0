@@ -1,6 +1,11 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.8.7', date: '2026-12-21',
+    items: ['Réglages › Accès et sécurité : adresses des sections spécialisées (Mineurs, GLCO, DPA, DRI), état-major en copie et texte du mail, gardés chiffrés. CIF 2.0 s\'en sert pour préparer l\'envoi d\'une fiche',
+      'Sécurité : l\'appli n\'exécute plus que ses propres fichiers et ne communique qu\'avec une liste fermée d\'adresses'],
+  },
+  {
     v: '2.8.6', date: '2026-12-21',
     items: [
       'Bouton jaune à l\'insecte (en bas à gauche) : signaler un bug en un geste, partagé sur WhatsApp avec la version et l\'écran, sans aucune donnée du service',

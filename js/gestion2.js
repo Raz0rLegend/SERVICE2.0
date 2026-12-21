@@ -158,7 +158,7 @@ details.fold > summary .rg-d{display:block;font-size:12.5px;font-weight:400;colo
   const THEMES = [
     ['Effectif', ['eff', 'hors']],
     ['Règles du planning', ['cycle', 'regles', 'prio', 'ret']],
-    ['Accès et sécurité', ['admin', 'partage']],
+    ['Accès et sécurité', ['admin', 'partage', 'sections']],
     ['Données', ['sauv']],
   ];
   const DESC = {
@@ -173,6 +173,7 @@ details.fold > summary .rg-d{display:block;font-size:12.5px;font-weight:400;colo
     ret: 'vacations laissées en dernier quand l\'effectif manque',
     admin: 'comptes gradés et activation des téléphones',
     partage: 'jeton GitHub, dépôt des données',
+    sections: 'adresses mail et texte, pour l\'envoi depuis CIF 2.0',
     sauv: 'export, restauration',
   };
   HOOKS.afterPage.push(p => {
