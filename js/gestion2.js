@@ -44,11 +44,11 @@ html.jour .rg-th{color:#9a6b00}
 details.fold > summary .rg-d{display:block;font-size:12.5px;font-weight:400;color:var(--muted);margin-top:3px;text-transform:none;letter-spacing:0;line-height:1.3}
 `);
 
-  /* ----- l'onglet, entre « Par agent » et « Mon planning » ----- */
+  /* ----- l'onglet, en dernier (gradés) ----- */
   const tabs = $('#tabs'), tb = document.createElement('button');
   tb.dataset.view = 'gest'; tb.hidden = true;
   tb.innerHTML = SVG(CHECK) + '<span>Gestion</span><span id="gestN" class="badge tabbadge" hidden></span>';
-  tabs.insertBefore(tb, tabs.querySelector('[data-view=moi]'));
+  tabs.appendChild(tb);
 
   const femDays = () => {
     if (state.settings.femCover === false) return [];

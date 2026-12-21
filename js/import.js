@@ -138,7 +138,7 @@ function viewImport() {
   return h;
 }
 PAGES.import = viewImport;
-HOOKS.drawerGestion.push(go => go('import', 'list', 'Importer le service réel'));
+HOOKS.drawerGestion.push(go => go('import', 'down', 'Importer le service réel'));
 
 document.addEventListener('change', e => {
   if (e.target.id !== 'impFile' || !e.target.files[0]) return;

@@ -109,7 +109,7 @@ addCss(`.draftbar .dsum { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 
   }`);
 
 // rappel discret dans le menu tant qu'un brouillon attend
-HOOKS.drawerGestion.push(go => draft ? go('brouillon', 'list', 'Brouillon à publier', '1') : '');
+HOOKS.drawerGestion.push(go => draft ? go('brouillon', 'edit', 'Brouillon à publier', '1') : '');
 
 Object.assign(ACTIONS, {
   async gen(el, guarded) {

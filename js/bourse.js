@@ -117,7 +117,7 @@ document.addEventListener('change', e => { if (e.target.id === 'boDate' || e.tar
 const BO_SEEN = 'planningOp.boSeen';
 const boSeen = () => { try { return new Set(JSON.parse(lsGet(BO_SEEN) || '[]')); } catch (e) { return new Set(); } };
 const boNews = () => offers().filter(o => o.by === ui.me && ['taken', 'done'].includes(offerState(o)));
-HOOKS.drawerAll.push(go => (ui.me || isGrade()) ? go('bourse', 'refresh', 'Bourse aux échanges', canTrade(ui.me) ? openFor(ui.me).filter(o => !takeCheck(o, ui.me).no).length || '' : '') : '');
+HOOKS.drawerAll.push(go => (ui.me || isGrade()) ? go('bourse', 'swap', 'Bourse aux échanges', canTrade(ui.me) ? openFor(ui.me).filter(o => !takeCheck(o, ui.me).no).length || '' : '') : '');
 HOOKS.notifCount.push(() => { if (isGrade() || !ui.me) return 0; const s = boSeen(); return boNews().filter(o => !s.has(o.id + ':' + offerState(o))).length; });
 HOOKS.seen.push(() => { if (isGrade() || !ui.me) return; const s = boSeen(); boNews().forEach(o => s.add(o.id + ':' + offerState(o))); lsSet(BO_SEEN, JSON.stringify([...s].slice(-300))); });
 HOOKS.notifTop.push(() => {

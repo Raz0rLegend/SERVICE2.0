@@ -77,7 +77,7 @@ addCss(`.wi-ok { color: var(--ok); } .wi-no { color: var(--warn); } .wi-w { colo
   .wc i { position: absolute; right: 3px; bottom: 1px; font-style: normal; font-size: 11px; } .wc i.ok { color: var(--ok); } .wc i.no { color: var(--warn); }
   .wleg { margin-top: 8px; } .wc.mini { display: inline-block; width: 12px; height: 12px; aspect-ratio: auto; border-radius: 3px; vertical-align: -1px; }
   .wrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }`);
-HOOKS.drawerAll.push(go => ui.me ? go('souhaits', 'sun', 'Souhaits de repos', myWishes().length || '') : '');
+HOOKS.drawerAll.push(go => ui.me ? go('souhaits', 'star', 'Souhaits de repos', myWishes().length || '') : '');
 
 Object.assign(ACTIONS, {
   wimonth(el) { ui.wiMonth = el.dataset.m; render(); },

@@ -94,7 +94,7 @@ addCss(`.eqwrap { max-height: 72vh; overflow: auto; } .grid.eq th[data-act] { cu
     .grid.eq tbody tr:hover td.hi { background: rgba(245,150,40,.4); } .grid.eq tbody tr:hover td.lo { background: rgba(80,150,255,.37); }
   }`);
 
-HOOKS.drawerGestion.push(go => go('equite', 'list', 'Équité (PS, week-ends, repos)'));
+HOOKS.drawerGestion.push(go => go('equite', 'scale', 'Équité (PS, week-ends, repos)'));
 
 document.addEventListener('change', e => { if (e.target.id === 'eqN') { eq.n = +e.target.value; render(); } });
 Object.assign(ACTIONS, {

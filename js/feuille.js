@@ -74,7 +74,7 @@ addCss(`.fd { background: var(--card); border-radius: var(--radius); padding: 14
     .fd-bl td { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .fd-head { border-color: #000; } .fd-foot { color: #555; }
   }`);
 
-HOOKS.drawerAll.push(go => go('feuille', 'list', 'Feuille de service (imprimable)'));
+HOOKS.drawerAll.push(go => go('feuille', 'sheet', 'Feuille de service (imprimable)'));
 document.addEventListener('change', e => { if (e.target.id === 'fdDate' && e.target.value) { feuilleDay = e.target.value; render(); } });
 Object.assign(ACTIONS, {
   fdnav(el) { const n = +el.dataset.n; feuilleDay = n ? E.addDays(feuilleDay || E.todayISO(), n) : null; render(); },
