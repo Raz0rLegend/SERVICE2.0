@@ -1,6 +1,13 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.8.8', date: '2026-12-22',
+    items: [
+      '« Mon planning » est maintenant le premier onglet, à gauche',
+      'Menu : une icône différente pour chaque outil (feuille de service, équité, bourse aux échanges, souhaits de repos…)',
+    ],
+  },
+  {
     v: '2.8.7', date: '2026-12-21',
     items: ['Réglages › Accès et sécurité : adresses des sections spécialisées (Mineurs, GLCO, DPA, DRI), état-major en copie et texte du mail, gardés chiffrés. CIF 2.0 s\'en sert pour préparer l\'envoi d\'une fiche',
       'Sécurité : l\'appli n\'exécute plus que ses propres fichiers et ne communique qu\'avec une liste fermée d\'adresses'],
