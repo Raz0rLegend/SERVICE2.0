@@ -409,13 +409,35 @@ window.Camp = (() => {
     try {
       let doc = null; try { doc = JSON.parse(lsGet(INFR_LS) || 'null'); } catch (e) {}
       try { const t = Sync.tk() ? await repoGet('infractions.json') : null; if (t) { const d = JSON.parse(t); if (d && (d.enc || d.items)) { doc = d; lsSet(INFR_LS, JSON.stringify(d)); } } } catch (e) {}
-      if (doc && infrUse(await infrOpen(doc).catch(() => null))) {
+      let dec = doc ? await infrOpen(doc).catch(() => null) : null;
+      if (dec && isGrade() && Sync.tk()) dec = await infrFixCR31(dec).catch(() => dec);
+      if (dec && infrUse(dec)) {
         infrAt = Date.now();
         const a = document.activeElement; if (a && a.classList && a.classList.contains('cpIn')) showSug(a);
       }
     } finally { infrBusy = false; }
   }
   setTimeout(infrLoad, 3000);
+  /* v2.8.4 : l'article 31 du Code de la route (stationnement interdit) ne vise que le stationnement, pas l'arrêt.
+     Correction faite une fois dans le répertoire commun (CIF 2.0 et SERVICE 2.0) par le premier gradé qui l'ouvre :
+     « (ou arrêt) » retiré des infractions prévues par le CR31. Le CR32 (gênant) et le CR32-1 (dangereux) gardent l'arrêt. */
+  const isCR31 = e => /\bCR\s*\.?\s*31\b(?!\s*[-–]\s*\d)/i.test(e.prevu || '');
+  const noArret = t => String(t).replace(/\s*\((?:ou\s+)?(?:à\s+l')?arr[êe]t\)/gi, '').replace(/\b(arr[êe]t\s+ou\s+s)(tationnement)/gi, 'S$2').replace(/\s+ou\s+(?:à\s+l')?arr[êe]t\b/gi, '');
+  async function infrFixCR31(d) {
+    if (!d || !Array.isArray(d.items)) return d;
+    let n = 0;
+    d.items.forEach(e => { if (!isCR31(e)) return; ['lib', 'comm'].forEach(k => { if (e[k] && noArret(e[k]) !== e[k]) { e[k] = noArret(e[k]); n++; } }); });
+    if (!n) return d;
+    const z = await new Response(new Blob([JSON.stringify(d)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    const key = await Crypt.getKey(2), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, z));
+    const docN = { enc: 'AES-GCM', v: 2, z: 'gzip', iv: bytesToB64(iv), ct: bytesToB64(ct) };
+    const m = await Sync.api(`contents/infractions.json?ref=${REPO.branch}`); if (!m.ok) return d;
+    const body = { message: `Infractions : CR31 sans « arrêt » (${n} libellé${n > 1 ? 's' : ''}) — ${by()}`, content: b64enc(JSON.stringify(docN)), branch: REPO.branch, sha: (await m.json()).sha };
+    const r = await Sync.api('contents/infractions.json', { method: 'PUT', body: JSON.stringify(body) });
+    if (r.ok) lsSet(INFR_LS, JSON.stringify(docN));
+    return d;
+  }
   const euro = n => typeof n === 'number' ? (Number.isInteger(n) ? String(n) : n.toFixed(2)) + '€' : String(n || '');
   const infrTxt = r => [r[0], r[1], r[2], euro(r[3])].filter(Boolean).join(' - ');
   const norm = t => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(ou arret\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim();

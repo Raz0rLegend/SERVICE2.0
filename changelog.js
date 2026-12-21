@@ -1,6 +1,10 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.8.4', date: '2026-12-21',
+    items: ['Répertoire des infractions : le stationnement interdit (CR31) ne mentionne plus « ou arrêt », l\'article ne visant que le stationnement. Le stationnement gênant (CR32) et dangereux (CR32-1) gardent l\'arrêt. Correction valable dans SERVICE 2.0 et CIF 2.0'],
+  },
+  {
     v: '2.8.3', date: '2026-12-19',
     items: [
       'Notifications : le titre donne le sujet (Demandes, Échanges, Planning, Campagnes…) au lieu de répéter « SERVICE 2.0 »',
