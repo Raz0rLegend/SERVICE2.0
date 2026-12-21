@@ -1,6 +1,14 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.8.6', date: '2026-12-21',
+    items: [
+      'Bouton jaune à l\'insecte (en bas à gauche) : signaler un bug en un geste, partagé sur WhatsApp avec la version et l\'écran, sans aucune donnée du service',
+      'Écran masqué quand on quitte l\'appli : l\'aperçu des applis récentes ne montre plus le planning',
+      'Hors réseau : un enregistrement fait sans réseau reste sur le téléphone et part tout seul au retour du réseau, même après avoir fermé l\'appli',
+    ],
+  },
+  {
     v: '2.8.5', date: '2026-12-21',
     items: ['Gestion du personnel : adresse e-mail des gradés (gardée chiffrée). CIF 2.0 s\'en sert pour envoyer une fiche au chef de poste et à son adjoint du jour'],
   },

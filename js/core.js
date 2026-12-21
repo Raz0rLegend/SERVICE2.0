@@ -161,7 +161,7 @@ const Crypt = {
 const Sync = {
   token: lsGet(TK_KEY) || '',
   tk() { return this.token || ''; },   // v2.2.0 : jeton propre à l'appareil, remis par QR code (plus de jeton partagé dans les données)
-  sha: null, busy: false, queued: null, branchOk: false, status: 'local', at: null, pending: [], timer: null,
+  sha: null, busy: false, queued: null, unsent: lsGet('planningOp.unsent') || null, branchOk: false, status: 'local', at: null, pending: [], timer: null,
   base: null,   // dernière version partagée connue (sert à fusionner si un autre gradé enregistre en même temps)
   lastBy: '',   // auteur de la dernière modification partagée (affiché dans le bandeau)
   // adopte la version partagée telle quelle
@@ -215,6 +215,7 @@ const Sync = {
     }, 1500);
   },
   async push(msg) {
+    if (this.unsent && msg !== this.unsent && !/\(envoyé au retour du réseau\)$/.test(msg)) { this.unsent = null; lsSet('planningOp.unsent', null); }   // ce nouvel envoi emporte aussi l'ancien (tout l'état part)
     if (this.busy) { this.queued = msg; return; }
     this.busy = true; this.setStatus('envoi');
     try {
@@ -237,12 +238,17 @@ const Sync = {
         this.setStatus('ok');
       } else if (r.status === 401 || r.status === 403) this.setStatus('err', 'jeton refusé');
       else this.setStatus('err', 'HTTP ' + r.status);
-    } catch (e) { this.setStatus('err', e.message); if (e.code) showLock(e.code); }
+    } catch (e) {
+      // v2.8.6 : pas de réseau (parking, tunnel) : l'enregistrement reste sur le téléphone et repart tout seul au retour du réseau
+      if (!e.code && (!navigator.onLine || e instanceof TypeError)) { this.unsent = msg; lsSet('planningOp.unsent', msg); this.setStatus('err', 'hors réseau : envoi au retour du réseau'); }
+      else { this.setStatus('err', e.message); if (e.code) showLock(e.code); }
+    }
     this.busy = false;
     if (this.queued) { const m = this.queued; this.queued = null; this.push(m); }
   },
   async refresh(silent) {
     if (this.busy || this.pending.length || !$('#modal').classList.contains('hidden')) return;
+    if (this.unsent) { if (navigator.onLine) { const m = this.unsent; this.unsent = null; lsSet('planningOp.unsent', null); this.push(m + ' (envoyé au retour du réseau)'); } return; }   // ne jamais relire par-dessus un envoi en attente
     try {
       const rem = await this.pull(true);
       if (rem && rem.same) { this.setStatus('ok'); return; }
