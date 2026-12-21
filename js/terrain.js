@@ -11,8 +11,9 @@ try {
 #svcShield{position:fixed;inset:0;z-index:9999;display:none;place-items:center;background:#121212}
 #svcShield img{width:96px;height:auto;opacity:.9}
 html.svcHide #svcShield{display:grid}
-#svcBugBtn{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:40;width:38px;height:38px;border-radius:19px;border:0;display:grid;place-items:center;background:#e8a317;color:#1a1200;box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.9}
-#svcBugBtn:active{transform:scale(.92)}
+.svcBugBtn{flex:0 0 auto;width:30px;height:30px;margin:0 5px;padding:0;border-radius:15px;border:0;display:grid;place-items:center;background:#e8a317;color:#1a1200;position:relative}
+.svcBugBtn::after{content:'';position:absolute;inset:-7px -5px}
+.svcBugBtn:active{transform:scale(.92)}
 </style>`);
   document.body.insertAdjacentHTML('beforeend', `<div id="svcShield" aria-hidden="true"><img src="IMG_3730.png" alt=""></div>`);
   const hide = on => document.documentElement.classList.toggle('svcHide', on);
@@ -22,8 +23,9 @@ html.svcHide #svcShield{display:grid}
 
   window.addEventListener('online', () => setTimeout(() => { if (Sync.unsent) Sync.refresh(true); }, 1500));
   // petit bouton jaune avec un insecte : signaler un bug en un geste
-  document.body.insertAdjacentHTML('beforeend', `<button id="svcBugBtn" type="button" aria-label="Signaler un problème" title="Signaler un problème"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10h8v5a4 4 0 0 1-8 0z"/><path d="M9.5 10a2.5 2.5 0 0 1 5 0M12 10v9M4 13h4M16 13h4M5.5 8l2.5 2M18.5 8 16 10M5.5 19l2.5-2M18.5 19 16 17"/></svg></button>`);
-  document.getElementById('svcBugBtn').addEventListener('click', () => ACTIONS.bug && ACTIONS.bug());
+  // dans l'en-tête (accueil et pages), à droite du titre : jamais par-dessus un autre bouton ni le tableau
+  ['header .htitle', '#pageTitle'].forEach(q => document.querySelector(q)?.insertAdjacentHTML('afterend', `<button class="svcBugBtn" type="button" aria-label="Signaler un problème" title="Signaler un problème"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10h8v5a4 4 0 0 1-8 0z"/><path d="M9.5 10a2.5 2.5 0 0 1 5 0M12 10v9M4 13h4M16 13h4M5.5 8l2.5 2M18.5 8 16 10M5.5 19l2.5-2M18.5 19 16 17"/></svg></button>`));
+  document.querySelectorAll('.svcBugBtn').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); ACTIONS.bug && ACTIONS.bug(); }));
   const device = () => { const u = navigator.userAgent, i = /iPhone OS ([\d_]+)/.exec(u), a = /Android ([\d.]+)/.exec(u);
     return i ? 'iPhone, iOS ' + i[1].replace(/_/g, '.') : a ? 'Android ' + a[1] : (navigator.platform || 'appareil inconnu'); };
   const screen = () => ui.page ? (PAGE_TITLES[ui.page] || ui.page) : ({ moi: 'Mon planning', ops: 'Opérationnel', agents: 'Par agent', gest: 'Gestion' }[ui.view] || ui.view);

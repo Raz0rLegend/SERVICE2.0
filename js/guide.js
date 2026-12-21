@@ -45,7 +45,7 @@ Onboard.setup({
         { icon: 'refresh', t: 'Mise à jour', d: 'Bandeau en haut : une nouvelle version est prête, **touche-le**. Ensuite, « **Nouveautés** » montre ce qui a changé.' },
         { icon: 'lock', t: 'Cadenas', d: 'Verrouille l\'appli. Elle se verrouille aussi seule au bout d\'un moment.' },
         { icon: 'bell', t: 'Cloche', d: 'Tout ce qui est nouveau pour toi : réponses, échanges, campagnes, service publié.' },
-        { icon: 'help', t: 'Un bug ?', d: 'Le petit bouton **jaune à l\'insecte**, en bas à gauche : décris le problème et partage-le sur WhatsApp. Aucune donnée du service n\'y figure.' },
+        { icon: 'help', t: 'Un bug ?', d: 'Le petit bouton **jaune à l\'insecte**, en haut de l\'écran : décris le problème et partage-le sur WhatsApp. Aucune donnée du service n\'y figure.' },
         { icon: 'help', t: 'Une question ?', d: 'L\'administrateur (A29). Ce guide se revoit dans menu ☰ › Application.' },
       ] },
   ],
