@@ -276,7 +276,7 @@ function viewReglages() {
     ${isAdmin() ? `<h3 class="sub">Jeton GitHub (administrateur)</h3>
     <p class="hint">Jeton « fine-grained » limité au seul dépôt SERVICE2.0-data, droit « Contents : Read and write ». En cas de départ ou de téléphone perdu : crée un nouveau jeton, enregistre-le ici, supprime l'ancien sur GitHub, puis fais rescanner le QR à tous.</p>
     <label class="f">Jeton GitHub<input type="password" id="tkIn" value="" autocomplete="off" placeholder="${Sync.token ? 'jeton enregistré (laisser vide pour le garder)' : 'github_pat_…'}"></label>
-    <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer de ce téléphone</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div>` : ''}`);
+    <div class="actions">${Sync.token ? '<button class="btn danger" data-act="tkdel">Retirer de ce téléphone</button>' : ''}<button class="btn primary" data-act="tksave">Enregistrer et tester</button></div>${window.TKEXP ? TKEXP.html() : ''}` : ''}`, isAdmin() && window.TKEXP ? TKEXP.badge() : '');
 
   if (isAdmin()) {
     h += fold('admin', `Accès gradés`, `<ul class="list">${state.users.map((u, i) => `<li><span><b>${esc(u.login)}</b> — ${esc(u.name)}
@@ -784,7 +784,8 @@ Object.assign(ACTIONS, {
   },
   async tksave() {
     const v = $('#tkIn').value.trim(); if (!v && Sync.token) return toast('Jeton inchangé');
-    await saveToken(v); Sync.branchOk = false;
+    const renewed = !!Sync.token && v !== Sync.token;
+    await saveToken(v); Sync.branchOk = false; Sync.tkExp = '';
     if (!Sync.token) return render();
     try {
       const r = await Sync.api('');
@@ -795,7 +796,9 @@ Object.assign(ACTIONS, {
       if (rem) Sync.adopt(rem);
       else if (!Crypt.code) { Sync.setStatus('err', 'code maître à définir'); render(); return toast('Jeton OK. Définis maintenant le code maître (menu ☰ → Code maître).'); }
       else { Sync.queue('Initialisation des données partagées'); }
-      Sync.setStatus('ok'); render(); toast('Jeton enregistré : partage actif');
+      // v2.8.9 : nouveau jeton → l'ancienne date de fin ne vaut plus rien
+      if (renewed && state.cfg && state.cfg.tkExp) { state.cfg = Object.assign({}, state.cfg); delete state.cfg.tkExp; commit('Jeton d\'accès renouvelé'); }
+      Sync.setStatus('ok'); render(); toast(renewed && !Sync.tkExp ? 'Jeton enregistré. Renseigne sa nouvelle date de fin' : 'Jeton enregistré : partage actif');
     } catch (e) { Sync.setStatus('err', e.message); toast('Jeton refusé (' + e.message + ')'); }
   },
   async tkdel() { await saveToken(''); Sync.sha = null; Sync.refresh(true); render(); },

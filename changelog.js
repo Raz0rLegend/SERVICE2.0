@@ -1,6 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.8.9', date: '2026-12-22',
+    items: [
+      'Première installation : les 4 étapes (code maître, QR code, indicatif, code personnel) se cochent en haut de l\'écran, puis « Mon planning » rappelle ce qu\'il reste à activer',
+      'Code maître collé : une fois accepté, l\'appli propose de l\'effacer du presse-papiers',
+      '10 codes personnels faux de suite : l\'accès est effacé de ce téléphone. Les données partagées ne sont pas touchées ; pour revenir, code maître puis QR code',
+      'Gradés : alerte dans l\'onglet Gestion 15 jours avant la fin du jeton d\'accès (date à saisir une fois dans Réglages › Accès aux données)',
+    ],
+  },
+  {
     v: '2.8.8', date: '2026-12-22',
     items: [
       '« Mon planning » est maintenant le premier onglet, à gauche',

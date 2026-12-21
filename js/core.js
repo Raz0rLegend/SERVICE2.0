@@ -50,7 +50,7 @@ function ssSet(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionS
 // 4 erreurs permises ; à la 5e blocage 1 min, puis 5 min, 15 min, 1 h et 3 h à chaque nouvelle erreur. Compteur gardé sur
 // l'appareil (fermer l'appli ne le remet pas à zéro), un par code, remis à zéro au premier bon code.
 const Guard = (() => {
-  const K = 'planningOp.guard', STEPS = [60, 300, 900, 3600, 10800], FREE = 4;
+  const K = 'planningOp.guard', STEPS = [60, 300, 900, 3600, 10800], FREE = 4, MAX = 10;   // v2.8.9 : 10e erreur du code personnel → accès effacé de ce téléphone (phoneWipe, demarrage.js)
   const all = () => { try { return JSON.parse(lsGet(K) || '{}'); } catch (e) { return {}; } };
   const fmt = s => s >= 3600 ? `${Math.round(s / 3600)} h` : s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`;
   const wait = k => { const g = all()[k]; return g && g.until > Date.now() ? Math.ceil((g.until - Date.now()) / 1000) : 0; };
@@ -61,9 +61,12 @@ const Guard = (() => {
       const a = all(), g = a[k] || { n: 0, until: 0 }; g.n++;
       g.until = g.n > FREE ? Date.now() + 1000 * STEPS[Math.min(g.n - FREE - 1, STEPS.length - 1)] : 0;
       a[k] = g; lsSet(K, JSON.stringify(a));
+      if (k === 'pin' && g.n >= MAX) { phoneWipe(); return 'Trop d\'essais : accès effacé de ce téléphone.'; }
+      if (k === 'pin' && g.n >= MAX - 3) return `${what}. Bloqué ${fmt(Math.ceil((g.until - Date.now()) / 1000))}. Encore ${MAX - g.n} erreur${MAX - g.n > 1 ? 's' : ''} et l'accès sera effacé de ce téléphone.`;
       return g.until ? `${what}. Trop d'essais : bloqué ${fmt(Math.ceil((g.until - Date.now()) / 1000))}.`
         : `${what}. Encore ${FREE + 1 - g.n} essai${FREE + 1 - g.n > 1 ? 's' : ''} avant blocage.`;
     },
+    spent: () => ((all().pin || {}).n || 0) >= MAX,
     ok(k) { const a = all(); if (a[k]) { delete a[k]; lsSet(K, JSON.stringify(a)); } },
   };
 })();
@@ -178,6 +181,7 @@ const Sync = {
     const noTk = m => { const e = new Error(m); e.code = 'NOTOKEN'; return e; };
     if (!this.tk()) throw noTk('jeton d\'accès manquant');
     const r = await this.api(`contents/${REPO.path}?ref=${REPO.branch}`, cond && this.etag ? { headers: { 'If-None-Match': this.etag } } : {});
+    { const x = r.headers.get('github-authentication-token-expiration'); if (x && /^\d{4}-\d\d-\d\d/.test(x)) this.tkExp = x.slice(0, 10); }   // v2.8.9 : date de fin du jeton, si GitHub la donne
     if (r.status === 304) return { same: true };
     if (r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0') throw new Error('trop de requêtes, réessai plus tard');
     if (r.status === 401 || r.status === 403) throw noTk('jeton d\'accès refusé ou expiré');
