@@ -25,7 +25,7 @@ self.addEventListener('fetch', e => {
 });
 // v2.7.0 (préparé) : notifications envoyées par le relais (texte neutre, chiffré de bout en bout ; aucun détail du service)
 /* titre = le sujet (« Campagnes », « Missions du jour »…) : le nom de l'appli est déjà affiché par le téléphone */
-const NTITLE = { req: 'Demandes', new: 'Demandes', ech: 'Échanges', bo: 'Bourse aux échanges', pub: 'Planning', mod: 'Planning', camp: 'Campagnes', test: 'Notifications' };
+const NTITLE = { req: 'Demandes', new: 'Demandes', ech: 'Échanges', bo: 'Bourse aux échanges', pub: 'Planning', mod: 'Planning', camp: 'Campagnes', test: 'Notifications', tk: 'Jeton d\'accès' };
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) {}
   e.waitUntil(self.registration.showNotification(NTITLE[d.kind] || d.title || 'SERVICE 2.0', { body: d.body || 'Nouvelle notification', tag: 'svc-' + (d.kind || 'info'), icon: './assets/logo.svg', badge: './assets/logo.svg', data: { kind: d.kind || '' } }));

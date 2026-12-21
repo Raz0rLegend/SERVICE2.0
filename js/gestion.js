@@ -797,8 +797,8 @@ Object.assign(ACTIONS, {
       else if (!Crypt.code) { Sync.setStatus('err', 'code maître à définir'); render(); return toast('Jeton OK. Définis maintenant le code maître (menu ☰ → Code maître).'); }
       else { Sync.queue('Initialisation des données partagées'); }
       // v2.8.9 : nouveau jeton → l'ancienne date de fin ne vaut plus rien
-      if (renewed && state.cfg && state.cfg.tkExp) { state.cfg = Object.assign({}, state.cfg); delete state.cfg.tkExp; commit('Jeton d\'accès renouvelé'); }
-      Sync.setStatus('ok'); render(); toast(renewed && !Sync.tkExp ? 'Jeton enregistré. Renseigne sa nouvelle date de fin' : 'Jeton enregistré : partage actif');
+      if (renewed && state.cfg && state.cfg.tkExp) { TKEXP.drop(state.cfg.tkExp); state.cfg = Object.assign({}, state.cfg); delete state.cfg.tkExp; commit('Jeton d\'accès renouvelé'); }
+      Sync.setStatus('ok'); render(); toast(renewed && !Sync.tkExp && isOwnerDev() ? 'Jeton enregistré. Renseigne sa nouvelle date de fin' : 'Jeton enregistré : partage actif');
     } catch (e) { Sync.setStatus('err', e.message); toast('Jeton refusé (' + e.message + ')'); }
   },
   async tkdel() { await saveToken(''); Sync.sha = null; Sync.refresh(true); render(); },

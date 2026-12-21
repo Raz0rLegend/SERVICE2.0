@@ -19,6 +19,7 @@ const TEXTS = {   // kind : [appli, titre, texte]
   mod:    ['svc', 'SERVICE 2.0', 'Ton service a été modifié'],
   bo:     ['svc', 'SERVICE 2.0', 'Un collègue a pris ton jour en bourse'],
   camp:   ['svc', 'SERVICE 2.0', 'Déclaration de campagne à valider'],
+  tk:     ['svc', 'SERVICE 2.0', 'Le jeton GitHub arrive bientôt à expiration'],
   test:   ['svc', 'SERVICE 2.0', 'Les notifications fonctionnent sur ce téléphone'],
   mis:    ['cif', 'CIF 2.0', 'Nouvelle mission du jour pour ton secteur'],
   mist:   ['cif', 'CIF 2.0', 'Mission du jour mise à jour par un collègue'],

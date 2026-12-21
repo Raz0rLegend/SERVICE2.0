@@ -3,7 +3,7 @@
    1. « Prêt à servir » : étapes cochées toutes seules sur les écrans d'entrée, puis ce qu'il reste à faire dans « Mon planning ».
    2. Code maître collé : proposition de vider le presse-papiers dès qu'il est accepté.
    (et 10 codes personnels faux : l'accès est effacé de ce téléphone)
-   3. Date de fin du jeton GitHub : les gradés sont prévenus 15 jours avant (onglet Gestion). */
+   3. Date de fin du jeton GitHub : l'administrateur seul est prévenu, par notification (15, 7, 3, 1 jours avant et le jour même) et dans l'onglet Gestion. */
 (() => {
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), PHONE = IOS || /Android/.test(navigator.userAgent);
   const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -95,19 +95,51 @@
   const tkDays = () => { const v = tkEnd(); return !v || v === 'none' ? null : Math.round((Date.parse(v + 'T00:00:00') - Date.parse(E.todayISO() + 'T00:00:00')) / DAY); };
   const fr = v => v.split('-').reverse().join('/');
   window.TKEXP = {
-    warn: () => { const n = tkDays(); return n !== null && n <= WARN; },
+    warn: () => { if (!isOwnerDev()) return false; const n = tkDays(); return n !== null && n <= WARN; },
     todo() {   // [classe, pastille, titre, détail] pour l'onglet Gestion, ou null
+      if (!isOwnerDev()) return null;
       const n = tkDays();
       if (n !== null && n <= WARN) return ['hot', '!', n < 0 ? 'Jeton d\'accès expiré' : n === 0 ? 'Le jeton d\'accès expire aujourd\'hui' : `Le jeton d'accès expire dans ${n} jour${n > 1 ? 's' : ''}`, `le ${fr(tkEnd())} : ensuite, plus aucun téléphone n'accède aux données`];
-      if (!tkEnd() && isOwnerDev()) return ['warm', '?', 'Date de fin du jeton à renseigner', 'pour être prévenu 15 jours avant'];
+      if (!tkEnd()) return ['warm', '?', 'Date de fin du jeton à renseigner', 'pour être prévenu 15 jours avant'];
       return null; },
-    badge: () => { const v = tkEnd(); return v === 'none' ? '' : v ? 'jusqu\'au ' + fr(v) : ''; },
-    html: () => `<h3 class="sub">Date de fin du jeton</h3>
-      <p class="hint">${Sync.tkExp ? `Lue sur GitHub : <b>${fr(Sync.tkExp)}</b>.` : 'Visible sur GitHub : Settings › Developer settings › Fine-grained tokens.'} Les gradés sont prévenus dans l'onglet Gestion 15 jours avant.</p>
+    badge: () => { if (!isOwnerDev()) return ''; const v = tkEnd(); return v === 'none' ? '' : v ? 'jusqu\'au ' + fr(v) : ''; },
+    html: () => !isOwnerDev() ? '' : `<h3 class="sub">Date de fin du jeton</h3>
+      <p class="hint">${Sync.tkExp ? `Lue sur GitHub : <b>${fr(Sync.tkExp)}</b>.` : 'Visible sur GitHub : Settings › Developer settings › Fine-grained tokens.'} Toi seul es prévenu : notification à 10 h, 15, 7, 3 et 1 jours avant, puis le jour même.</p>
+      ${window.PUSH && PUSH.on() ? '<div class="actions"><button class="btn" data-act="tkping">Tester cette notification</button></div>' : ''}
       ${Sync.tkExp ? '' : `<label class="f">Expire le<input type="date" id="tkExpIn" value="${/^\d/.test(tkEnd()) ? tkEnd() : ''}"></label>
       <div class="actions"><button class="btn" data-act="tkexpno">${tkEnd() === 'none' ? '✓ ' : ''}Sans date de fin</button><button class="btn primary" data-act="tkexpsave">Enregistrer la date</button></div>`}`,
   };
-  const put = v => { state.cfg = Object.assign({}, state.cfg, { tkExp: v }); E.log(state, by(), 'Jeton d\'accès', v === 'none' ? 'Sans date de fin' : `Date de fin : ${fr(v)}`); commit('Jeton d\'accès : date de fin'); render(); toast('Date de fin enregistrée'); };
+  /* Le relais ne connaît pas la date : les téléphones des gradés (celui de l'administrateur compris) lui confient l'envoi quelques jours
+     avant. Même référence = un seul envoi, quel que soit le nombre de téléphones. Seul l'indicatif de l'administrateur est visé. */
+  const STEPS = [15, 7, 3, 1, 0], PLAN = 'planningOp.tkPlan';
+  const relay = (p, b) => { const c = state.cfg.push; return fetch(c.url.replace(/\/+$/, '') + p, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Relay ' + c.key }, body: JSON.stringify(b) }); };
+  const ref = (v, n) => `tk:${v}:${n}`;
+  let busy = false;
+  async function plan() {
+    if (busy || !window.PUSH || !PUSH.on() || !isGrade()) return;
+    const v = tkEnd(); if (!v || v === 'none') return;
+    busy = true;
+    try {
+      let done = []; try { done = JSON.parse(lsGet(PLAN) || '[]'); } catch (e) {}
+      for (const n of STEPS) {
+        const at = new Date(v + 'T10:00:00'); at.setDate(at.getDate() - n);
+        const t = at.getTime(), r = ref(v, n);
+        if (t <= Date.now() || t > Date.now() + 3.5 * DAY || done.includes(r)) continue;
+        const res = await relay('/later', { ref: r, at: t, to: [OWNER], kind: 'tk' });
+        if (res.ok) { done.push(r); lsSet(PLAN, JSON.stringify(done.slice(-10))); }
+      }
+    } catch (e) {} finally { busy = false; }
+  }
+  setTimeout(plan, 8000); setInterval(plan, 30 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(plan, 5000); });
+  // date changée ou jeton remplacé : les envois déjà confiés pour l'ancienne date sont annulés
+  window.TKEXP.drop = async old => { if (!/^\d{4}/.test(old || '') || !window.PUSH || !PUSH.on()) return; lsSet(PLAN, null); for (const n of STEPS) await relay('/cancel', { ref: ref(old, n) }).catch(() => {}); };
+  ACTIONS.tkping = async () => {
+    if (!PUSH.active() || ui.me !== OWNER) return toast('Active d\'abord les notifications ici avec ton indicatif (menu ☰ › Mon compte)');
+    try { const r = await relay('/ping', { to: [OWNER], kind: 'tk' }); toast(r.ok ? 'Notification envoyée' : r.status === 400 ? 'Relais Cloudflare à mettre à jour : il ne connaît pas encore ce message' : 'Relais : HTTP ' + r.status); }
+    catch (e) { toast('Relais injoignable'); }
+  };
+  const put = v => { const old = tkEnd(); if (old !== v) TKEXP.drop(old).then(plan); state.cfg = Object.assign({}, state.cfg, { tkExp: v }); E.log(state, by(), 'Jeton d\'accès', v === 'none' ? 'Sans date de fin' : `Date de fin : ${fr(v)}`); commit('Jeton d\'accès : date de fin'); render(); toast('Date de fin enregistrée'); };
   Object.assign(ACTIONS, {
     tkexpsave() { const v = $('#tkExpIn').value; if (!/^\d{4}-\d\d-\d\d$/.test(v)) return toast('Choisis la date'); put(v); },
     tkexpno() { put('none'); },
