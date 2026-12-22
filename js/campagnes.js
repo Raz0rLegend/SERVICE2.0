@@ -421,12 +421,14 @@ window.Camp = (() => {
   /* v2.8.4 : l'article 31 du Code de la route (stationnement interdit) ne vise que le stationnement, pas l'arrêt.
      Correction faite une fois dans le répertoire commun (CIF 2.0 et SERVICE 2.0) par le premier gradé qui l'ouvre :
      « (ou arrêt) » retiré des infractions prévues par le CR31. Le CR32 (gênant) et le CR32-1 (dangereux) gardent l'arrêt. */
-  const isCR31 = e => /\bCR\s*\.?\s*31\b(?!\s*[-–]\s*\d)/i.test(e.prevu || '');
+  const isCR31 = e => /\bCR\s*\.?\s*31(?!\d)(?!\s*[-–]\s*\d+(?![\d°º]))/i.test(e.prevu || '');
   const noArret = t => String(t).replace(/\s*\((?:ou\s+)?(?:à\s+l')?arr[êe]t\)/gi, '').replace(/\b(arr[êe]t\s+ou\s+s)(tationnement)/gi, 'S$2').replace(/\s+ou\s+(?:à\s+l')?arr[êe]t\b/gi, '');
   async function infrFixCR31(d) {
     if (!d || !Array.isArray(d.items)) return d;
     let n = 0;
     d.items.forEach(e => { if (!isCR31(e)) return; ['lib', 'comm'].forEach(k => { if (e[k] && noArret(e[k]) !== e[k]) { e[k] = noArret(e[k]); n++; } }); });
+    // intitulé de rubrique : seulement si toute la rubrique relève du CR31
+    new Set(d.items.filter(isCR31).map(e => e.sec).filter(Boolean)).forEach(sec => { const L = d.items.filter(e => e.sec === sec && !e.renvoi); if (noArret(sec) !== sec && L.every(isCR31)) { L.forEach(e => { e.sec = noArret(sec); }); n++; } });
     if (!n) return d;
     const z = await new Response(new Blob([JSON.stringify(d)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
     const key = await Crypt.getKey(2), iv = crypto.getRandomValues(new Uint8Array(12));
