@@ -25,7 +25,7 @@
   }
   window.CODES = {
     fail(n) { if (n !== AT || !ui.me || !Crypt.code || !Sync.tk()) return ''; lsSet(CUR, null); record({ n }); commit('Alerte codes'); ping('code6', ui.me); return ' L\'administrateur est prévenu.'; },
-    ok(n) { if (n < AT || !lsGet(CUR)) return; if (record({ n, ok: new Date().toISOString() })) commit('Alerte codes'); lsSet(CUR, null); },
+    ok(n) { if (n < AT || !lsGet(CUR)) return; if (record({ n, ok: new Date().toISOString() })) { commit('Alerte codes'); ping('codeok', ui.me); } lsSet(CUR, null); },
     async wipe(n) {   // avant l'effacement : dernier envoi avec les clés encore en mémoire
       if (!ui.me || !Crypt.code || !Sync.tk()) return;
       record({ n, wiped: true }); clearTimeout(Sync.timer); Sync.pending.length = 0;

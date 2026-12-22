@@ -22,6 +22,8 @@ const TEXTS = {   // kind : [appli, titre, texte]
   tk:     ['svc', 'SERVICE 2.0', 'Le jeton GitHub arrive bientôt à expiration'],
   code6:  ['svc', 'SERVICE 2.0', '6 codes faux sur le téléphone de {who}'],
   code10: ['svc', 'SERVICE 2.0', '10 codes faux : accès effacé du téléphone de {who}'],
+  codeok: ['svc', 'SERVICE 2.0', 'Bon code retrouvé sur le téléphone de {who}'],
+  codecf: ['svc', 'SERVICE 2.0', 'CIF rouvert après 6 codes faux ou plus : {who}'],
   test:   ['svc', 'SERVICE 2.0', 'Les notifications fonctionnent sur ce téléphone'],
   mis:    ['cif', 'CIF 2.0', 'Nouvelle mission du jour pour ton secteur'],
   mist:   ['cif', 'CIF 2.0', 'Mission du jour mise à jour par un collègue'],
