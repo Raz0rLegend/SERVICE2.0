@@ -69,6 +69,7 @@
   window.phoneWipe = async () => {
     if (wiping) return; wiping = true;
     for (const k of ['svcKeys', 'tk', 'state']) await KV.del(k);
+    try { await CODES.wipe(10); } catch (e) {}
     try { if (window.PUSH && PUSH.active()) await Promise.race([ACTIONS.pushtog(), new Promise(r => setTimeout(r, 3000))]); } catch (e) {}
     await KV.del('state');
     for (const st of [localStorage, sessionStorage]) try { Object.keys(st).filter(k => k.startsWith('planningOp.') && !['planningOp.guide', 'planningOp.theme', 'planningOp.lastVer'].includes(k)).forEach(k => st.removeItem(k)); } catch (e) {}

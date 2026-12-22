@@ -22,7 +22,7 @@ Onboard.setup({
       rows: [
         { t: 'Code maître', d: 'Commun au service. Donné **de vive voix** par l\'administrateur.' },
         { t: 'QR code d\'accès', d: 'Un gradé l\'affiche (bouton rouge en bas de son menu) : tu le **scannes**. Il n\'est valable que **5 minutes**.' },
-        { t: 'Code personnel', d: '6 chiffres minimum, **choisi par toi**, gardé sur ce téléphone. Face ID possible ensuite.' },
+        { t: 'Code personnel', d: '6 chiffres minimum, **choisi par toi**, gardé sur ce téléphone. Face ID possible ensuite. Après 6 codes faux, l\'administrateur est prévenu ; au 10e, l\'accès est effacé de ce téléphone.' },
       ],
       note: 'Ton indicatif se choisit à la première connexion et reste celui de ce téléphone. Jamais de code ni de photo du QR par message.' },
     { icon: 'bell', title: 'Notifications',

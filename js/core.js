@@ -61,13 +61,14 @@ const Guard = (() => {
       const a = all(), g = a[k] || { n: 0, until: 0 }; g.n++;
       g.until = g.n > FREE ? Date.now() + 1000 * STEPS[Math.min(g.n - FREE - 1, STEPS.length - 1)] : 0;
       a[k] = g; lsSet(K, JSON.stringify(a));
+      const told = k === 'pin' && window.CODES ? CODES.fail(g.n) : '';
       if (k === 'pin' && g.n >= MAX) { phoneWipe(); return 'Trop d\'essais : accès effacé de ce téléphone.'; }
       if (k === 'pin' && g.n >= MAX - 3) return `${what}. Bloqué ${fmt(Math.ceil((g.until - Date.now()) / 1000))}. Encore ${MAX - g.n} erreur${MAX - g.n > 1 ? 's' : ''} et l'accès sera effacé de ce téléphone.`;
-      return g.until ? `${what}. Trop d'essais : bloqué ${fmt(Math.ceil((g.until - Date.now()) / 1000))}.`
+      return g.until ? `${what}. Trop d'essais : bloqué ${fmt(Math.ceil((g.until - Date.now()) / 1000))}.${told}`
         : `${what}. Encore ${FREE + 1 - g.n} essai${FREE + 1 - g.n > 1 ? 's' : ''} avant blocage.`;
     },
     spent: () => ((all().pin || {}).n || 0) >= MAX,
-    ok(k) { const a = all(); if (a[k]) { delete a[k]; lsSet(K, JSON.stringify(a)); } },
+    ok(k) { const a = all(); if (a[k]) { const n = a[k].n; delete a[k]; lsSet(K, JSON.stringify(a));  if (k === 'pin' && window.CODES) CODES.ok(n); } },
   };
 })();
 function load() {
@@ -399,7 +400,7 @@ async function hashCode(login, code) {
 // Ce que chacun a changé est gardé ; si les deux ont changé la même chose (ex. la même ligne d'un agent la même semaine),
 // la version déjà enregistrée par l'autre est gardée et c'est signalé.
 const MERGE_KEYS = {   // listes dont les éléments ont un identifiant : fusion élément par élément
-  requests: x => x.id, campaigns: x => x.id, diffP: x => x.id, diffV: x => x.id, campReports: x => x.id, offers: x => x.id, extraVacs: x => x.id,
+  requests: x => x.id, campaigns: x => x.id, diffP: x => x.id, diffV: x => x.id, campReports: x => x.id, secu: x => x.id, offers: x => x.id, extraVacs: x => x.id,
   users: x => x.login, sick: x => `${x.id}|${x.code || 'M'}|${x.from}`, urgents: x => `${x.code}|${x.from}`,
   wishes: x => x.id, forces: x => `${x.id}|${x.code}|${x.from}`, removed: x => `${x.code}|${x.from}`, renames: x => `${x.a}|${x.b}|${x.at}`,
 };

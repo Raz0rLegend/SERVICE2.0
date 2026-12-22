@@ -3,7 +3,7 @@
    Il ne lit jamais les données du service et ne voit ni le jeton GitHub ni le code maître.
    - POST /sub    {id, app, sub}            : un téléphone s'abonne (indicatif, appli « svc » ou « cif », adresse de notification)
    - POST /unsub  {id, app, endpoint}       : il se désabonne
-   - POST /ping   {to:[ids], kind}          : prévenir des indicatifs maintenant ; le texte et l'appli visée sont fixés ICI
+   - POST /ping   {to:[ids], kind, who}     : prévenir des indicatifs maintenant ; le texte et l'appli visée sont fixés ICI (who : indicatif cité, codes faux)
    - POST /later  {ref, at, to:[ids], kind} : prévenir plus tard (rappel de mission, abusif à 48 h) ; même ref = remplacé
    - POST /cancel {ref}                     : annuler un envoi prévu
    Chaque appel porte « Authorization: Relay <clé du relais> » (générée dans SERVICE 2.0, rangée chiffrée dans les données).
@@ -20,6 +20,8 @@ const TEXTS = {   // kind : [appli, titre, texte]
   bo:     ['svc', 'SERVICE 2.0', 'Un collègue a pris ton jour en bourse'],
   camp:   ['svc', 'SERVICE 2.0', 'Déclaration de campagne à valider'],
   tk:     ['svc', 'SERVICE 2.0', 'Le jeton GitHub arrive bientôt à expiration'],
+  code6:  ['svc', 'SERVICE 2.0', '6 codes faux sur le téléphone de {who}'],
+  code10: ['svc', 'SERVICE 2.0', '10 codes faux : accès effacé du téléphone de {who}'],
   test:   ['svc', 'SERVICE 2.0', 'Les notifications fonctionnent sur ce téléphone'],
   mis:    ['cif', 'CIF 2.0', 'Nouvelle mission du jour pour ton secteur'],
   mist:   ['cif', 'CIF 2.0', 'Mission du jour mise à jour par un collègue'],
@@ -75,8 +77,8 @@ async function vapidMake(aud, env){
   const sig = await crypto.subtle.sign({name:'ECDSA', hash:'SHA-256'}, k, enc.encode(head + '.' + body));
   return `vapid t=${head}.${body}.${b64u(sig)}, k=${env.VAPID_PUBLIC}`;
 }
-async function sendOne(s, kind, env){
-  const [, title, body] = TEXTS[kind];
+async function sendOne(s, kind, env, who){
+  const [, title, text] = TEXTS[kind], body = text.replace('{who}', who || '?');
   const payload = await encryptPush(s, JSON.stringify({title, body, kind}));
   return fetch(s.endpoint, {method:'POST', headers:{'Content-Encoding':'aes128gcm', 'Content-Type':'application/octet-stream', TTL:'86400', Urgency: kind === 'soon' ? 'high' : 'normal', Authorization: await vapidAuth(s.endpoint, env)}, body:payload});
 }
@@ -84,7 +86,7 @@ async function sendOne(s, kind, env){
 const getSubs = async (env, id) => (await env.SUBS.get('s:' + id, 'json')) || [];
 const putSubs = (env, id, a) => a.length ? env.SUBS.put('s:' + id, JSON.stringify(a)) : env.SUBS.delete('s:' + id);
 /* Envoie « kind » aux indicatifs ; rend ceux qui restent si la limite d'envois est atteinte */
-async function deliver(env, ids, kind, budget){
+async function deliver(env, ids, kind, budget, who){
   const app = TEXTS[kind][0]; let sent = 0;
   const rest = ids.slice();
   while (rest.length) {
@@ -92,7 +94,7 @@ async function deliver(env, ids, kind, budget){
     if (mine.length > budget.n && sent) break;
     let gone = false;
     for (const s of mine) {
-      const r = await sendOne(s, kind, env).catch(() => null); budget.n--;
+      const r = await sendOne(s, kind, env, who).catch(() => null); budget.n--;
       if (r && (r.status === 404 || r.status === 410)) { s.dead = 1; gone = true; } else if (r && r.ok) sent++;
     }
     if (gone) await putSubs(env, id, subs.filter(s => !s.dead));
@@ -130,10 +132,10 @@ export default {
       await putSubs(env, id, (await getSubs(env, id)).filter(x => x.endpoint !== b.endpoint)); return out({ok:true});
     }
     if (path === '/ping') {
-      const kind = String(b.kind || ''), to = ids(b.to);
+      const kind = String(b.kind || ''), to = ids(b.to), who = ids([b.who])[0] || '';
       if (!TEXTS[kind] || !to.length) return out({error:'ping'}, 400);
-      const r = await deliver(env, to, kind, {n:maxSend(env)});
-      if (r.rest.length) await addLater(env, {ref:'p:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at:Date.now(), to:r.rest, kind});   // le reste part à la minute suivante
+      const r = await deliver(env, to, kind, {n:maxSend(env)}, who);
+      if (r.rest.length) await addLater(env, {ref:'p:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at:Date.now(), to:r.rest, kind, who});   // le reste part à la minute suivante
       return out({ok:true, sent:r.sent, later:r.rest.length});
     }
     if (path === '/later') {
@@ -157,7 +159,7 @@ export default {
       if (x.at > now) { keep.push(x); continue; }
       ch = true; if (now - x.at > 30 * 60e3 || !TEXTS[x.kind]) continue;
       if (budget.n <= 0) { keep.push(x); continue; }
-      const r = await deliver(env, x.to, x.kind, budget);
+      const r = await deliver(env, x.to, x.kind, budget, x.who);
       if (r.rest.length) keep.push({...x, to:r.rest});
     }
     if (ch) await env.SUBS.put('later', JSON.stringify(keep));

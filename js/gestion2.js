@@ -61,13 +61,14 @@ details.fold > summary .rg-d{display:block;font-size:12.5px;font-weight:400;colo
   const hasDraft = () => typeof draft !== 'undefined' && !!draft;
   const toDo = () => {
     const gaps = gapsAhead();
-    return notifCount() + gaps.reduce((a, g) => a + g.n, 0) + (hasDraft() ? 1 : 0) + (window.TKEXP && TKEXP.warn() ? 1 : 0);
+    return notifCount() + gaps.reduce((a, g) => a + g.n, 0) + (hasDraft() ? 1 : 0) + (window.TKEXP && TKEXP.warn() ? 1 : 0) + (window.CODES ? CODES.todo().length : 0);
   };
 
   function viewGest() {
     const today = E.todayISO(), tW = E.mondayOf(today);
     const todo = (cls, n, title, sub, attrs) => `<button class="gx-todo ${cls}" ${attrs || ''}><span class="n">${n}</span><b>${title}<small>${sub}</small></b>${attrs ? '<span class="go">›</span>' : ''}</button>`;
     let h = '<div class="gx-lbl">À traiter</div>';
+    if (window.CODES) CODES.todo().slice(0, 5).forEach(x => { const [t, s] = CODES.label(x); h += todo(x.ok ? 'warm' : 'hot', '!', esc(t), esc(s), `data-act="codeopen" data-id="${esc(x.id)}"`); });
     { const t = window.TKEXP && TKEXP.todo(); if (t) h += todo(t[0], t[1], t[2], esc(t[3]), 'data-act="tkgo"'); }
     if (hasDraft()) h += todo('hot', '1', 'Brouillon à publier', esc(draft.label || ''), 'data-act="go" data-p="brouillon"');
     const pend = pendingForMe(), nN = notifCount();

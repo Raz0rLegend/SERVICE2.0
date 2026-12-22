@@ -5,6 +5,7 @@ window.CHANGELOG = [
     items: [
       'Première installation : les 4 étapes (code maître, QR code, indicatif, code personnel) se cochent en haut de l\'écran, puis « Mon planning » rappelle ce qu\'il reste à activer',
       'Code maître collé : une fois accepté, l\'appli propose de l\'effacer du presse-papiers',
+      '6 codes personnels faux de suite : l\'administrateur est prévenu, pour vérifier que tout va bien',
       '10 codes personnels faux de suite : l\'accès est effacé de ce téléphone. Les données partagées ne sont pas touchées ; pour revenir, code maître puis QR code',
       'Administrateur : notification avant la fin du jeton d\'accès (15, 7, 3, 1 jours avant et le jour même)',
     ],

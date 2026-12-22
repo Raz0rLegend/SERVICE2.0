@@ -82,7 +82,7 @@ const PUSH = (() => {
       <label class="f">Clé publique VAPID<input id="pfVap" value="${esc(c.vapid || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <div id="pfVapBox"></div><div class="actions" style="justify-content:flex-start;margin-top:0"><button class="btn" data-act="pfvapid">Générer les clés VAPID</button></div>
       <p class="hint">Clé du relais : ${c.key ? 'définie' : 'pas encore générée'}.</p><div id="pfKeyBox"></div>
-      <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="pfkey">${c.key ? 'Nouvelle clé du relais' : 'Générer la clé du relais'}</button><button class="btn primary" data-act="pfsave">Enregistrer</button>${c.url && c.key ? '<button class="btn" data-act="pftest">Tester sur ce téléphone</button>' : ''}</div>${logHtml()}</div>`;
+      <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="pfkey">${c.key ? 'Nouvelle clé du relais' : 'Générer la clé du relais'}</button><button class="btn primary" data-act="pfsave">Enregistrer</button>${c.url && c.key ? '<button class="btn" data-act="pftest">Tester sur ce téléphone</button><button class="btn" data-act="codetest">Tester l\'alerte « codes faux »</button>' : ''}</div>${logHtml()}</div>`;
   }
   Object.assign(ACTIONS, {
     pfkey() {
