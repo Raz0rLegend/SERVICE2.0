@@ -400,7 +400,7 @@ async function hashCode(login, code) {
 // Ce que chacun a changé est gardé ; si les deux ont changé la même chose (ex. la même ligne d'un agent la même semaine),
 // la version déjà enregistrée par l'autre est gardée et c'est signalé.
 const MERGE_KEYS = {   // listes dont les éléments ont un identifiant : fusion élément par élément
-  requests: x => x.id, campaigns: x => x.id, diffP: x => x.id, diffV: x => x.id, campReports: x => x.id, secu: x => x.id, offers: x => x.id, extraVacs: x => x.id,
+  requests: x => x.id, campaigns: x => x.id, diffP: x => x.id, diffV: x => x.id, diffOld: x => x.id, campReports: x => x.id, secu: x => x.id, offers: x => x.id, extraVacs: x => x.id,
   users: x => x.login, sick: x => `${x.id}|${x.code || 'M'}|${x.from}`, urgents: x => `${x.code}|${x.from}`,
   wishes: x => x.id, forces: x => `${x.id}|${x.code}|${x.from}`, removed: x => `${x.code}|${x.from}`, renames: x => `${x.a}|${x.b}|${x.at}`,
 };

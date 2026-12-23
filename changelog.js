@@ -1,6 +1,15 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.9.0', date: '2026-12-23',
+    items: [
+      'Diffusions de recherche : coche verte « Cessation de recherche ». L\'alerte rouge disparaît pour tout le monde et la fiche passe dans « Recherches terminées »',
+      'Au contrôle, CIF 2.0 rappelle « personne anciennement recherchée », avec le motif',
+      'Motifs tout prêts : vol, agression, viol, fugue, foyer de l\'enfance…',
+      'Diffusion permanente ou éphémère : l\'éphémère s\'éteint toute seule à minuit',
+    ],
+  },
+  {
     v: '2.8.9', date: '2026-12-22',
     items: [
       'Première installation : les 4 étapes (code maître, QR code, indicatif, code personnel) se cochent en haut de l\'écran, puis « Mon planning » rappelle ce qu\'il reste à activer',
