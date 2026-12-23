@@ -1,6 +1,10 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.9.1', date: '2026-12-24',
+    items: ['Sécurité : les modules QR sont hébergés avec l\'appli, plus aucun téléchargement depuis un site extérieur'],
+  },
+  {
     v: '2.9.0', date: '2026-12-23',
     items: [
       'Diffusions de recherche : coche verte « Cessation de recherche ». L\'alerte rouge disparaît pour tout le monde et la fiche passe dans « Recherches terminées »',

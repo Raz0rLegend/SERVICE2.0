@@ -3,14 +3,14 @@
    Le jeton n'est jamais en ligne : un gradé l'affiche en QR code sur son téléphone, l'agent le scanne en face de lui.
    Le QR est lui-même chiffré avec la clé du code maître : une photo du QR ne sert à rien sans le code maître, et le
    scan vérifie au passage que l'agent a saisi le bon code.
-   Bibliothèques QR (open source, MIT) téléchargées une fois, empreinte SHA-256 vérifiée, gardées dans la base locale. */
+   Bibliothèques QR (open source, MIT) hébergées avec l'appli (lib/), empreinte SHA-256 vérifiée, gardées dans la base locale. */
 'use strict';
 const QR = (() => {
   const LIBS = [
     { k: 'qrgen', g: 'qrcode', h: '18ae399f81182bc9de916e9c77b195df20cc58d6f2d55a62b085a299f1bf1780',
-      u: ['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js', 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'] },
+      u: ['./lib/qrcode.js'] },
     { k: 'jsqr', g: 'jsQR', h: 'bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859',
-      u: ['https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js', 'https://unpkg.com/jsqr@1.4.0/dist/jsQR.js'] },
+      u: ['./lib/jsQR.js'] },
   ];
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
   async function fetchLib(l) {
@@ -25,7 +25,8 @@ const QR = (() => {
     if (window.qrcode && window.jsQR) return Promise.resolve();
     return libsP || (libsP = (async () => {
       const c = (await KV.get('qrlib')) || {}; let ch = false;
-      for (const l of LIBS) if (!c[l.k]) { c[l.k] = await fetchLib(l); ch = true; }
+      // v2.9.1 : empreinte revérifiée à chaque chargement (copie altérée sur l'appareil = rechargée), plus seulement au téléchargement
+      for (const l of LIBS) if (typeof c[l.k] !== 'string' || hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c[l.k]))) !== l.h) { c[l.k] = await fetchLib(l); ch = true; }
       if (ch) await KV.set('qrlib', c);
       for (const l of LIBS) if (!window[l.g]) await new Promise((res, rej) => {
         const s = document.createElement('script'); s.src = URL.createObjectURL(new Blob([c[l.k]], { type: 'text/javascript' }));
