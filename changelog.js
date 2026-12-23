@@ -6,6 +6,7 @@ window.CHANGELOG = [
       'Diffusions de recherche : coche verte « Cessation de recherche ». L\'alerte rouge disparaît pour tout le monde et la fiche passe dans « Recherches terminées »',
       'Au contrôle, CIF 2.0 rappelle « personne anciennement recherchée », avec le motif',
       'Motifs tout prêts : vol, agression, viol, fugue, foyer de l\'enfance…',
+      '« Date de diffusion » distincte du jour de la saisie, et photo à recadrer juste après la prise',
       'Diffusion permanente ou éphémère : l\'éphémère s\'éteint toute seule à minuit',
     ],
   },

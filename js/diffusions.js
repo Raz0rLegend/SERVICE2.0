@@ -40,7 +40,6 @@ window.Diff = (() => {
   const pk = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const pName = d => [(d.nom || '').toUpperCase(), d.prenom].filter(Boolean).join(' ') || 'INCONNU';   /* v2.6.0 : personne inconnue (intitulé seul, depuis CIF) */
   const vName = d => `${d.plaque} (${d.pays || 'F'})`;
-  const todayFR = () => { const t = E.todayISO(); return `${t.slice(8, 10)}/${t.slice(5, 7)}/${t.slice(0, 4)}`; };
   const atFR = iso => iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
   const canWrite = () => !!Sync.tk() && !!Crypt.code;
   const COMMIT = 'Diffusions de recherche mises à jour';
@@ -103,7 +102,7 @@ window.Diff = (() => {
         <label class="f">Date de naissance<input id="dfDn" inputmode="numeric" placeholder="JJ/MM/AAAA" autocomplete="off" value="${esc(ed ? ed.dn || '' : '')}"></label>
         <label class="f">Motif (facultatif)<input id="dfMot" maxlength="80" placeholder="Fiche de recherche, mandat…" value="${esc(ed ? ed.motif || '' : '')}"></label>
         ${chips('p', ed ? ed.motif : '')}${durBox(ed)}
-        <label class="f">Diffusion établie le<input id="dfLe" inputmode="numeric" placeholder="JJ/MM/AAAA" value="${esc(ed ? ed.le || '' : todayFR())}"></label>
+        <label class="f">Date de diffusion<input id="dfLe" inputmode="numeric" placeholder="JJ/MM/AAAA" value="${esc(ed ? ed.le || '' : '')}"></label><div class="dfmot" style="margin-top:0"><button type="button" data-act="dfle" data-n="0">Aujourd'hui</button><button type="button" data-act="dfle" data-n="1">Hier</button></div>
         ${phBox(ed)}
         <div id="dfDup"></div>
         <div class="actions">${ed ? '<button class="btn" data-act="dfcancel">Annuler</button>' : ''}<button class="btn primary" data-act="dfsave">${ed ? '✓ Enregistrer' : '＋ Ajouter à la diffusion'}</button></div></div>`;
@@ -114,7 +113,7 @@ window.Diff = (() => {
         <label class="f">Description (facultatif)<input id="dfDesc" maxlength="80" placeholder="Marque, modèle, couleur" value="${esc(ed ? ed.desc || '' : '')}"></label>
         <label class="f">Motif<input id="dfMot" maxlength="80" value="${esc(ed ? ed.motif || '' : 'Vol')}"></label>
         ${chips('v', ed ? ed.motif : 'Vol')}${durBox(ed)}
-        <label class="f">Diffusion établie le<input id="dfLe" inputmode="numeric" placeholder="JJ/MM/AAAA" value="${esc(ed ? ed.le || '' : todayFR())}"></label>
+        <label class="f">Date de diffusion<input id="dfLe" inputmode="numeric" placeholder="JJ/MM/AAAA" value="${esc(ed ? ed.le || '' : '')}"></label><div class="dfmot" style="margin-top:0"><button type="button" data-act="dfle" data-n="0">Aujourd'hui</button><button type="button" data-act="dfle" data-n="1">Hier</button></div>
         <div id="dfDup"></div>
         <div class="actions">${ed ? '<button class="btn" data-act="dfcancel">Annuler</button>' : ''}<button class="btn primary" data-act="dfsave">${ed ? '✓ Enregistrer' : '＋ Ajouter à la diffusion'}</button></div></div>`;
     const when = d => Date.parse(d.modAt || d.at || '') || 0;   // v2.6.6 : la plus récente en haut
@@ -122,11 +121,11 @@ window.Diff = (() => {
     const list = q ? all.filter(d => tab === 'p' ? (nk(d.nom + d.prenom + (d.motif || '')).includes(nk(ui2.q)) || (d.dn || '').includes(ui2.q.trim())) : pk(d.plaque + d.desc).includes(pk(ui2.q))) : all;
     h += `<div class="card"><input id="dfQ" class="dfq" type="search" placeholder="${tab === 'p' ? 'Rechercher un nom…' : 'Rechercher une plaque…'}" value="${esc(ui2.q)}" autocomplete="off">
       ${list.length ? `<ul class="list">${list.map(d => `<li class="${d.id === e ? 'dfed' : ''}">${tab === 'p' ? (d.ph ? `<span class="dfth">${(d.ia || []).includes(d.ph) ? '<i class="dfia">IA</i>' : ''}<img data-dfph="${esc(d.ph)}" alt=""></span>` : '') + ((d.ia || []).length && !(d.ia || []).includes(d.ph) ? '<small class="dfnph" title="Une photo est retravaillée par IA">IA</small>' : '') + ((d.phs || []).length ? `<small class="dfnph">+${d.phs.length}</small>` : '') : `<span class="dfvi">${VIC[d.type === '2RM' ? '2RM' : 'VL']}</span>`}<span class="dfx"><b>${tab === 'p' ? esc(pName(d)) : esc(vName(d))}</b>${tab === 'p' ? (d.dn ? ` · né(e) le ${esc(d.dn)}` : '') : (d.desc ? ' · ' + esc(d.desc) : '')}
-        <br><small>${esc(d.motif || 'Diffusion')}${d.le ? ' · établie le ' + esc(d.le) : ''} · saisie par ${esc(d.by || '?')}${d.at ? ' le ' + atFR(d.at) : ''}${d.mod ? ` · modifiée par ${esc(d.mod)}` : ''}</small>${d.sig ? `<br><small style="white-space:normal">${esc(d.sig)}</small>` : ''}${d.end ? '<br><span class="dfeph">Éphémère · ce soir minuit</span>' : ''}</span>
+        <br><small>${esc(d.motif || 'Diffusion')}${d.le ? ' · diffusée le ' + esc(d.le) : ''} · saisie par ${esc(d.by || '?')}${d.at ? ' le ' + atFR(d.at) : ''}${d.mod ? ` · modifiée par ${esc(d.mod)}` : ''}</small>${d.sig ? `<br><small style="white-space:normal">${esc(d.sig)}</small>` : ''}${d.end ? '<br><span class="dfeph">Éphémère · ce soir minuit</span>' : ''}</span>
         ${canWrite() ? `<span class="rqb"><button class="btn small dfok" data-act="dfcess" data-id="${d.id}" aria-label="Cessation de recherche" title="Cessation de recherche">✓</button><button class="btn small" data-act="dfedit" data-id="${d.id}" aria-label="Modifier">✎</button><button class="btn small danger" data-act="dfdel" data-id="${d.id}" aria-label="Retirer">✕</button></span>` : ''}</li>`).join('')}</ul>`
         : `<p class="hint">${q ? 'Aucun résultat.' : tab === 'p' ? 'Aucune personne en diffusion.' : 'Aucun véhicule en diffusion.'}</p>`}</div>`;
     const old = olds().filter(d => d.k === tab);
-    if (old.length) h += `<details class="card dfend"${ui2.old ? ' open' : ''}><summary>Recherches terminées (${old.length})</summary><p class="hint">Plus d'alerte rouge. Au contrôle, CIF 2.0 rappelle seulement « anciennement recherchée », avec le motif. Gardées 12 mois après une cessation, 30 jours pour une éphémère.</p><ul class="list">${old.map(d => `<li><span class="dfx"><b>${esc(tab === 'p' ? pName(d) : vName(d))}</b>${d.dn ? ` · né(e) le ${esc(d.dn)}` : ''}<br><small>${d.motif ? esc(d.motif) + ' · ' : ''}${d.off.why === 'cess' ? `cessation le ${dayFR(d.off.at)}${d.off.by ? ` (${esc(d.off.by)})` : ''}` : `diffusion du jour, éteinte le ${dayFR(d.end)} : aucune cessation notée`}</small></span>${canWrite() ? `<span class="rqb"><button class="btn small" data-act="dfback" data-id="${esc(d.id)}" aria-label="Remettre en recherche" title="Remettre en recherche">↺</button><button class="btn small danger" data-act="dfolddel" data-id="${esc(d.id)}" aria-label="Effacer définitivement">✕</button></span>` : ''}</li>`).join('')}</ul></details>`;
+    if (old.length) h += `<details class="card dfend"${ui2.old ? ' open' : ''}><summary>Recherches terminées (${old.length})</summary><p class="hint">Plus d'alerte rouge. Au contrôle, CIF 2.0 rappelle seulement « anciennement recherchée », avec le motif. Gardées 12 mois après une cessation, 30 jours pour une éphémère.</p><ul class="list">${old.map(d => `<li><span class="dfx"><b>${esc(tab === 'p' ? pName(d) : vName(d))}</b>${d.dn ? ` · né(e) le ${esc(d.dn)}` : ''}<br><small>${d.motif ? esc(d.motif) + ' · ' : ''}${d.le ? 'diffusée le ' + esc(d.le) + ' · ' : ''}${d.off.why === 'cess' ? `cessation le ${dayFR(d.off.at)}${d.off.by ? ` (${esc(d.off.by)})` : ''}` : `diffusion du jour, éteinte le ${dayFR(d.end)} : aucune cessation notée`}</small></span>${canWrite() ? `<span class="rqb"><button class="btn small" data-act="dfback" data-id="${esc(d.id)}" aria-label="Remettre en recherche" title="Remettre en recherche">↺</button><button class="btn small danger" data-act="dfolddel" data-id="${esc(d.id)}" aria-label="Effacer définitivement">✕</button></span>` : ''}</li>`).join('')}</ul></details>`;
     if (canWrite()) h += `<div class="card"><h3 class="sub" style="margin-top:0">Verser une liste de CIF 2.0</h3>
       <p class="hint">Dans CIF 2.0 (Diffusion › « Verser dans la liste commune »), crée le fichier puis importe-le ici. Les doublons sont écartés ; les photos sont réduites (240 × 300) et chiffrées avant l'envoi.</p>
       <div class="actions" style="justify-content:flex-start"><button class="btn small" data-act="dfimp">Importer un fichier de CIF 2.0</button></div><input type="file" id="dfFile" hidden></div>`;
@@ -154,6 +153,7 @@ window.Diff = (() => {
 
   // ---------- actions ----------
   const actions = {
+    dfle(el) { const d = new Date(); d.setDate(d.getDate() - +el.dataset.n); $('#dfLe').value = d.toLocaleDateString('fr-FR'); },
     dfmot(el) { const i = $('#dfMot'), k = ui2.tab, h = motHead(i.value, k), rest = (h ? i.value.trim().slice(h.length).replace(/^ — /, '') : i.value).trim(), m = el.textContent === h ? '' : el.textContent;
       i.value = [m, rest].filter(Boolean).join(' — '); el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', !!m && b === el)); },
     dfdur(el) { el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); },
@@ -189,6 +189,7 @@ window.Diff = (() => {
         const nom = $('#dfNom').value.trim().toUpperCase(), prenom = $('#dfPre').value.trim().replace(/\s+/g, ' '), dn = dateFix($('#dfDn').value), le = dateFix($('#dfLe').value), motif = $('#dfMot').value.trim();
         if (!(nom && prenom) && !motif) return toast('Nom et prénom, ou un motif pour une personne inconnue');
         if (!okDate(dn) || !okDate(le)) return toast('Date au format JJ/MM/AAAA');
+        if (le && le.split('/').reverse().join('-') > E.todayISO()) return toast('Date de diffusion dans le futur');
         const dup = nom && prenom ? dupP(nom, prenom, ui2.edit) : [];
         if (dup.length) { $('#dfDup').innerHTML = dupHtml(dup, 'p'); return toast('Diffusion déjà renseignée'); }
         const old = ui2.edit && P().find(x => x.id === ui2.edit);
@@ -207,6 +208,7 @@ window.Diff = (() => {
         const on = $('#dfForm .dftabs .on'), type = on ? on.dataset.t : 'VL';
         if (pk(plaque).length < 3) return toast('La plaque est obligatoire');
         if (!okDate(le)) return toast('Date au format JJ/MM/AAAA');
+        if (le && le.split('/').reverse().join('-') > E.todayISO()) return toast('Date de diffusion dans le futur');
         const dup = dupV(plaque, pays, ui2.edit);
         if (dup.length) { $('#dfDup').innerHTML = dupHtml(dup, 'v'); return toast('Diffusion déjà renseignée'); }
         const old = ui2.edit && V().find(x => x.id === ui2.edit);
@@ -261,11 +263,11 @@ window.Diff = (() => {
     }
   }
   // garde ce qui est tapé quand la fiche se réaffiche (choix ou retrait de photo)
-  function keepForm(fn) { const ids = ['dfNom', 'dfPre', 'dfDn', 'dfMot', 'dfLe'], v = {}; ids.forEach(i => { const x = $('#' + i); if (x) v[i] = x.value; }); const jour = !!durGet(); fn(); document.querySelectorAll('#dfForm .dfdur button').forEach(b => b.classList.toggle('on', (b.dataset.d === 'jour') === jour)); ids.forEach(i => { const x = $('#' + i); if (x && i in v) x.value = v[i]; }); const mh = motHead(v.dfMot, ui2.tab); document.querySelectorAll('#dfForm .dfmot button').forEach(b => b.classList.toggle('on', b.textContent === mh)); liveDup(); }
+  function keepForm(fn) { const ids = ['dfNom', 'dfPre', 'dfDn', 'dfMot', 'dfLe'], v = {}; ids.forEach(i => { const x = $('#' + i); if (x) v[i] = x.value; }); const jour = !!durGet(); fn(); document.querySelectorAll('#dfForm .dfdur button').forEach(b => b.classList.toggle('on', (b.dataset.d === 'jour') === jour)); ids.forEach(i => { const x = $('#' + i); if (x && i in v) x.value = v[i]; }); const mh = motHead(v.dfMot, ui2.tab); document.querySelectorAll('#dfForm .dfmot [data-act=dfmot]').forEach(b => b.classList.toggle('on', b.textContent === mh)); liveDup(); }
   document.addEventListener('change', async e => {
     if (e.target.id !== 'dfPhFile' || !e.target.files[0]) return;
     const f = e.target.files[0]; e.target.value = '';
-    try { const b64 = await shrink(f); if (ui2.ph) URL.revokeObjectURL(ui2.ph.url); ui2.ph = { b64, url: URL.createObjectURL(new Blob([b64u8(b64)], { type: 'image/jpeg' })) }; ui2.phOff = false;
+    try { const pic = window.photoCrop ? await window.photoCrop(f) : f; if (!pic) return; const b64 = await shrink(pic); if (ui2.ph) URL.revokeObjectURL(ui2.ph.url); ui2.ph = { b64, url: URL.createObjectURL(new Blob([b64u8(b64)], { type: 'image/jpeg' })) }; ui2.phOff = false;
       keepForm(render); toast(`Photo prête (${Math.round(b64.length * 0.75 / 1024)} Ko)`); }
     catch (er) { toast('Image illisible'); }
   });
@@ -273,7 +275,7 @@ window.Diff = (() => {
   document.addEventListener('input', e => {
     if (e.target.id === 'dfQ') { ui2.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#dfQ'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } return; }
     if (e.target.id === 'dfNom' || e.target.id === 'dfPl') { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); }
-    if (e.target.id === 'dfMot') { const mh = motHead(e.target.value, ui2.tab); document.querySelectorAll('#dfForm .dfmot button').forEach(b => b.classList.toggle('on', b.textContent === mh)); }
+    if (e.target.id === 'dfMot') { const mh = motHead(e.target.value, ui2.tab); document.querySelectorAll('#dfForm .dfmot [data-act=dfmot]').forEach(b => b.classList.toggle('on', b.textContent === mh)); }
     if (['dfNom', 'dfPre', 'dfPl'].includes(e.target.id)) liveDup();
   });
   document.addEventListener('change', e => { if (e.target.id === 'dfPays') liveDup(); });
