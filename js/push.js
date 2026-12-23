@@ -82,7 +82,7 @@ const PUSH = (() => {
       <label class="f">Clé publique VAPID<input id="pfVap" value="${esc(c.vapid || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <div id="pfVapBox"></div><div class="actions" style="justify-content:flex-start;margin-top:0"><button class="btn" data-act="pfvapid">Générer les clés VAPID</button></div>
       <p class="hint">Clé du relais : ${c.key ? 'définie' : 'pas encore générée'}.</p><div id="pfKeyBox"></div>
-      <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="pfkey">${c.key ? 'Nouvelle clé du relais' : 'Générer la clé du relais'}</button><button class="btn primary" data-act="pfsave">Enregistrer</button>${c.url && c.key ? '<button class="btn" data-act="pftest">Tester sur ce téléphone</button><button class="btn" data-act="codetest">Tester l\'alerte « codes faux »</button>' : ''}</div>${logHtml()}</div>`;
+      <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="pfkey">${c.key ? 'Nouvelle clé du relais' : 'Générer la clé du relais'}</button><button class="btn primary" data-act="pfsave">Enregistrer</button>${c.url && c.key ? '<button class="btn" data-act="pftest">Tester sur ce téléphone</button><button class="btn" data-act="pfcheck">Vérifier le relais</button><button class="btn" data-act="codetest">Tester l\'alerte « codes faux »</button>' : ''}</div>${logHtml()}</div>`;
   }
   Object.assign(ACTIONS, {
     pfkey() {
@@ -111,6 +111,12 @@ const PUSH = (() => {
       state.cfg = Object.assign({}, state.cfg, { push: { url, vapid, key } }); ui.pfKey = ''; ui.pfPriv = '';
       E.log(state, by(), 'Notifications', fresh ? 'Nouvelle clé du relais' : 'Réglages du relais');
       commit('Notifications : réglages du relais'); render(); toast('Réglages du relais enregistrés');
+    },
+    async pfcheck() {   // v2.9.0 : version du worker collé dans Cloudflare et dernier passage du déclencheur planifié (rappels)
+      try { const r = await fetch(cfg().url.replace(/\/+$/, '') + '/check', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Relay ' + cfg().key }, body: '{}' });
+        if (r.status === 404) return toast('Relais ancien : colle le nouveau worker dans Cloudflare'); if (!r.ok) return toast('Relais : HTTP ' + r.status);
+        const j = await r.json(), m = Math.round((Date.now() - (j.cron || 0)) / 6e4); toast(`Relais version ${j.v}. ${!j.cron ? 'Déclencheur planifié : pas encore vu (attends 15 min après l\'installation)' : m > 20 ? 'Déclencheur planifié ARRÊTÉ : Cloudflare › Settings › Triggers' : 'Déclencheur planifié actif'}`); }
+      catch (e) { toast('Relais injoignable'); }
     },
     pftest() { (active() ? fetch(cfg().url.replace(/\/+$/, '') + '/ping', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Relay ' + cfg().key }, body: JSON.stringify({ to: [ui.me], kind: 'test' }) }).then(r => toast(r.ok ? 'Notification de test envoyée' : 'Relais : HTTP ' + r.status)) : enable()).catch(e => toast('Test : ' + e.message)); },
   });

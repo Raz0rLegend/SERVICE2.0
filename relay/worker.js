@@ -6,6 +6,7 @@
    - POST /ping   {to:[ids], kind, who}     : prévenir des indicatifs maintenant ; le texte et l'appli visée sont fixés ICI (who : indicatif cité, codes faux)
    - POST /later  {ref, at, to:[ids], kind} : prévenir plus tard (rappel de mission, abusif à 48 h) ; même ref = remplacé
    - POST /cancel {ref}                     : annuler un envoi prévu
+   - POST /check  {}                        : version du relais et dernier passage du déclencheur planifié (aucune autre donnée)
    Chaque appel porte « Authorization: Relay <clé du relais> » (générée dans SERVICE 2.0, rangée chiffrée dans les données).
    Le contenu des notifications est chiffré de bout en bout (RFC 8291) : Apple / Google ne le lisent pas.
    Secrets : RELAY_KEY, VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT. Stockage : espace KV « SUBS ».
@@ -28,6 +29,7 @@ const TEXTS = {   // kind : [appli, titre, texte]
   mis:    ['cif', 'CIF 2.0', 'Nouvelle mission du jour pour ton secteur'],
   mist:   ['cif', 'CIF 2.0', 'Mission du jour mise à jour par un collègue'],
   soon:   ['cif', 'CIF 2.0', 'Mission du jour dans 15 minutes'],
+  now:    ['cif', 'CIF 2.0', 'Mission du jour : c\'est l\'heure'],
   campn:  ['cif', 'CIF 2.0', 'Nouvelle campagne'],
   campok: ['cif', 'CIF 2.0', 'Réponse à ta déclaration de campagne'],
   abn:    ['cif', 'CIF 2.0', 'Nouveau stationnement abusif constaté'],
@@ -35,6 +37,7 @@ const TEXTS = {   // kind : [appli, titre, texte]
   diff:   ['cif', 'CIF 2.0', 'Nouvelle diffusion de recherche'],
   testc:  ['cif', 'CIF 2.0', 'Les notifications fonctionnent sur ce téléphone'],
 };
+const VERSION = 3;
 const ID_RE = /^[A-Z]{1,4}\d{1,3}$/, APPS = ['svc', 'cif'];
 /* Envois par exécution : 8 par défaut, pour tenir dans les 10 ms de calcul de l'offre gratuite (≈ 1 ms par notification chiffrée).
    Avec l'offre payante : ajouter la variable MAX_SEND = 200 (Settings › Variables). Le reste part à la minute suivante. */
@@ -82,7 +85,7 @@ async function vapidMake(aud, env){
 async function sendOne(s, kind, env, who){
   const [, title, text] = TEXTS[kind], body = text.replace('{who}', who || '?');
   const payload = await encryptPush(s, JSON.stringify({title, body, kind}));
-  return fetch(s.endpoint, {method:'POST', headers:{'Content-Encoding':'aes128gcm', 'Content-Type':'application/octet-stream', TTL:'86400', Urgency: kind === 'soon' ? 'high' : 'normal', Authorization: await vapidAuth(s.endpoint, env)}, body:payload});
+  return fetch(s.endpoint, {method:'POST', headers:{'Content-Encoding':'aes128gcm', 'Content-Type':'application/octet-stream', TTL:'86400', Urgency: kind === 'soon' || kind === 'now' ? 'high' : 'normal', Authorization: await vapidAuth(s.endpoint, env)}, body:payload});
 }
 /* Abonnements : une clé par indicatif, « s:A12 » → [{app, endpoint, keys}] (pas de listage, peu d'écritures) */
 const getSubs = async (env, id) => (await env.SUBS.get('s:' + id, 'json')) || [];
@@ -137,7 +140,7 @@ export default {
       const kind = String(b.kind || ''), to = ids(b.to), who = ids([b.who])[0] || '';
       if (!TEXTS[kind] || !to.length) return out({error:'ping'}, 400);
       const r = await deliver(env, to, kind, {n:maxSend(env)}, who);
-      if (r.rest.length) await addLater(env, {ref:'p:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at:Date.now(), to:r.rest, kind, who});   // le reste part à la minute suivante
+      if (r.rest.length) await addLater(env, {ref:'p:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at:Date.now() + 60e3, to:r.rest, kind, who});   // le reste part à la minute suivante
       return out({ok:true, sent:r.sent, later:r.rest.length});
     }
     if (path === '/later') {
@@ -147,28 +150,47 @@ export default {
     }
     if (path === '/cancel') {
       const ref = String(b.ref || ''); if (!REF_RE.test(ref)) return out({error:'cancel'}, 400);
-      const L = (await env.SUBS.get('later', 'json')) || [], K = L.filter(x => x.ref !== ref);
-      if (K.length !== L.length) await env.SUBS.put('later', JSON.stringify(K));
+      await env.SUBS.put('r:' + ref, '0', {expirationTtl:4 * 86400 + 3600});
       return out({ok:true});
     }
+    if (path === '/check') return out({ok:true, v:VERSION, cron:+(await env.SUBS.get('cron', 'json')) || 0});
     return out({error:'path'}, 404);
   },
-  /* Toutes les minutes : envois prévus arrivés à échéance (un retard de plus de 30 min = abandonné) */
+  /* Toutes les minutes : les envois rangés pour cette minute, et ceux de la minute d'avant si le déclencheur l'a sautée */
   async scheduled(ev, env){
-    const L = (await env.SUBS.get('later', 'json')) || []; if (!L.length) return;
-    const now = Date.now(), keep = [], budget = {n:maxSend(env)}; let ch = false;
-    for (const x of L) {
-      if (x.at > now) { keep.push(x); continue; }
-      ch = true; if (now - x.at > 30 * 60e3 || !TEXTS[x.kind]) continue;
-      if (budget.n <= 0) { keep.push(x); continue; }
-      const r = await deliver(env, x.to, x.kind, budget, x.who);
-      if (r.rest.length) keep.push({...x, to:r.rest});
+    const M = Math.floor((+ev.scheduledTime || Date.now()) / 60e3), budget = {n:maxSend(env)};
+    if (M % 15 === 0) await env.SUBS.put('cron', String(M * 60e3));   // signe de vie, lu par /check
+    for (const m of [M - 2, M - 1, M]) {
+      const L = (await Promise.all(SLOTS.map(k => env.SUBS.get(`l:${m}:${k}`, 'json')))).flatMap(x => x || []); if (!L.length) continue;
+      if (m < M && await env.SUBS.get('d:' + m, 'json')) continue;   // minute déjà traitée
+      await env.SUBS.put('d:' + m, '1', {expirationTtl:600});        // marquée avant l'envoi : jamais deux fois
+      for (const x of L) {
+        if (!TEXTS[x.kind] || (await env.SUBS.get('r:' + x.ref, 'json')) !== x.at) continue;   // déplacé ou annulé entre-temps
+        const r = budget.n > 0 ? await deliver(env, x.to, x.kind, budget, x.who) : {rest:x.to};
+        if (r.rest.length) await addLater(env, {ref:'p:' + M.toString(36) + '-' + Math.random().toString(36).slice(2, 8), at:(M + 1) * 60e3, to:r.rest, kind:x.kind, who:x.who}, true);
+      }
     }
-    if (ch) await env.SUBS.put('later', JSON.stringify(keep));
+    /* envois prévus par la version précédente du relais (une seule liste) : terminés puis plus jamais relus en écriture */
+    const O = (await env.SUBS.get('later', 'json')) || []; if (!O.length) return;
+    const now = Date.now(), keep = [];
+    for (const x of O) { if (x.at > now) { keep.push(x); continue; }
+      if (now - x.at > 30 * 60e3 || !TEXTS[x.kind] || (await env.SUBS.get('r:' + x.ref, 'json')) !== null) continue;
+      if (budget.n <= 0) { keep.push(x); continue; }
+      const r = await deliver(env, x.to, x.kind, budget, x.who); if (r.rest.length) keep.push({...x, to:r.rest}); }
+    if (keep.length !== O.length) await env.SUBS.put('later', JSON.stringify(keep));
   }
 };
-async function addLater(env, item){
-  const L = ((await env.SUBS.get('later', 'json')) || []).filter(x => x.ref !== item.ref && x.at > Date.now() - 30 * 60e3);
-  L.push(item); L.sort((a, b) => a.at - b.at);
-  await env.SUBS.put('later', JSON.stringify(L.slice(0, 400)));
+/* v3 : un envoi prévu = « r:<ref> » (son heure exacte, ou 0 s'il est annulé : la dernière écriture gagne) et une ligne dans la case de sa
+   minute « l:<minute>:<0 à 7> ». Avant, tout tenait dans une seule liste : deux téléphones, ou deux missions saisies coup sur coup,
+   pouvaient s'effacer l'un l'autre et le rappel ne partait jamais. */
+const SLOTS = [0, 1, 2, 3, 4, 5, 6, 7];
+const slotOf = ref => { let h = 7; for (const c of ref) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 8; };
+async function addLater(env, item, exact){
+  const m = Math.max(Math.ceil(item.at / 60e3), Math.floor(Date.now() / 60e3) + (exact ? 0 : 1)), k = `l:${m}:${slotOf(item.ref)}`, ttl = {expirationTtl:Math.max(600, Math.round(m * 60 - Date.now() / 1000) + 3600)};
+  await env.SUBS.put('r:' + item.ref, String(item.at), ttl);
+  for (let i = 0; i < 3; i++) {   // relu après écriture : si un autre a écrit dans la même case en même temps, on se remet dedans
+    const L = ((await env.SUBS.get(k, 'json')) || []).filter(x => x.ref !== item.ref); L.push(item);
+    await env.SUBS.put(k, JSON.stringify(L.slice(-60)), ttl);
+    if (((await env.SUBS.get(k, 'json')) || []).some(x => x.ref === item.ref)) break;
+  }
 }
