@@ -48,9 +48,9 @@ function effectifBoard() {
     const ord = state.order[g], nG = ord.filter(id => (state.info[id] || {}).grade).length;
     return `<div class="bcol" data-g="${g}"><div class="bhead"><b>Groupe ${g}</b><small>${nG} gradé(s) · ${ord.length - nG} agent(s)</small></div>
       <div class="tiles" data-g="${g}">${ord.map((id, i) => { const inf = state.info[id] || {};
-        return `<div class="tile ${inf.grade ? 'gr' : ''} ${inf.jr ? 'jr' : ''}" data-id="${id}"><span class="hd" aria-label="Déplacer">⠿</span><span class="rk">${i + 1}</span>
-          <button class="tid" data-act="tedit" data-id="${id}">${esc(id)}${inf.nom ? `<span class="tnom"> - ${esc(inf.nom)}</span>` : ''}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}${((state.settings.fixed || {})[id] || {}).code === 'CS' ? '<i class="f-cs">CS</i>' : ''}${entree(id) ? `<i class="f-anc" title="Entré en ${entree(id)}">${ancTxt(id)}</i>` : ''}${((state.settings.restFixed || {})[id] || []).length ? `<i class="f-rf" title="Repos fixes">R ${state.settings.restFixed[id].map(d => E.DAYS[d].slice(0, 2)).join('·')}</i>` : ''}</span>
-          <button class="tx" data-act="tdel" data-id="${id}" aria-label="Supprimer ${id}">✕</button></div>`; }).join('')}</div>
+        return `<div class="tile ${inf.grade ? 'gr' : ''} ${inf.jr ? 'jr' : ''}" data-id="${esc(id)}"><span class="hd" aria-label="Déplacer">⠿</span><span class="rk">${i + 1}</span>
+          <button class="tid" data-act="tedit" data-id="${esc(id)}">${esc(id)}${inf.nom ? `<span class="tnom"> - ${esc(inf.nom)}</span>` : ''}</button><span class="fl">${FLAGS.filter(([k]) => inf[k]).map(([k, t]) => `<i class="f-${k}">${t}</i>`).join('')}${((state.settings.fixed || {})[id] || {}).code === 'CS' ? '<i class="f-cs">CS</i>' : ''}${entree(id) ? `<i class="f-anc" title="Entré en ${entree(id)}">${ancTxt(id)}</i>` : ''}${((state.settings.restFixed || {})[id] || []).length ? `<i class="f-rf" title="Repos fixes">R ${state.settings.restFixed[id].map(d => E.DAYS[d].slice(0, 2)).join('·')}</i>` : ''}</span>
+          <button class="tx" data-act="tdel" data-id="${esc(id)}" aria-label="Supprimer ${id}">✕</button></div>`; }).join('')}</div>
       <div class="tadd"><input id="nw${g}" placeholder="Nouvel indicatif" autocapitalize="characters" autocomplete="off"><input id="ny${g}" class="yr" type="text" inputmode="numeric" maxlength="4" placeholder="Entrée" aria-label="Année d'entrée dans la police (facultatif)" autocomplete="off"><button class="tb blue" data-act="tadd" data-g="${g}">＋ Ajouter</button></div></div>`;
   };
   const nb = g => state.order[g].length;
@@ -190,7 +190,7 @@ function viewReglages() {
   h += fold('droits', `Droits particuliers`, `
     <p class="hint"><b>Créneau imposé</b> : l'agent travaille toujours l'après-midi (ou toujours le matin), quelle que soit la semaine de son groupe.</p>
     <ul class="list">${Object.keys(sl).map(id => `<li><span><b>${id}</b> · toujours ${sl[id] === 'A' ? "l'après-midi" : 'le matin'}</span>
-      <button class="btn small danger" data-act="delshl" data-id="${id}">Retirer</button></li>`).join('') || '<li><small>Aucun.</small></li>'}</ul>
+      <button class="btn small danger" data-act="delshl" data-id="${esc(id)}">Retirer</button></li>`).join('') || '<li><small>Aucun.</small></li>'}</ul>
     <div class="row" style="margin-top:8px">
       <label class="f">Agent<select id="slId">${ids.filter(id => !sl[id]).map(id => `<option>${id}</option>`).join('')}</select></label>
       <label class="f">Créneau<select id="slSh"><option value="A">Toujours l'après-midi</option><option value="M">Toujours le matin</option></select></label>
@@ -213,7 +213,7 @@ function viewReglages() {
   // Repos fixes : jours de repos garantis chaque semaine, posés avant la génération
   const rfx = s.restFixed || {};
   h += fold('rf', 'Repos fixes', `<p class="hint">Jours de repos garantis chaque semaine (ex. A18 : mardi et jeudi), posés avant la génération. Valable pour les agents comme pour les gradés. Aussi réglable en touchant l'indicatif dans « Effectif et priorité ».</p>
-    <ul class="list">${Object.keys(rfx).map(id => `<li><span><b>${id}</b> · ${rfx[id].map(d => E.DAYS[d]).join(', ')}</span><button class="btn small danger" data-act="delrf" data-id="${id}">Retirer</button></li>`).join('') || '<li><small>Aucun.</small></li>'}</ul>
+    <ul class="list">${Object.keys(rfx).map(id => `<li><span><b>${id}</b> · ${rfx[id].map(d => E.DAYS[d]).join(', ')}</span><button class="btn small danger" data-act="delrf" data-id="${esc(id)}">Retirer</button></li>`).join('') || '<li><small>Aucun.</small></li>'}</ul>
     <div class="row" style="margin-top:8px"><label class="f">Fonctionnaire<select id="rfId">${E.allAgents(state).filter(id => !rfx[id]).map(id => `<option>${id}</option>`).join('')}</select></label></div>
     <div class="row">${E.DAYS.map((n, d) => `<label class="mini"><input type="checkbox" class="rfDay" value="${d}">${n}</label>`).join('')}</div>
     <div class="actions"><button class="btn primary" data-act="addrf">Ajouter</button></div>`, Object.keys(rfx).length);
@@ -226,7 +226,7 @@ function viewReglages() {
     <p class="hint">Ces agents ne sont pas dans le tirage général : même horaire chaque semaine, repos les jours indiqués. Régénère la semaine après une modification.</p>
     <ul class="list">${Object.keys(fixed).map(id => { const f = fixed[id]; return `<li><span><b>${id}</b> · ${esc(f.code || 'CS')} ${f.start}–${f.end}
       <br><small>Repos : ${(f.off || []).map(d => fdays[d]).join(', ') || 'aucun'}</small></span>
-      <button class="btn small danger" data-act="delfixed" data-id="${id}">Retirer</button></li>`; }).join('') || '<li><small>Aucun.</small></li>'}</ul>
+      <button class="btn small danger" data-act="delfixed" data-id="${esc(id)}">Retirer</button></li>`; }).join('') || '<li><small>Aucun.</small></li>'}</ul>
     <div class="row" style="margin-top:8px">
       <label class="f">Agent<select id="fxId">${E.allAgents(state).filter(id => !fixed[id]).map(id => `<option>${id}</option>`).join('')}</select></label>
       <label class="f">Code<input id="fxCode" value="CS" autocapitalize="characters"></label>

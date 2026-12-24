@@ -1,6 +1,10 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
+    v: '2.9.2', date: '2026-12-24',
+    items: ['Sécurité : un fichier de données non chiffré est refusé, les identifiants reçus sont neutralisés avant affichage'],
+  },
+  {
     v: '2.9.1', date: '2026-12-24',
     items: ['Sécurité : les modules QR sont hébergés avec l\'appli, plus aucun téléchargement depuis un site extérieur'],
   },

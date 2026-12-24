@@ -153,7 +153,7 @@ const Crypt = {
     return { enc: 'AES-GCM', v: 2, iv: bytesToB64(iv), ct: bytesToB64(new Uint8Array(ct)) };
   },
   async decrypt(doc) {
-    if (!doc || !doc.enc) return doc;                       // ancien format non chiffré
+    if (!doc || !doc.enc) { const e = new Error('fichier non chiffré refusé'); e.code = 'PLAIN'; throw e; }   // v2.9.2 : l'appli n'écrit que du chiffré ; un fichier en clair n'a pas été écrit avec le code maître
     const key = await this.getKey(doc.v === 2 ? 2 : 1); if (!key) { const e = new Error('code maître requis'); e.code = 'NEEDKEY'; throw e; }
     try {
       const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv) }, key, b64ToBytes([].concat(doc.ct).join('')));

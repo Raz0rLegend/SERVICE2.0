@@ -86,11 +86,11 @@ window.Camp = (() => {
   function cardAgent(c) {
     const mine = reps().filter(r => r.camp === c.id && crew(r).includes(ui.me)).sort((a, b) => b.date.localeCompare(a.date));
     const canSend = !!Sync.tk() && !!Crypt.code;
-    return `<div class="card">${head(c, active(c) ? `<button class="cpplus" data-act="cppart" data-c="${c.id}" ${canSend ? '' : 'disabled'} aria-label="Déclarer ma participation" title="Déclarer ma participation">＋</button>` : '')}
+    return `<div class="card">${head(c, active(c) ? `<button class="cpplus" data-act="cppart" data-c="${esc(c.id)}" ${canSend ? '' : 'disabled'} aria-label="Déclarer ma participation" title="Déclarer ma participation">＋</button>` : '')}
       ${canSend ? '' : '<p class="hint" style="color:var(--danger)">Envoi impossible sur ce téléphone (enregistrement partagé non activé).</p>'}
       ${mine.length ? `<h3 class="sub">Mes participations</h3><ul class="list">${mine.map(r => `<li><span><b>${E.DAYS[(E.parse(r.date).getUTCDay() + 6) % 7]} ${dm(r.date)}</b>${r.with && r.with.length ? ' · avec ' + r.with.join(', ') : ''}${r.by !== ui.me ? ` · déclarée par ${r.by}` : ''}
         <br><small>${countsTxt(c, r.counts)}</small><br><small>${repStatus(r)}</small></span>
-        ${r.status === 'wait' && r.by === ui.me ? `<button class="btn small danger" data-act="cpcancel" data-r="${r.id}">Annuler</button>` : ''}</li>`).join('')}</ul>` : ''}</div>`;
+        ${r.status === 'wait' && r.by === ui.me ? `<button class="btn small danger" data-act="cpcancel" data-r="${esc(r.id)}">Annuler</button>` : ''}</li>`).join('')}</ul>` : ''}</div>`;
   }
 
   function cardGrade(c) {
@@ -105,16 +105,16 @@ window.Camp = (() => {
       ${wait.length ? `<h3 class="sub">À valider (${wait.length})</h3><ul class="list">${wait.map(r => `<li class="rq"><span><b>${crew(r).join(' + ')}</b> · ${E.DAYS[(E.parse(r.date).getUTCDay() + 6) % 7]} ${dm(r.date)}
           <br><small>${countsTxt(c, r.counts)}</small>${r.note ? `<br><small>${esc(r.note)}</small>` : ''}
           ${dupe(r) ? '<br><small style="color:var(--warn)">Un membre de cet équipage a déjà déclaré ce jour-là</small>' : ''}</span>
-          <span class="rqb"><button class="btn small primary" data-act="cpok" data-r="${r.id}">Valider</button><button class="btn small danger" data-act="cpno" data-r="${r.id}">Refuser</button></span></li>`).join('')}</ul>` : ''}
+          <span class="rqb"><button class="btn small primary" data-act="cpok" data-r="${esc(r.id)}">Valider</button><button class="btn small danger" data-act="cpno" data-r="${esc(r.id)}">Refuser</button></span></li>`).join('')}</ul>` : ''}
       <details class="cparch"><summary>Archive — qui a verbalisé et combien (${ok.length} déclaration${ok.length > 1 ? 's' : ''} validée${ok.length > 1 ? 's' : ''})</summary>
         ${ids.length ? `<div class="cptable"><table class="grid"><thead><tr><th class="sticky">Agent</th>${c.infr.map(i => `<th>${esc(i.label)}</th>`).join('')}<th>Total</th><th>Jours</th></tr></thead><tbody>
           ${ids.map(id => `<tr><th class="sticky">${id}</th>${c.infr.map(i => `<td>${per[id].c[i.id] || 0}</td>`).join('')}<td><b>${total(per[id].c)}</b></td><td>${per[id].n}</td></tr>`).join('')}</tbody></table></div>
           <p class="hint">Une déclaration compte pour chaque membre de l'équipage ; le total de la campagne, lui, ne la compte qu'une fois.</p>
           <ul class="list">${ok.slice().sort((a, b) => b.date.localeCompare(a.date)).map(r => `<li><span><b>${dm(r.date)}</b> · ${crew(r).join(' + ')}<br><small>${countsTxt(c, r.counts)} — validée par ${esc(r.dec.by)}</small></span></li>`).join('')}</ul>` : '<p class="hint">Rien de validé pour l\'instant.</p>'}
       </details>
-      <div class="actions"><button class="btn small primary" data-act="cpxlsx" data-c="${c.id}">Bilan Excel</button><button class="btn small" data-act="cpmail" data-c="${c.id}">Envoyer par mail</button>${ok.length ? `<button class="btn small" data-act="cpcsv" data-c="${c.id}">.csv</button>` : ''}
-        ${!over(c) ? `<button class="btn small" data-act="cpend" data-c="${c.id}">Clôturer aujourd'hui</button>` : c.closed && c.to >= today() ? `<button class="btn small" data-act="cpreopen" data-c="${c.id}">Rouvrir</button>` : ''}
-        <button class="btn small danger" data-act="cpdelc" data-c="${c.id}">Supprimer</button></div></div>`;
+      <div class="actions"><button class="btn small primary" data-act="cpxlsx" data-c="${esc(c.id)}">Bilan Excel</button><button class="btn small" data-act="cpmail" data-c="${esc(c.id)}">Envoyer par mail</button>${ok.length ? `<button class="btn small" data-act="cpcsv" data-c="${esc(c.id)}">.csv</button>` : ''}
+        ${!over(c) ? `<button class="btn small" data-act="cpend" data-c="${esc(c.id)}">Clôturer aujourd'hui</button>` : c.closed && c.to >= today() ? `<button class="btn small" data-act="cpreopen" data-c="${esc(c.id)}">Rouvrir</button>` : ''}
+        <button class="btn small danger" data-act="cpdelc" data-c="${esc(c.id)}">Supprimer</button></div></div>`;
   }
 
   // ---------- fenêtre « Ma participation » ----------
@@ -126,10 +126,10 @@ window.Camp = (() => {
       <div class="cpRows" data-cls="cpWith"><span class="carow"><select class="cpWith"><option value="">— Seul —</option>${others.map(id => `<option>${id}</option>`).join('')}</select></span></div>
       <button class="tb blue cpadd" data-act="cpadd" data-cls="cpWith">＋ Équipier</button>
       <h3 class="sub">Verbalisations</h3>
-      ${c.infr.map(i => `<div class="cpstep"><span>${esc(i.label)}</span><button class="btn small" data-act="cpstep" data-i="${i.id}" data-d="-1" aria-label="Moins">−</button>
-        <input type="number" min="0" max="999" value="0" class="cpN" data-i="${i.id}" inputmode="numeric"><button class="btn small" data-act="cpstep" data-i="${i.id}" data-d="1" aria-label="Plus">＋</button></div>`).join('')}
+      ${c.infr.map(i => `<div class="cpstep"><span>${esc(i.label)}</span><button class="btn small" data-act="cpstep" data-i="${esc(i.id)}" data-d="-1" aria-label="Moins">−</button>
+        <input type="number" min="0" max="999" value="0" class="cpN" data-i="${esc(i.id)}" inputmode="numeric"><button class="btn small" data-act="cpstep" data-i="${esc(i.id)}" data-d="1" aria-label="Plus">＋</button></div>`).join('')}
       <label class="f">Remarque (facultatif)<input id="cpNote" maxlength="120"></label>
-      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="cpsend" data-c="${c.id}">Envoyer au gradé</button></div>`);
+      <div class="actions"><button class="btn" data-act="close">Annuler</button><button class="btn primary" data-act="cpsend" data-c="${esc(c.id)}">Envoyer au gradé</button></div>`);
   }
 
   // ---------- actions ----------
@@ -197,8 +197,8 @@ window.Camp = (() => {
           <li><span><b>${ended ? 'La garder' : 'Clôturer aujourd\'hui'}</b><br><small>${ended ? 'Rien ne change.' : 'Les agents ne peuvent plus déclarer ; l\'archive et les statistiques restent consultables (export .csv possible).'}</small></span></li>
           <li><span><b>Supprimer définitivement</b><br><small>La campagne, ses ${n} déclaration${n > 1 ? 's' : ''} validée${n > 1 ? 's' : ''} et ses statistiques sont effacées pour tout le monde.</small></span></li></ul>
         <div class="actions"><button class="btn" data-act="close">Annuler</button>
-          <button class="btn danger" data-act="cpdelgo" data-c="${c.id}">Supprimer définitivement</button>
-          ${ended ? '<button class="btn primary" data-act="close">La garder</button>' : `<button class="btn primary" data-act="cpendgo" data-c="${c.id}">Clôturer aujourd'hui</button>`}</div>`);
+          <button class="btn danger" data-act="cpdelgo" data-c="${esc(c.id)}">Supprimer définitivement</button>
+          ${ended ? '<button class="btn primary" data-act="close">La garder</button>' : `<button class="btn primary" data-act="cpendgo" data-c="${esc(c.id)}">Clôturer aujourd'hui</button>`}</div>`);
     },
     cpendgo(el) {
       const c = byId(el.dataset.c); if (!c) return closeModal();
@@ -222,7 +222,7 @@ window.Camp = (() => {
         for (const x of dels.slice(0, 15)) {
           const f = await Sync.api(`contents/${REPO.path}?ref=${x.parents[0].sha}`, { headers: { Accept: 'application/vnd.github.raw' } });
           if (!f.ok) continue;
-          const old = await Crypt.decrypt(JSON.parse(await f.text()));
+          let old; try { old = await Crypt.decrypt(JSON.parse(await f.text())); } catch (e) { if (e.code === 'PLAIN') continue; throw e; }
           (old.campaigns || []).filter(c => !have.has(c.id) && !found.some(y => y.c.id === c.id))
             .forEach(c => found.push({ c, reps: (old.campReports || []).filter(q => q.camp === c.id), at: x.commit.author.date }));
         }
@@ -386,7 +386,7 @@ window.Camp = (() => {
   const INFR_LS = 'svc.infrDoc';   // v2.2.0 : répertoire lu dans le dépôt privé (repoGet)
   let infrBusy = false, infrAt = 0;
   async function infrOpen(doc) {
-    if (!doc || !doc.enc) return doc;
+    if (!doc || !doc.enc) return null;   // v2.9.2 : fichier non chiffré refusé
     const key = await Crypt.getKey(doc.v === 2 ? 2 : 1); if (!key) return null;
     let buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(doc.iv) }, key, b64ToBytes([].concat(doc.ct).join('')));
     if (doc.z === 'gzip') buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -408,7 +408,7 @@ window.Camp = (() => {
     if (infrBusy || Date.now() - infrAt < 10 * 60e3) return; infrBusy = true;
     try {
       let doc = null; try { doc = JSON.parse(lsGet(INFR_LS) || 'null'); } catch (e) {}
-      try { const t = Sync.tk() ? await repoGet('infractions.json') : null; if (t) { const d = JSON.parse(t); if (d && (d.enc || d.items)) { doc = d; lsSet(INFR_LS, JSON.stringify(d)); } } } catch (e) {}
+      try { const t = Sync.tk() ? await repoGet('infractions.json') : null; if (t) { const d = JSON.parse(t); if (d && d.enc) { doc = d; lsSet(INFR_LS, JSON.stringify(d)); } } } catch (e) {}
       let dec = doc ? await infrOpen(doc).catch(() => null) : null;
       if (dec && isGrade() && Sync.tk()) dec = await infrFixCR31(dec).catch(() => dec);
       if (dec && infrUse(dec)) {

@@ -86,7 +86,7 @@ const pendingCard = r => `<div class="ncard">
   <ul class="nprev">${rqPreview(r).map(l => `<li>${esc(l)}</li>`).join('')}</ul>
   ${r.motif ? `<div class="nmotif">« ${esc(r.motif)} »</div>` : ''}
   <div class="nmeta">Demandée le ${fmtDT(r.at)}</div>
-  <div class="nbtns"><button class="btn danger" data-act="rqno" data-r="${r.id}">Refuser</button><button class="btn primary" data-act="rqok" data-r="${r.id}">Valider</button></div></div>`;
+  <div class="nbtns"><button class="btn danger" data-act="rqno" data-r="${esc(r.id)}">Refuser</button><button class="btn primary" data-act="rqok" data-r="${esc(r.id)}">Valider</button></div></div>`;
 
 // une réponse passée : ligne compacte dans les archives
 const archLine = r => `<li><span><span class="nline">${who(r)} · ${kind(r).toLowerCase()}</span><small>${when(r)}</small>
@@ -158,7 +158,7 @@ function viewNewreq() {
     <button class="btn primary wide" data-act="rqsend" ${canSend ? '' : 'disabled'}>Envoyer aux gradés</button></div>`;
   const mine = reqs.filter(r => r.by === ui.me || r.with === ui.me).slice(-30).reverse();
   h += `<div class="card"><h2>Mes demandes</h2><ul class="list">${mine.map(r => `<li><span>${rqTitle(r)}${r.motif ? `<br><small>${esc(r.motif)}</small>` : ''}<br><small>${r.with === ui.me ? `Demande de ${r.by} · ` : ''}${rqStatus(r)}</small></span>
-      ${r.status === 'wait' && r.by === ui.me && canSend ? `<button class="btn small danger" data-act="rqcancel" data-r="${r.id}">Annuler</button>` : ''}</li>`).join('') || '<li><small>Aucune demande.</small></li>'}</ul>
+      ${r.status === 'wait' && r.by === ui.me && canSend ? `<button class="btn small danger" data-act="rqcancel" data-r="${esc(r.id)}">Annuler</button>` : ''}</li>`).join('') || '<li><small>Aucune demande.</small></li>'}</ul>
     <p class="hint">La réponse s'affiche ici dans les notifications dès qu'un gradé a validé ou refusé (l'appli se met à jour toute seule quand elle est ouverte).</p></div>`;
   return h;
 }

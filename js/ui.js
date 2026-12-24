@@ -147,7 +147,7 @@ function idPickList() {
   if (sel.dataset.k === key) return;
   sel.dataset.k = key;
   sel.innerHTML = '<option value="">— Choisir —</option>' + E.GROUPS.map(g =>
-    `<optgroup label="Groupe ${g}">${(state.order[g] || []).slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).map(id => `<option value="${id}"${id === keep ? ' selected' : ''}>${id}${(state.info[id] || {}).nom ? ' - ' + esc(state.info[id].nom) : ''}</option>`).join('')}</optgroup>`).join('');
+    `<optgroup label="Groupe ${g}">${(state.order[g] || []).slice().sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).map(id => `<option value="${esc(id)}"${id === keep ? ' selected' : ''}>${id}${(state.info[id] || {}).nom ? ' - ' + esc(state.info[id].nom) : ''}</option>`).join('')}</optgroup>`).join('');
 }
 function showIdPick() {
   const ids = E.allAgents(state);
@@ -312,13 +312,13 @@ function cellTd(id, W, d, content, extra) {
   const L = state.locks[k], ed = state.edits[k];
   const tip = lockTip(L, ed);
   const fem = (state.info[id] || {}).f && String(content).split(' ')[0] === id ? '<sup>F</sup>' : '';   // fille : « F » à côté de l'indicatif, comme dans les PS
-  return `<td class="cell ${extra || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(content)}${fem}${ed ? '<i class="dot"></i>' : ''}</td>`;
+  return `<td class="cell ${extra || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${esc(id)}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(content)}${fem}${ed ? '<i class="dot"></i>' : ''}</td>`;
 }
 
 function crewSpan(id, W, d, cls) {
   const k = E.key(id, E.addDays(W, d)), L = state.locks[k], ed = state.edits[k], inf = state.info[id] || {};
   const tip = lockTip(L, ed);
-  return `<span class="mate ${cls || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${id}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(idNom(id))}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
+  return `<span class="mate ${cls || ''} ${L ? 'locked' : ''}" data-act="cell" data-id="${esc(id)}" data-d="${d}"${tip ? ` data-tip="${esc(tip)}"` : ''}>${esc(idNom(id))}${inf.f ? '<sup>F</sup>' : ''}${ed ? '<i class="dot"></i>' : ''}</span>`;
 }
 
 // bouton protégé (actions destructrices) : 1er appui le cadenas s'ouvre, 2e il disparaît, 3e l'action est lancée
@@ -436,7 +436,7 @@ function viewAgents() {
     if (!row) continue;
     h += `<tr><th class="sticky">${esc(idNom(id))}${inf.grade ? '<span class="mk">★</span>' : ''}${inf.cp ? '<span class="mk">CP</span>' : ''}${inf.f ? '<span class="mk">F</span>' : ''}${inf.chef ? '<span class="mk">CG</span>' : ''}${inf.jr ? '<span class="mk">Jr</span>' : ''}</th>`;
     const b = E.balance(state, id, year), neg = v => v < 0 ? ' style="color:var(--danger)"' : '';
-    h += `<td class="cell bal" data-act="bal" data-id="${id}" data-y="${year}"><span${neg(b.ca)}>${b.ca}</span><i>·</i><span${neg(b.rc)}>${b.rc}</span></td>`;
+    h += `<td class="cell bal" data-act="bal" data-id="${esc(id)}" data-y="${year}"><span${neg(b.ca)}>${b.ca}</span><i>·</i><span${neg(b.rc)}>${b.rc}</span></td>`;
     for (let d = 0; d < 7; d++) h += cellTd(id, W, d, codeLabel(row[d]), catClass(row[d]));
     h += '</tr>';
   }
@@ -576,7 +576,7 @@ function openEdit(id, d) {
     ${L ? `<p class="hint">Verrouillé par ${esc(L.by)} le ${fmtDT(L.at)}</p>` : ''}
     ${hist.length ? `<details><summary>Historique de la case</summary><ul class="list">${hist.map(l => `<li><small>${esc(l.action)} · ${esc(l.detail)} — ${esc(l.by)}, ${fmtDT(l.at)}</small></li>`).join('')}</ul></details>` : ''}
     <div class="actions"><button class="btn" data-act="close">Annuler</button>
-    <button class="btn primary" data-act="saveedit" data-id="${id}" data-d="${d}">Enregistrer</button></div>`);
+    <button class="btn primary" data-act="saveedit" data-id="${esc(id)}" data-d="${d}">Enregistrer</button></div>`);
 }
 
 function saveEdit(id, d) {
@@ -599,7 +599,7 @@ function openFill(v, d) {
   const both = !!E.vacOf(state, v).ps && E.vacOf(state, v).temp;   // PS ajoutée (ex. PS15) : les deux groupes
   const pool = E.allAgents(state).filter(id => wk.cells[id] && (both || E.shiftFor(state, id, W) === sh));
   const ok = id => wk.cells[id] && E.canHold(state, id, v);
-  const btn = id => `<button class="btn" data-act="assign" data-id="${id}" data-v="${v}" data-d="${d}">${esc(idNom(id))}${state.info[id].f ? ' F' : ''}</button>`;
+  const btn = id => `<button class="btn" data-act="assign" data-id="${esc(id)}" data-v="${v}" data-d="${d}">${esc(idNom(id))}${state.info[id].f ? ' F' : ''}</button>`;
   const dispo = pool.filter(id => ok(id) && E.DISPO_CODES.includes(wk.cells[id][d]));
   const repos = pool.filter(id => ok(id) && wk.cells[id][d] === 'R');
   openModal(`<h3>${v} — ${dayLabel(W, d)} non pourvu</h3>
@@ -619,7 +619,7 @@ function openBal(id, year) {
       <label class="f">Crédit RC (jours)<input type="number" id="balRc" min="0" max="999" step="0.5" value="${b.rcCredit}"></label>
     </div>
     <p class="hint">Les CA et RC posés dans le planning (ou par une demande verrouillée) sont décomptés automatiquement. Le crédit RC se met à jour à la main en attendant la règle de cumul des heures supplémentaires.</p>
-    <div class="actions"><button class="btn" data-act="close">Fermer</button><button class="btn primary" data-act="savebal" data-id="${id}">Enregistrer</button></div>`);
+    <div class="actions"><button class="btn" data-act="close">Fermer</button><button class="btn primary" data-act="savebal" data-id="${esc(id)}">Enregistrer</button></div>`);
 }
 
 // filles de service un jour donné (sur une vacation ; une fille en DISPO ne compte pas), avec leurs horaires, triées par heure de prise de service
