@@ -19,8 +19,10 @@ self.Canal = (() => {
   async function load() {
     const sha = await latest(), t = await (await api(`/git/trees/${sha}?recursive=1`, 'application/vnd.github+json')).json();
     const F = (t.tree || []).filter(x => x.type === 'blob' && KEEP.test(x.path)); if (t.truncated || !F.some(x => x.path === 'index.html')) throw new Error('liste de fichiers incomplète');
+    /* fichiers déjà présents dans la version installée (même empreinte) : repris du téléphone, seul ce qui a changé est téléchargé */
+    const old = (await caches.has(C.name)) ? await caches.open(C.name) : null, kept = async f => { if (!old || f.path === 'index.html') return null; const r = await old.match(at(f.path)); if (!r) return null; const b = await r.arrayBuffer(); return await blob(b) === f.sha ? b : null; };
     const got = []; let i = 0;
-    await Promise.all(Array.from({ length: 6 }, async () => { while (i < F.length) { const f = F[i++], r = await fetch(`https://raw.githubusercontent.com/${C.repo}/${sha}/${f.path}`); if (!r.ok) throw new Error(f.path + ' : ' + r.status); const b = await r.arrayBuffer(); if (await blob(b) !== f.sha) throw new Error(f.path + ' : fichier altéré'); got.push([f.path, b]); } }));
+    await Promise.all(Array.from({ length: 6 }, async () => { while (i < F.length) { const f = F[i++], k = await kept(f).catch(() => null); if (k) { got.push([f.path, k]); continue; } const r = await fetch(`https://raw.githubusercontent.com/${C.repo}/${sha}/${f.path}`); if (!r.ok) throw new Error(f.path + ' : ' + r.status); const b = await r.arrayBuffer(); if (await blob(b) !== f.sha) throw new Error(f.path + ' : fichier altéré'); got.push([f.path, b]); } }));
     await caches.delete(C.name); const c = await caches.open(C.name);
     try { for (const [p, b] of got) await c.put(at(p), new Response(p === 'index.html' ? new TextDecoder().decode(b).replace(/<html\b/, `<html data-canal="${sha.slice(0, 7)}"`) : b, { headers: { 'Content-Type': MIME[p.split('.').pop()] } })); await memo('boot', 0); await memo('sha', sha); }
     catch (e) { await off(); throw e; }
