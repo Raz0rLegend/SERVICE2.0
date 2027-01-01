@@ -43,6 +43,8 @@ let devMode = ssGet(DEV_KEY) === '1';
 
 // ---------- Stockage local ----------
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+/* jour local d'un horodatage (la nuit, l'heure universelle est encore à la veille) */
+const dayOf = t => { const d = new Date(t); return isNaN(d) ? String(t || '').slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 function lsSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
 function ssSet(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }

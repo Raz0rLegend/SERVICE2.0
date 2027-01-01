@@ -261,7 +261,7 @@ window.Camp = (() => {
       const ok = okReps(c).slice().sort((a, b) => a.date.localeCompare(b.date) || crew(a).join().localeCompare(crew(b).join())), t = sum(ok, c);
       const nI = c.infr.length, W = Math.max(6, 4 + nI);                       // largeur du tableau (colonnes)
       const L = Xlsx.colName, wd = d => E.DAYS[(E.parse(d).getUTCDay() + 6) % 7];
-      const now = new Date(), stamp = `${dmy(now.toISOString().slice(0, 10))} à ${String(now.getHours()).padStart(2, '0')}h${String(now.getMinutes()).padStart(2, '0')}`;
+      const now = new Date(), stamp = `${dmy(E.todayISO())} à ${String(now.getHours()).padStart(2, '0')}h${String(now.getMinutes()).padStart(2, '0')}`;
       const nDays = Math.round((E.parse(c.to) - E.parse(c.from)) / 864e5) + 1, nWait = reps().filter(r => r.camp === c.id && r.status === 'wait').length;
       const per = {};
       ok.forEach(r => crew(r).forEach(id => { per[id] = per[id] || { days: new Set(), c: {} }; per[id].days.add(r.date); c.infr.forEach(i => { per[id].c[i.id] = (per[id].c[i.id] || 0) + +(r.counts[i.id] || 0); }); }));
@@ -276,7 +276,7 @@ window.Camp = (() => {
         line('Motifs de verbalisation', c.infr.map((i, k) => `${k + 1}. ${i.label}`).join('\n'), Math.max(15, 15 * nI));
         line('Agents concernés', c.agents && c.agents.length ? c.agents.join(', ') : 'Campagne ouverte à tous les agents');
         line('Bilan validé', `${total(t)} verbalisation${total(t) > 1 ? 's' : ''} · ${ok.length} déclaration${ok.length > 1 ? 's' : ''} d'équipage · ${ids.length} fonctionnaire${ids.length > 1 ? 's' : ''}${nWait ? ` — ${nWait} déclaration${nWait > 1 ? 's' : ''} en attente de validation, non comptée${nWait > 1 ? 's' : ''}` : ''}`);
-        line('Campagne lancée par', `${c.by}${c.at ? ' le ' + dmy(c.at.slice(0, 10)) : ''} · document édité le ${stamp} par ${by()}`);
+        line('Campagne lancée par', `${c.by}${c.at ? ' le ' + dmy(dayOf(c.at)) : ''} · document édité le ${stamp} par ${by()}`);
         rows.push(null);
         return { rows, merges, heights };
       };

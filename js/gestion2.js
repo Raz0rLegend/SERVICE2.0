@@ -93,7 +93,7 @@ details.fold > summary .rg-d{display:block;font-size:12.5px;font-weight:400;colo
     for (let i = 0; i < 5; i++) {
       const w = E.addDays(tW, 7 * i), k = state.weeks[w], g = gaps.find(x => x.W === w);
       const pill = !k ? '<span class="gx-pill gx-to">à générer</span>' : g ? `<span class="gx-pill gx-bad">${g.n} à pourvoir</span>` : '<span class="gx-pill gx-ok">publiée</span>';
-      const sub = k ? `générée${k.generatedAt ? ' le ' + dm(k.generatedAt.slice(0, 10)) : ''}${k.by ? ' par ' + esc(k.by) : ''}` : 'pas encore générée';
+      const sub = k ? `générée${k.generatedAt ? ' le ' + dm(dayOf(k.generatedAt)) : ''}${k.by ? ' par ' + esc(k.by) : ''}` : 'pas encore générée';
       h += `<button class="gx-wk${w === W ? ' sel' : ''}" data-act="gxw" data-w="${w}"><div><b>${i ? 'Semaine du ' + dm(w) : 'Cette semaine'}</b><small>${i ? '' : 'du ' + dm(w) + ' · '}${sub}</small></div>${pill}</button>`;
     }
     h += '<div class="gx-act">';
