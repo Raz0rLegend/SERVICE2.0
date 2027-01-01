@@ -1,7 +1,7 @@
 /* Changelog — chargé seulement à l'ouverture de « Application » (menu ☰). Seule la version est dans version.js. */
 window.CHANGELOG = [
   {
-    v: '2.9.3', date: '2027-01-01',
+    v: '3.0.0', date: '2027-01-01',
     items: ['Mises à jour : SERVICE 2.0 n\'efface plus les fichiers hors ligne de CIF 2.0 sur le même appareil', 'Dates : un document édité ou un planning généré entre minuit et 2 h porte la date du jour, plus celle de la veille'],
   },
   {
