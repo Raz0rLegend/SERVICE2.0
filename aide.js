@@ -1,7 +1,7 @@
 /* Mode d'emploi — module commun à SERVICE 2.0 et CIF 2.0 (même fichier dans les deux applis).
    « Comment faire… » : des questions rangées par moment du service, une recherche, des étapes courtes, et un bouton qui ouvre
    directement la fonction. Chaque appli fournit son texte dans guide.js : Aide.setup({name, tour, ready, groups}).
-   Rien n'est envoyé ni gardé. */
+   Aide.hints({...}) : astuces montrées une fois. Rien n'est envoyé ; seule la liste des astuces vues est gardée sur le téléphone. */
 'use strict';
 window.Aide = (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -37,6 +37,12 @@ html.jour #aide li::marker{color:#d80f26}
 html.jour #aide .ai-go{background:#000;color:#fff}
 #aide .ai-tour{width:100%;background:none;color:inherit;border:1px solid rgba(255,255,255,.25);margin-top:22px}html.jour #aide .ai-tour{border-color:#b9bdc4}
 #aide .ai-no{margin:26px 0;font-size:15.5px;line-height:1.5;color:#a7acb4}html.jour #aide .ai-no{color:#5b616b}
+#astuce{position:fixed;left:14px;right:14px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:2147482000;max-width:480px;margin:0 auto;padding:14px 14px 8px 16px;border-radius:16px;background:#fff;color:#141414;box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.08);font-family:Inter,-apple-system,system-ui,sans-serif}
+html.jour #astuce{background:#1d1d1f;color:#f5f5f5}
+#astuce p{margin:0;font-size:15.5px;line-height:1.42;font-weight:500}
+#astuce div{display:flex;justify-content:flex-end;gap:4px;margin-top:6px}
+#astuce button{min-height:44px;border:0;background:none;color:inherit;font:inherit;font-size:15px;padding:0 12px;border-radius:10px;box-shadow:none}
+#astuce [data-h=off]{opacity:.65;font-weight:500}#astuce [data-h=ok]{font-weight:800}
 @media (prefers-reduced-motion:reduce){#aide .ai-q svg{transition:none}}
 </style>`);
   let CFG = null;
@@ -69,5 +75,27 @@ html.jour #aide .ai-go{background:#000;color:#fff}
     el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     paint();
   }
-  return { setup: c => { CFG = c; }, show, close: () => document.getElementById('aide')?.remove() };
+  /* ---------- Astuces : une phrase au bon moment, une seule fois par fonction ----------
+     Aide.hints({key, known, ready, list:[{id, when, t, base, up}]}) ; base : geste de départ, inutile si l'appli sert déjà (known). */
+  let H = null, seen = new Set(), card = null;
+  const keep = () => { try { localStorage.setItem(H.key, JSON.stringify([...seen])); } catch (e) {} };
+  const drop = () => { card?.el.remove(); card = null; };
+  const test = f => { try { return !!f(); } catch (e) { return false; } };
+  function check() {
+    if (!H || seen.has('*')) return drop();
+    if (card) { if (test(card.h.when) && test(H.ready)) return; drop(); }
+    if (!test(H.ready) || document.querySelector('#onb,#aide,#newsBar')) return;
+    const h = H.list.find(x => !seen.has(x.id) && test(x.when)); if (!h) return;
+    seen.add(h.id); keep();
+    const el = document.createElement('div'); el.id = 'astuce'; if (h.up) el.style.bottom = `calc(${h.up}px + env(safe-area-inset-bottom))`; el.setAttribute('role', 'status');
+    el.innerHTML = `<p>${rich(h.t)}</p><div><button type="button" data-h="off">Ne plus en montrer</button><button type="button" data-h="ok">Compris</button></div>`;
+    el.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-h]'); if (!b) return; if (b.dataset.h === 'off') { seen.add('*'); keep(); } drop(); });
+    document.body.appendChild(el); card = { el, h };
+  }
+  function hints(cfg) {
+    H = cfg; let old = null; try { old = JSON.parse(localStorage.getItem(cfg.key) || 'null'); } catch (e) {}
+    seen = new Set(Array.isArray(old) ? old : cfg.known ? cfg.list.filter(x => x.base).map(x => x.id) : []); if (!old) keep();
+    document.addEventListener('click', () => { clearTimeout(hints.t); hints.t = setTimeout(check, 500); }, true);
+  }
+  return { hints, setup: c => { CFG = c; }, show, close: () => document.getElementById('aide')?.remove() };
 })();

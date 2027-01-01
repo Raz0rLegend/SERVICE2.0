@@ -15,7 +15,7 @@ Onboard.setup({
       rows: [
         { icon: 'user', t: 'Mon planning', d: 'La page d\'accueil : ton **prochain service**, ta semaine, et **tes demandes** (RC, échange, bourse, souhaits de repos). Autre page d\'accueil possible : menu ☰ › Mon compte.' },
         { icon: 'cal', t: 'Opérationnel', d: 'Qui tient quelle vacation, **jour par jour** (glisse le doigt) ou la semaine entière, avec les **DISPO** du matin et de l\'après-midi. Ton indicatif est **en or**, la colonne du jour aussi.' },
-        { icon: 'menu', t: 'Menu ☰', d: 'Feuille de service, diffusions de recherche, bourse aux échanges, campagnes, ton code et Face ID.' },
+        { icon: 'menu', t: 'Menu ☰', d: 'Feuille de service, bourse aux échanges, souhaits de repos, ton code et Face ID. Diffusions et PV de campagne sont dans **CIF 2.0**.' },
       ] },
     { icon: 'key', title: 'Trois clés pour entrer', numbered: true,
       lead: 'À saisir **une seule fois** sur ce téléphone.',
@@ -29,7 +29,7 @@ Onboard.setup({
       lead: 'Le téléphone sonne pour ce qui te concerne, **même appli fermée**.',
       rows: [
         { icon: 'bell', t: 'Les activer', d: 'Menu ☰ › Mon compte › **Notifications**, puis accepte. Une notification de test arrive tout de suite. Sur iPhone, l\'appli doit être **sur l\'écran d\'accueil**.' },
-        { icon: 'cal', t: 'Ce qui sonne', d: 'Réponse à ta demande, échange proposé, jour en bourse pris, **service modifié** ou nouveau planning, nouvelle campagne, PV validés, nouvelle diffusion.' },
+        { icon: 'cal', t: 'Ce qui sonne', d: 'Réponse à ta demande, échange proposé, jour en bourse pris, **service modifié** ou nouveau planning.' },
         { icon: 'shield', t: 'Rien de sensible', d: 'Le texte reste neutre : **aucun nom, aucune vacation, aucune plaque**. Le détail s\'affiche dans l\'appli.' },
       ] },
     { icon: 'shield', title: 'Pour les gradés',
@@ -44,7 +44,7 @@ Onboard.setup({
       rows: [
         { icon: 'refresh', t: 'Mise à jour', d: 'Bandeau en haut : une nouvelle version est prête, **touche-le**. Ensuite, « **Nouveautés** » montre ce qui a changé.' },
         { icon: 'lock', t: 'Cadenas', d: 'Verrouille l\'appli. Elle se verrouille aussi seule au bout d\'un moment.' },
-        { icon: 'bell', t: 'Cloche', d: 'Tout ce qui est nouveau pour toi : réponses, échanges, campagnes, service publié.' },
+        { icon: 'bell', t: 'Cloche', d: 'Tout ce qui est nouveau pour toi : réponses, échanges, service publié.' },
         { icon: 'help', t: 'Un bug ?', d: 'Le petit bouton **jaune à l\'insecte**, en haut de l\'écran : décris le problème et partage-le sur WhatsApp. Aucune donnée du service n\'y figure.' },
         { icon: 'help', t: 'Une question ?', d: 'L\'administrateur (A29). Et le **mode d\'emploi** en haut du menu ☰ : chaque fonction, étape par étape.' },
       ] },
@@ -71,9 +71,9 @@ Onboard.setup({
         { t: 'Indiquer mes souhaits de repos', k: 'souhait repos preference', s: ['Onglet **Mon planning** › **Souhaits de repos**.', 'Touche les jours voulus sur le calendrier, puis enregistre.', 'L\'appli en tient compte quand la semaine est préparée, si c\'est possible.'], go: page('souhaits') },
         { t: 'Suivre une demande', k: 'reponse refusee acceptee attente cloche', s: ['Touche la **cloche** en haut.', 'Tes réponses, échanges et changements de service y sont.'], go: page('notifs') },
       ] },
-      { g: 'Outils communs', items: [
-        { t: 'Consulter les diffusions de recherche', k: 'recherche personne vehicule', show: () => moi() || isGrade(), s: ['Menu ☰ › **Diffusions de recherche**.', 'Les plus récentes sont en haut.', 'La coche verte met fin à une recherche, pour tout le monde.'], go: page('diffusions') },
-        { t: 'Déclarer mes PV de campagne', k: 'campagne verbalisation', s: ['Menu ☰ › **Campagnes**.', 'Choisis la campagne, le jour et tes nombres, puis envoie.', 'Tu peux aussi le faire depuis CIF 2.0.'], go: page('campagnes') },
+      { g: 'Recherches et campagnes', items: [
+        { t: 'Consulter les diffusions de recherche', k: 'recherche personne vehicule', show: () => isGrade(), s: ['Menu ☰ › **Diffusions de recherche**.', 'Les plus récentes sont en haut.', 'La coche verte met fin à une recherche, pour tout le monde.'], go: page('diffusions') },
+        { t: 'Déclarer mes PV de campagne, voir les diffusions', k: 'campagne verbalisation recherche personne vehicule cif', show: () => !isGrade(), s: ['Ouvre **CIF 2.0**.', 'Menu ☰ › **Campagnes** ou **Diffusions de recherche**.'], n: 'CIF 2.0 doit être relié à SERVICE 2.0 : menu ☰ › Réglages › SERVICE 2.0.' },
       ] },
       { g: 'Gradés', show: () => isGrade(), items: [
         { t: 'Traiter les demandes des agents', k: 'valider refuser rc', s: ['Onglet **Gestion** › **À traiter** › **Demandes des agents**.', '**Valider** ou **Refuser** : l\'agent est prévenu.'], go: vue('gest') },
@@ -89,6 +89,22 @@ Onboard.setup({
         { t: 'Mettre à jour l\'appli', k: 'version nouveautes', s: ['Touche le **bandeau** en haut dès qu\'il apparaît.', 'Ce qui a changé est dans menu ☰ › **Application** › **Nouveautés**.'] },
         { t: 'Signaler un problème', k: 'bug erreur marche pas insecte', s: ['Touche le bouton **jaune à l\'insecte**, en haut.', 'Décris ce qui s\'est passé et partage-le à l\'administrateur (A29).'], n: 'Aucune donnée du service ne part avec.' },
       ] },
+    ],
+  });
+}
+/* Astuces : une phrase, la première fois qu'on arrive quelque part (aide.js) */
+{
+  const on = (v, p) => () => p ? ui.page === p : !ui.page && ui.view === v;
+  Aide.hints({
+    key: 'planningOp.astuces', known: lsGet('planningOp.guide') === '1', ready: () => !['lock', 'pin', 'idpick'].some(x => { const e = document.getElementById(x); return e && !e.classList.contains('hidden'); }) && !document.querySelector('#modal:not(.hidden),#drawer:not(.hidden)'),
+    list: [
+      { id: 'moi', base: 1, when: on('moi'), t: 'Ton prochain service est en haut. Tes demandes de RC et d\'échange partent de cette page.' },
+      { id: 'ops', when: () => on('ops')() && !!document.querySelector('#view [data-act="cell"]'), t: isGrade() ? 'Touche une case pour échanger deux agents du même jour.' : 'Touche ta case pour proposer un échange à un collègue.' },
+      { id: 'gest', when: on('gest'), t: 'Ce qui attend une décision est en haut, dans « À traiter ».' },
+      { id: 'brouillon', when: on('', 'brouillon'), t: 'Les agents ne voient pas ce brouillon tant que tu n\'as pas touché « Publier ».' },
+      { id: 'bourse', when: on('', 'bourse'), t: 'Les jours qui te conviennent sont signalés. « Je prends » envoie la demande aux gradés.' },
+      { id: 'souhaits', when: on('', 'souhaits'), t: 'Touche tous les jours voulus, puis « Enregistrer ». L\'appli essaie de les respecter, sans garantie.' },
+      { id: 'feuille', when: on('', 'feuille'), t: 'Change de jour avec les flèches, puis « Imprimer / PDF ».' },
     ],
   });
 }

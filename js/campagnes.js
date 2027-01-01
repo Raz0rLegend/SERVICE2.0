@@ -492,10 +492,11 @@ window.Camp = (() => {
   ICON.flag = '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>';
   const XMIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   Object.assign(ACTIONS, actions);
-  HOOKS.drawerAll.push(go => go('campagnes', 'flag', 'Campagnes', badge() || ''));
-  HOOKS.notifCount.push(() => (isGrade() ? pending().length : unseen()));
+  /* v3.0.0 : les agents déclarent leurs PV et suivent les campagnes dans CIF 2.0 seulement ; ici, le côté gradés */
+  HOOKS.drawerAll.push(go => isGrade() ? go('campagnes', 'flag', 'Campagnes', badge() || '') : '');
+  HOOKS.notifCount.push(() => (isGrade() ? pending().length : 0));
   HOOKS.seen.push(markSeen);
-  HOOKS.notifTop.push(notifHtml);
+  HOOKS.notifTop.push((...a) => isGrade() ? notifHtml(...a) : '');
 
   return { view, badge, pending, unseen, markSeen, notifHtml, actions };
 })();

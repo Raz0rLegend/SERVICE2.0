@@ -309,7 +309,7 @@ window.Diff = (() => {
   PAGES.diffusions = view;
   ICON.search = '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>';
   Object.assign(ACTIONS, actions);
-  HOOKS.drawerAll.push(go => (ui.me || isGrade()) ? go('diffusions', 'search', 'Diffusions de recherche', (aP().length + aV().length) || '') : '');
+  HOOKS.drawerAll.push(go => isGrade() ? go('diffusions', 'search', 'Diffusions de recherche', (aP().length + aV().length) || '') : '');
   // lien direct depuis CIF 2.0 : …/SERVICE2.0/#diffusions
   if (location.hash === '#diffusions') { ui.page = 'diffusions'; history.replaceState(null, '', location.pathname + location.search); }
 
