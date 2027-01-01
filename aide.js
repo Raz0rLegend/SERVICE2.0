@@ -36,6 +36,10 @@ html.jour #aide li::marker{color:#d80f26}
 #aide .ai-go,#aide .ai-tour{min-height:46px;border-radius:12px;border:0;font:inherit;font-size:15px;font-weight:700;padding:0 18px;background:#f2f2f2;color:#111;margin-top:12px}
 html.jour #aide .ai-go{background:#000;color:#fff}
 #aide .ai-tour{width:100%;background:none;color:inherit;border:1px solid rgba(255,255,255,.25);margin-top:22px}html.jour #aide .ai-tour{border-color:#b9bdc4}
+#aide .ab{text-align:center;padding:18px 0 6px}#aide .ab img{width:112px;height:112px;object-fit:contain}#aide .ab b{display:block;font-size:23px;font-weight:800;margin-top:10px}#aide .ab span{display:block;font-size:14.5px;color:#a7acb4;margin-top:3px}html.jour #aide .ab span{color:#5b616b}
+#aide .ab-c{margin:16px 0 4px;padding:16px;border-radius:14px;border:1px solid rgba(255,255,255,.14);text-align:center;font-size:16px;line-height:1.5}html.jour #aide .ab-c{border-color:#d3d6dc}#aide .ab-c b{font-weight:800}
+#aide .ab-n{margin:14px 0 0;text-align:center;font-size:15px;line-height:1.5;font-weight:600}
+#aide .ab-p{white-space:pre-line;margin:0;font-size:15px;line-height:1.55;color:#d3d6dc}html.jour #aide .ab-p{color:#33363c}
 #aide .ai-no{margin:26px 0;font-size:15.5px;line-height:1.5;color:#a7acb4}html.jour #aide .ai-no{color:#5b616b}
 #astuce{position:fixed;left:14px;right:14px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:2147482000;max-width:480px;margin:0 auto;padding:14px 14px 8px 16px;border-radius:16px;background:#fff;color:#141414;box-shadow:0 8px 28px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.08);font-family:Inter,-apple-system,system-ui,sans-serif}
 html.jour #astuce{background:#1d1d1f;color:#f5f5f5}
@@ -97,5 +101,14 @@ html.jour #astuce{background:#1d1d1f;color:#f5f5f5}
     seen = new Set(Array.isArray(old) ? old : cfg.known ? cfg.list.filter(x => x.base).map(x => x.id) : []); if (!old) keep();
     document.addEventListener('click', () => { clearTimeout(hints.t); hints.t = setTimeout(check, 500); }, true);
   }
-  return { hints, setup: c => { CFG = c; }, show, close: () => document.getElementById('aide')?.remove() };
+  /* ---------- À propos : auteur, droits, données, composants tiers. about({name, version, logo, copy, by, note, parts:[[titre, texte]]}) ---------- */
+  function about(c) {
+    if (document.getElementById('aide')) return;
+    const el = document.createElement('div'); el.id = 'aide'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'À propos');
+    el.innerHTML = `<div class="ai-top"><button class="ai-x" type="button" aria-label="Fermer"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><h2>À propos</h2></div><div class="ai-body"><div class="ai-in">
+      <div class="ab"><img src="${esc(c.logo)}" alt=""><b>${esc(c.name)}</b><span>Version ${esc(c.version)}</span></div><div class="ab-c">${rich(c.by)}<br><b>${esc(c.copy)}</b><br>Tous droits réservés</div>${c.note ? `<p class="ab-n">${rich(c.note)}</p>` : ''}
+      ${c.parts.map(([t, x]) => `<h3>${esc(t)}</h3><p class="ab-p">${rich(x)}</p>`).join('')}</div></div>`;
+    el.addEventListener('click', e => { if (e.target.closest('.ai-x')) el.remove(); }); document.body.appendChild(el);
+  }
+  return { hints, about, setup: c => { CFG = c; }, show, close: () => document.getElementById('aide')?.remove() };
 })();

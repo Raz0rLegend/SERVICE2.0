@@ -25,3 +25,6 @@ Numéro et changelog dans `version.js` (affichés dans l'appli en touchant le nu
 - `engine.js` : règles et génération
 - `version.js` : version et changelog
 - `tests/test-engine.js` : `node tests/test-engine.js`
+
+---
+© 2025-2027 Kevin F. Tous droits réservés (voir LICENSE).

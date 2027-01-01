@@ -109,3 +109,13 @@ Onboard.setup({
   });
 }
 ACTIONS.guide = () => { if (typeof closeMenu === 'function') closeMenu(); Aide.show(); };
+
+/* À propos : menu ☰ › Application, et la mention en bas du menu */
+ACTIONS.apropos = () => { if (typeof closeMenu === 'function') closeMenu(); Aide.about({ name: 'SERVICE 2.0', version: VERSION, logo: 'IMG_3730.png', copy: '© 2025-2027 Kevin F.', by: 'Conçue et développée par Kevin F.', note: 'Projet personnel, non officiel, ni commandé ni validé par la Direction de la Sûreté Publique.',
+  parts: [
+    ['Mentions légales', '**Éditeur** : Kevin F., à titre personnel et non commercial.\n**Contact** : l\'administrateur de l\'application (A29).\n**Hébergeur** : GitHub Pages, GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.\n**Notifications** : Cloudflare, Inc. Seul l\'indicatif y passe, aucune fiche ni planning.'],
+    ['Droits d\'auteur', 'Le code, les écrans et les textes de cette application sont protégés. Toute copie, modification, diffusion ou réutilisation, même partielle, demande l\'accord écrit de l\'auteur.'],
+    ['Utilisation', 'L\'application est réservée aux personnes à qui l\'accès a été donné. C\'est une aide : chacun relit et vérifie avant d\'envoyer. Elle est fournie en l\'état, sans garantie.'],
+    ['Données', 'Le planning et les données partagées sont chiffrés chez GitHub. Ils ne se lisent qu\'avec le code maître.\nNi publicité, ni mesure d\'audience, ni cookie.'],
+    ['Éléments tiers', 'Les armoiries, insignes et documents officiels restent à leurs titulaires. QR codes : jsQR et qrcode-generator, sous leurs licences libres.'],
+  ] }); };

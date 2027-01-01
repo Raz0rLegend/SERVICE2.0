@@ -1,5 +1,5 @@
 /* SERVICE 2.0 — « Nouveau service publié » : chaque semaine publiée (ou republiée) qui contient
-   l'indicatif du téléphone arrive dans les notifications. Pas d'annonce des nouveautés de l'appli (décision de Kevin). */
+   l'indicatif du téléphone arrive dans les notifications. Pas d'annonce des nouveautés de l'appli (décision de l'administrateur). */
 'use strict';
 // ----- nouveau service publié : chaque semaine publiée (ou republiée) qui contient mon indicatif arrive dans les notifications -----
 const SV_SEEN = 'planningOp.svSeen';

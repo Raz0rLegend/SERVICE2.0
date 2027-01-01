@@ -2,7 +2,7 @@
 window.CHANGELOG = [
   {
     v: '3.0.0', date: '2027-01-01',
-    items: ['Mode d\'emploi : en haut du menu ☰, chaque fonction expliquée en quelques étapes, avec une recherche et un bouton pour l\'ouvrir', 'Astuces : une phrase d\'explication la première fois que tu ouvres une page', 'Agents : les diffusions de recherche et les campagnes se trouvent maintenant dans CIF 2.0 seulement. Les gradés gardent tout', 'Mises à jour : SERVICE 2.0 n\'efface plus les fichiers hors ligne de CIF 2.0 sur le même appareil', 'Dates : un document édité ou un planning généré entre minuit et 2 h porte la date du jour, plus celle de la veille'],
+    items: ['Mode d\'emploi : en haut du menu ☰, chaque fonction expliquée en quelques étapes, avec une recherche et un bouton pour l\'ouvrir', 'Astuces : une phrase d\'explication la première fois que tu ouvres une page', 'À propos et mentions légales : menu ☰ › Application', 'Agents : les diffusions de recherche et les campagnes se trouvent maintenant dans CIF 2.0 seulement. Les gradés gardent tout', 'Mises à jour : SERVICE 2.0 n\'efface plus les fichiers hors ligne de CIF 2.0 sur le même appareil', 'Dates : un document édité ou un planning généré entre minuit et 2 h porte la date du jour, plus celle de la veille'],
   },
   {
     v: '2.9.2', date: '2026-12-24',

@@ -118,11 +118,12 @@ function renderDrawer() {
   if (ui.me && window.PUSH && PUSH.on()) mine += `<button class="ditem" data-act="pushtog">${ico('bell')}<span>Notifications sur ce téléphone</span><span class="tagv">${PUSH.active() ? 'activées' : 'désactivées'}</span></button>`;
   if (isGrade()) mine += it('logout', 'logout', 'Déconnexion');
   if (mine) h += '<div class="dsect">Mon compte</div>' + mine;
-  let app = it('checkupd', 'refresh', 'Rechercher une mise à jour') + go('about', 'info', 'Nouveautés', 'v' + esc(VERSION));
+  let app = it('checkupd', 'refresh', 'Rechercher une mise à jour') + go('about', 'info', 'Nouveautés', 'v' + esc(VERSION)) + it('apropos', 'info', 'À propos, mentions légales');
   app += devMode ? go('dev', 'code', 'Mode développeur', 'actif') : it('devon', 'code', 'Mode développeur', '', 'dev');
   h += drawerFold('Application', app);
   // v2.6.4 : QR code d'accès des agents, bouton rouge tout en bas du menu des gradés (même présentation que dans CIF 2.0)
   if (isGrade()) h += `<button class="ditem dqr" data-act="tkqr"${Sync.token && Crypt.code ? '' : ' disabled'}>${ico('qr')}<span>QR code d'accès<small>à faire scanner par un agent</small></span></button>`;
+  h += '<button type="button" data-act="apropos" style="display:block;width:100%;min-height:44px;margin:14px 0 4px;border:0;background:none;box-shadow:none;text-align:center;font:inherit;font-size:12.5px;color:var(--muted)">© 2025-2027 Kevin F.</button>';
   $('#drawerBody').innerHTML = h;
 }
 const FOLD_KEY = 'planningOp.menuFold';
