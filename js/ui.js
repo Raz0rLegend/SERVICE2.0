@@ -83,11 +83,13 @@ const ICON = {
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.5M17 21h4v-4M14 21v-3"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
+ICON.help = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/>';
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
 function renderDrawer() {
   const it = (act, icon, label, extra, cls) => `<button class="ditem ${cls || ''}" data-act="${act}"${extra || ''}>${ico(icon)}<span>${label}</span></button>`;
   const go = (p, icon, label, tag) => `<button class="ditem" data-act="go" data-p="${p}">${ico(icon)}<span>${label}</span>${tag ? `<span class="tagv">${tag}</span>` : ''}</button>`;
   let h = `<div class="dhead"><img src="assets/logo.svg" alt=""><div><b>SERVICE 2.0</b><small>${isGrade() ? esc(by()) + ' · gradé' + (isAdminRole() ? ' (admin)' : '') : 'Consultation'}</small></div></div>`;
+  h += `<div style="padding-top:10px">${it('guide', 'help', 'Mode d\'emploi')}</div>`;   // v3.0.0 : toujours visible, en premier
   if (!isGrade()) h += it('user', 'login', 'Connexion gradés');
   /* v2.5.0 : côté gradé, ce qui se traite (demandes, maladies, congés, urgences, campagnes, brouillon) est dans l'onglet
      Gestion ; le menu garde le QR code, les outils, l'administration (repliée) et le compte. */
@@ -116,7 +118,7 @@ function renderDrawer() {
   if (ui.me && window.PUSH && PUSH.on()) mine += `<button class="ditem" data-act="pushtog">${ico('bell')}<span>Notifications sur ce téléphone</span><span class="tagv">${PUSH.active() ? 'activées' : 'désactivées'}</span></button>`;
   if (isGrade()) mine += it('logout', 'logout', 'Déconnexion');
   if (mine) h += '<div class="dsect">Mon compte</div>' + mine;
-  let app = it('guide', 'info', 'Guide de démarrage') + it('checkupd', 'refresh', 'Rechercher une mise à jour') + go('about', 'info', 'Nouveautés', 'v' + esc(VERSION));
+  let app = it('checkupd', 'refresh', 'Rechercher une mise à jour') + go('about', 'info', 'Nouveautés', 'v' + esc(VERSION));
   app += devMode ? go('dev', 'code', 'Mode développeur', 'actif') : it('devon', 'code', 'Mode développeur', '', 'dev');
   h += drawerFold('Application', app);
   // v2.6.4 : QR code d'accès des agents, bouton rouge tout en bas du menu des gradés (même présentation que dans CIF 2.0)

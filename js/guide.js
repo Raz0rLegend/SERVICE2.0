@@ -46,8 +46,50 @@ Onboard.setup({
         { icon: 'lock', t: 'Cadenas', d: 'Verrouille l\'appli. Elle se verrouille aussi seule au bout d\'un moment.' },
         { icon: 'bell', t: 'Cloche', d: 'Tout ce qui est nouveau pour toi : réponses, échanges, campagnes, service publié.' },
         { icon: 'help', t: 'Un bug ?', d: 'Le petit bouton **jaune à l\'insecte**, en haut de l\'écran : décris le problème et partage-le sur WhatsApp. Aucune donnée du service n\'y figure.' },
-        { icon: 'help', t: 'Une question ?', d: 'L\'administrateur (A29). Ce guide se revoit dans menu ☰ › Application.' },
+        { icon: 'help', t: 'Une question ?', d: 'L\'administrateur (A29). Et le **mode d\'emploi** en haut du menu ☰ : chaque fonction, étape par étape.' },
       ] },
   ],
 });
-ACTIONS.guide = () => { if (typeof closeMenu === 'function') closeMenu(); Onboard.show(); };
+
+/* v3.0.0 — Mode d'emploi (aide.js) : une question = des étapes courtes, avec les mots exacts de l'écran.
+   Toute nouvelle fonction doit avoir sa question ici. */
+{
+  const page = p => () => { ui.page = p; render(); }, vue = v => () => { ui.page = null; ui.view = v; render(); };
+  const moi = () => !!ui.me, hid = id => { const e = document.getElementById(id); return !e || e.classList.contains('hidden'); };
+  Aide.setup({
+    tour: () => Onboard.show(), ready: () => hid('lock') && hid('pin'),
+    groups: [
+      { g: 'Mon planning', items: [
+        { t: 'Voir mes prochains services', k: 'planning semaine horaire vacation', s: ['Onglet **Mon planning** : ton prochain service est en haut, ta semaine en dessous.', 'Les flèches font défiler les semaines, un jour touché donne son détail.'], go: vue('moi') },
+        { t: 'Voir qui travaille, et où', k: 'operationnel equipe collegue dispo jour', s: ['Onglet **Opérationnel**.', 'En vue **Jour**, glisse le doigt pour changer de jour. En vue **Semaine**, tout le groupe s\'affiche.', 'Ton indicatif est en or.'], go: vue('ops') },
+        { t: 'Mettre mon planning dans mon agenda', k: 'calendrier google iphone ics exporter', show: moi, s: ['Onglet **Mon planning**, tout en bas : **Exporter vers mon agenda**.', 'Choisis si tu veux les repos et les congés, puis **Exporter mon planning (.ics)**.', 'Sur iPhone, ouvre le fichier : il s\'ajoute au Calendrier.'], n: 'C\'est une copie du jour : si ton service change, exporte-le à nouveau.', go: vue('moi') },
+        { t: 'Imprimer la feuille de service', k: 'pdf feuille papier', s: ['Menu ☰ › **Feuille de service**.', 'Choisis le jour, puis **Imprimer / PDF**.'], go: page('feuille') },
+      ] },
+      { g: 'Mes demandes', show: moi, items: [
+        { t: 'Poser un RC ou demander un échange', k: 'repos compensateur absence changer', s: ['Onglet **Mon planning** › **RC ou échange**.', 'Choisis le type et les dates, et le collègue si c\'est un échange.', 'Touche **Envoyer aux gradés**. La réponse arrive dans la cloche.'], n: 'Plus rapide pour un échange : touche ta case dans Opérationnel, puis « ⇄ Proposer un échange ».', go: page('newreq') },
+        { t: 'Proposer ou prendre un jour à la bourse', k: 'echange bourse donner', s: ['Onglet **Mon planning** › **Bourse**.', 'Pour donner un jour : **Mettre en bourse**.', 'Pour en prendre un : **Je prends**. Les gradés valident.'], n: 'L\'appli indique les jours qui te correspondent.', go: page('bourse') },
+        { t: 'Indiquer mes souhaits de repos', k: 'souhait repos preference', s: ['Onglet **Mon planning** › **Souhaits de repos**.', 'Touche les jours voulus sur le calendrier, puis enregistre.', 'L\'appli en tient compte quand la semaine est préparée, si c\'est possible.'], go: page('souhaits') },
+        { t: 'Suivre une demande', k: 'reponse refusee acceptee attente cloche', s: ['Touche la **cloche** en haut.', 'Tes réponses, échanges et changements de service y sont.'], go: page('notifs') },
+      ] },
+      { g: 'Outils communs', items: [
+        { t: 'Consulter les diffusions de recherche', k: 'recherche personne vehicule', show: () => moi() || isGrade(), s: ['Menu ☰ › **Diffusions de recherche**.', 'Les plus récentes sont en haut.', 'La coche verte met fin à une recherche, pour tout le monde.'], go: page('diffusions') },
+        { t: 'Déclarer mes PV de campagne', k: 'campagne verbalisation', s: ['Menu ☰ › **Campagnes**.', 'Choisis la campagne, le jour et tes nombres, puis envoie.', 'Tu peux aussi le faire depuis CIF 2.0.'], go: page('campagnes') },
+      ] },
+      { g: 'Gradés', show: () => isGrade(), items: [
+        { t: 'Traiter les demandes des agents', k: 'valider refuser rc', s: ['Onglet **Gestion** › **À traiter** › **Demandes des agents**.', '**Valider** ou **Refuser** : l\'agent est prévenu.'], go: vue('gest') },
+        { t: 'Préparer et publier une semaine', k: 'generer brouillon planning trous', s: ['Onglet **Gestion** › **Planning** : touche la semaine, puis **Générer la semaine**.', 'Relis le brouillon : postes non pourvus et anomalies sont signalés.', '**Publier** : les agents sont prévenus. Avant ça, personne ne voit le brouillon.'], go: vue('gest') },
+        { t: 'Noter une maladie, un congé ou une urgence', k: 'absence ca chpg', s: ['Onglet **Gestion** › **Absences et services**.', 'Choisis la personne et les dates, puis enregistre.', 'Les postes à pourvoir apparaissent en alerte.'], go: vue('gest') },
+        { t: 'Échanger deux agents', k: 'permuter deplacer', s: ['Onglet **Opérationnel**, touche la case d\'un agent, puis **⇄ Échanger**.', 'Touche l\'autre agent, le même jour.', 'L\'appli prévient si une règle n\'est pas respectée. Un bouton **Annuler** reste 10 secondes.'], go: vue('ops') },
+        { t: 'Lancer une campagne', k: 'campagne creer bilan excel', s: ['Onglet **Gestion** › **Campagnes**, puis crée la campagne avec ses dates et ses infractions.', 'Les agents concernés sont prévenus et déclarent leurs PV.', 'Valide les déclarations, puis exporte le bilan.'], go: page('campagnes') },
+        { t: 'Donner l\'accès à un collègue', k: 'qr code installer nouveau telephone', s: ['Donne-lui le **code maître** de vive voix, jamais par message.', 'Menu ☰ › **QR code d\'accès**, le bouton rouge tout en bas.', 'Il le scanne sur son téléphone. Le code se ferme au bout d\'une minute.'] },
+      ] },
+      { g: 'Mon téléphone', items: [
+        { t: 'Recevoir les notifications', k: 'sonner alerte prevenir', s: ['Menu ☰ › **Mon compte** › **Notifications sur ce téléphone**, puis accepte.', 'Sur iPhone, l\'appli doit être sur l\'écran d\'accueil.'] },
+        { t: 'Changer mon code ou activer Face ID', k: 'mot de passe oublie', s: ['Menu ☰ › **Mon code et Face ID**.'], n: 'Code oublié : un gradé peut le réinitialiser depuis l\'effectif.' },
+        { t: 'Mettre à jour l\'appli', k: 'version nouveautes', s: ['Touche le **bandeau** en haut dès qu\'il apparaît.', 'Ce qui a changé est dans menu ☰ › **Application** › **Nouveautés**.'] },
+        { t: 'Signaler un problème', k: 'bug erreur marche pas insecte', s: ['Touche le bouton **jaune à l\'insecte**, en haut.', 'Décris ce qui s\'est passé et partage-le à l\'administrateur (A29).'], n: 'Aucune donnée du service ne part avec.' },
+      ] },
+    ],
+  });
+}
+ACTIONS.guide = () => { if (typeof closeMenu === 'function') closeMenu(); Aide.show(); };

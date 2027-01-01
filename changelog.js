@@ -2,7 +2,7 @@
 window.CHANGELOG = [
   {
     v: '3.0.0', date: '2027-01-01',
-    items: ['Mises à jour : SERVICE 2.0 n\'efface plus les fichiers hors ligne de CIF 2.0 sur le même appareil', 'Dates : un document édité ou un planning généré entre minuit et 2 h porte la date du jour, plus celle de la veille'],
+    items: ['Mode d\'emploi : en haut du menu ☰, chaque fonction expliquée en quelques étapes, avec une recherche et un bouton pour l\'ouvrir', 'Mises à jour : SERVICE 2.0 n\'efface plus les fichiers hors ligne de CIF 2.0 sur le même appareil', 'Dates : un document édité ou un planning généré entre minuit et 2 h porte la date du jour, plus celle de la veille'],
   },
   {
     v: '2.9.2', date: '2026-12-24',
